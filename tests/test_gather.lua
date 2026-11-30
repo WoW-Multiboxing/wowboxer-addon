@@ -387,4 +387,46 @@ do
   H.ok(ns.Gather.statusLine():find("nearby not in this game", 1, true), "and the status line")
 end
 
+-- ------------------------------------------------------------------ a click on the minimap marks the node (owner 30 Nov 2026)
+do
+  local W, ns = boot("Rap")
+  local GA, G = ns.Gather, W.env
+  G.Minimap.GetCenter = function() return 500, 500 end
+  G.Minimap.GetEffectiveScale = function() return 1 end
+  W.cursorPos = { 535, 500 } -- 35 px east of the centre: 100 yd on a 70 px half-width at radius 200
+  G.GetCursorPosition = function() return W.cursorPos[1], W.cursorPos[2] end
+  W.tipLines = { { leftText = G.issecretvalue and "x" or "x" } }
+  local SECRET = {}
+  G.issecretvalue = function(v) return v == SECRET end
+  G.C_TooltipInfo = { GetMinimapMouseover = function() return { lines = W.tipLines } end }
+  W.tracking = { { name = "Find Herbs", spellID = 2383, active = true }, { name = "Find Minerals", spellID = 2580, active = false } }
+  G.C_Minimap.GetNumTrackingTypes = function() return #W.tracking end
+  G.C_Minimap.GetTrackingInfo = function(i) return W.tracking[i] end
+  W.sent = {}
+  W.tipLines = { { leftText = SECRET } }
+  H.ok(GA.onMinimapClick("LeftButton"), "a click with a (secret) node under the cursor marks it")
+  local n = sentG(W, "N|")
+  H.ok(n[1] and n[1]:find("^N|H|1426|6000|5000|m|10|"), "shared as a herb (Find Herbs tracked), at the clicked spot, ±10 yd: " .. tostring(n[1]))
+  H.ok(n[1] and n[1]:find("Herb marked by Rap", 1, true), "named \"Herb marked by Rap\"")
+  W.sent = {}
+  H.eq(GA.onMinimapClick("RightButton"), false, "a right click: nothing")
+  W.tipLines = {}
+  H.eq(GA.onMinimapClick("LeftButton"), false, "nothing under the cursor: nothing marked")
+  W.tipLines = { { leftText = "Copper Vein" } }
+  W.cursorPos = { 465, 500 }
+  GA.onMinimapClick("LeftButton")
+  n = sentG(W, "N|")
+  H.ok(n[1] and n[1]:find("^N|O|1426|4000|5000|m|10|0|Copper Vein"), "a readable name wins over the tracking: " .. tostring(n[1]))
+  W.tracking[2].active = true; W.tipLines = { { leftText = SECRET } }; W.sent = {}; W.chat = {}
+  H.eq(GA.onMinimapClick("LeftButton"), false, "both trackings and no profession to tell: nothing marked")
+  W.tracking[1].active = false; W.sent = {}
+  H.ok(GA.onMinimapClick("LeftButton"), "only Find Minerals: an ore")
+  W.combat = true
+  H.eq(GA.onMinimapClick("LeftButton"), false, "never in combat")
+  W.combat = false
+  ns.Gather.set("share", false)
+  H.eq(GA.onMinimapClick("LeftButton"), false, "Share off: nothing")
+  H.eq(#W.acted, 0, "nothing cast, targeted or moved")
+end
+
 H.report("gather")

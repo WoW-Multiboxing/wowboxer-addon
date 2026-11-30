@@ -38,7 +38,8 @@ GA.NEAR_REFRESH = 5      -- the same soft target is confirmed this often
 GA.TICK = 0.5
 GA.ASK_EVERY = 60        -- seconds between two known-spot requests
 GA.SNAPSHOT_MAX = 24     -- spots per answer
-GA.SRC = { n = "near", g = "gathered", h = "hover", k = "known spot" }
+GA.SRC = { n = "near", g = "gathered", h = "hover", k = "known spot", m = "marked" }
+GA.MARK_ACC = 10         -- accuracy of a node marked with a click on the minimap
 GA.KIND = { H = "Herb", O = "Ore" }
 
 -- the soft-target CVars nearby detection needs (from PartyGatherRadar Detection/Proximity.lua); also in R.CVARS
@@ -59,7 +60,7 @@ local function secret(v) return C().isSecret(v) end
 
 GA.live = {}            -- {key, k, mapID, x, y, name, acc, src, seen, by = {name = true}, guid, sentAt}
 GA.version = 0
-GA.stats = { near = 0, gathered = 0, hover = 0, sent = 0, received = 0, dropped = 0 }
+GA.stats = { near = 0, gathered = 0, hover = 0, marked = 0, sent = 0, received = 0, dropped = 0 }
 GA.lastFrom = {}        -- [member name] = GetTime() of the last WBXG message
 GA.nearSeen = { H = 0, O = 0, other = 0 } -- soft interact GameObjects this character saw (AFKLAR herbalism)
 -- why a source found nothing (owner 30 Nov: an iron deposit next to the Paladin showed up late): counted per session,
@@ -394,6 +395,74 @@ function GA.onCastSucceeded(unit, castGUID)
 end
 
 -- ------------------------------------------------------------------ 3. hover: the real cursor on a minimap blip
+--- The map spot under the real cursor on the minimap: mapID, x, y (nil when it can't be told).
+function GA.cursorSpot()
+  local mm = G.Minimap
+  local mapID, px, py = GG().playerPosition()
+  if not (mm and mapID) then return nil end
+  local w, h = GG().mapSize(mapID)
+  local radius = GG().minimapRadius()
+  if not (w and radius and G.GetCursorPosition and mm.GetCenter) then return nil end
+  local facing
+  if tostring(C().getCVar("rotateMinimap")) == "1" then
+    facing = G.GetPlayerFacing and G.GetPlayerFacing()
+    if facing == nil or secret(facing) then return nil end
+  end
+  local cx, cy = G.GetCursorPosition()
+  local scale = mm:GetEffectiveScale()
+  local mx, my = mm:GetCenter()
+  if secret(cx) or secret(mx) or not (cx and mx and scale) then return nil end
+  local east, north = GG().unproject(cx / scale - mx, cy / scale - my, radius, mm:GetWidth() / 2, mm:GetHeight() / 2, facing)
+  local x, y = GG().applyOffset(w, h, px, py, east, north)
+  if not (GG().isCoord(x) and GG().isCoord(y)) then return nil end
+  return mapID, x, y
+end
+--- Herb or ore from what this character tracks on its minimap (Find Herbs / Find Minerals), else its professions.
+--- nil when it can't be told (both or neither).
+function GA.trackedKind()
+  local herb, ore = false, false
+  local CM = G.C_Minimap
+  if CM and CM.GetNumTrackingTypes and CM.GetTrackingInfo then
+    local okN, n = pcall(CM.GetNumTrackingTypes)
+    for i = 1, (okN and tonumber(n) or 0) do
+      local ok, info = pcall(CM.GetTrackingInfo, i)
+      if ok and type(info) == "table" and info.active == true then
+        if info.spellID == 2383 then herb = true elseif info.spellID == 2580 then ore = true end
+      end
+    end
+  end
+  if herb ~= ore then return herb and "H" or "O" end
+  local p = GA.professions()
+  if p.herb ~= p.mine then return p.herb and "H" or "O" end
+  return nil
+end
+--- A click on the minimap (owner 30 Nov 2026): the game hides the node's name from addons, but a click while a node
+--- is under the cursor marks that spot for the squad (the game's own ping still happens). Only when the tooltip has
+--- something there, never in combat; herb or ore from the tracking (else the readable name).
+function GA.onMinimapClick(button)
+  if button ~= "LeftButton" or not GA.on("share") or C().inCombat() then return false end
+  local CI = G.C_TooltipInfo
+  if not (CI and type(CI.GetMinimapMouseover) == "function") then return false end
+  local ok, info = pcall(CI.GetMinimapMouseover)
+  if not ok or type(info) ~= "table" or type(info.lines) ~= "table" or #info.lines == 0 then return false end
+  local k, name
+  for _, line in ipairs(info.lines) do
+    local text = type(line) == "table" and line.leftText
+    if type(text) == "string" and not secret(text) then
+      local kk = GN().classify((text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|T.-|t", "")))
+      if kk then k, name = kk, text end
+    end
+  end
+  k = k or GA.trackedKind()
+  if not k then Core().print("WoWBoxer can't tell herb or ore here: track only Find Herbs or Find Minerals on this character."); return false end
+  local mapID, x, y = GA.cursorSpot()
+  if not mapID then return false end
+  local me = C().baseName and C().baseName(C().playerName()) or C().playerName()
+  GA.stats.marked = (GA.stats.marked or 0) + 1
+  GA.found(k, name or (GA.KIND[k] .. " marked by " .. tostring(me)), mapID, x, y, GA.MARK_ACC, "m")
+  Core().log("info", "gather: marked a " .. GA.KIND[k]:lower() .. " on the minimap")
+  return true
+end
 --- Names under the real cursor on the minimap (C_TooltipInfo.GetMinimapMouseover), with where the cursor points.
 function GA.checkHover()
   local mm, CI = G.Minimap, G.C_TooltipInfo
@@ -403,23 +472,8 @@ function GA.checkHover()
   GA.why.hoverOver = GA.why.hoverOver + 1
   local ok, info = pcall(CI.GetMinimapMouseover)
   if not ok or type(info) ~= "table" or type(info.lines) ~= "table" then GA.why.hoverNoInfo = GA.why.hoverNoInfo + 1; return false end
-  local mapID, px, py = GG().playerPosition()
+  local mapID, x, y = GA.cursorSpot()
   if not mapID then return false end
-  local w, h = GG().mapSize(mapID)
-  local radius = GG().minimapRadius()
-  if not (w and radius and G.GetCursorPosition and mm.GetCenter) then return false end
-  local facing
-  if tostring(C().getCVar("rotateMinimap")) == "1" then
-    facing = G.GetPlayerFacing and G.GetPlayerFacing()
-    if facing == nil or secret(facing) then return false end
-  end
-  local cx, cy = G.GetCursorPosition()
-  local scale = mm:GetEffectiveScale()
-  local mx, my = mm:GetCenter()
-  if secret(cx) or secret(mx) or not (cx and mx and scale) then return false end
-  local east, north = GG().unproject(cx / scale - mx, cy / scale - my, radius, mm:GetWidth() / 2, mm:GetHeight() / 2, facing)
-  local x, y = GG().applyOffset(w, h, px, py, east, north)
-  if not (GG().isCoord(x) and GG().isCoord(y)) then return false end
   local any = false
   for _, line in ipairs(info.lines) do
     local text = type(line) == "table" and line.leftText
@@ -546,6 +600,11 @@ function GA.Init()
       if not ok then Core().log("error", "gather tick: " .. tostring(err)) end
     end)
   end
+  local mm = G.Minimap
+  if mm and mm.HookScript then pcall(mm.HookScript, mm, "OnMouseUp", function(_, button)
+    local ok, err = pcall(GA.onMinimapClick, button)
+    if not ok then Core().log("error", "gather click: " .. tostring(err)) end
+  end) end
   local wm = G.WorldMapFrame
   if wm and wm.HookScript then pcall(wm.HookScript, wm, "OnShow", function() if ns.GatherPins then ns.GatherPins.invalidate() end end) end
   touch()
