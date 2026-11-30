@@ -1470,6 +1470,9 @@ function Core.onEvent(event, ...)
     end
   elseif event == "PLAYER_LOGOUT" then
     Core.writeBridge("logout") -- also fires on /reload, right before SavedVariables are written
+    -- Gather sharing: what this session saw (the login diag only knows the first seconds)
+    local dg = Core.db and Core.db.diag and Core.db.diag[Core.charKey or "?"]
+    if dg and ns.Gather then local okG, gd = pcall(ns.Gather.diag); if okG then dg.gather = gd end end
     if ns.BarFit then ns.BarFit.update("logout") end
   elseif event == "UI_SCALE_CHANGED" or event == "DISPLAY_SIZE_CHANGED" then
     -- the window app (Auto-fit) or the player changed the window or the UI scale: measure again once it settles

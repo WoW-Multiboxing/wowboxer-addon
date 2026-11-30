@@ -46,6 +46,7 @@ function LG.cantUse(lines)
 end
 --- What to do with one roll. r = {quality, bop, canGreed, link, info, stats, tip = Equip.readTip(...), lines,
 --- verdict = Equip.decide(...) or nil}. Returns "greed", why | nil, why (nil = the player rolls).
+LG.QUALITY = { [2] = "uncommon", [3] = "rare", [4] = "epic" }
 LG.NOT_UPGRADE = { worse = true, same = true, ["worse overall"] = true, ["lower quality"] = true, ["trinket not better"] = true,
   ["no stats, not better"] = true, ["already worn"] = true }
 function LG.decide(r)
@@ -54,6 +55,9 @@ function LG.decide(r)
   local q = tonumber(r.quality)
   if not q then return nil, "no item data" end
   if q <= 1 then return "greed", q == 0 and "grey" or "white" end
+  -- the chosen threshold (Auto greed dropdown): this quality and below, whatever the item is
+  local upTo = tonumber(r.upTo)
+  if upTo and q <= upTo then return "greed", LG.QUALITY[q] or ("quality " .. q) end
   local loc = r.info and r.info.equipLoc
   if not (loc and EQ() and EQ().SLOTS[loc]) then return nil, "not gear" end
   if LG.cantUse(r.lines) then return "greed", "can't use" end
@@ -107,7 +111,8 @@ function LG.read(rollID)
   if not ok or not name then return nil end
   local link = G.GetLootRollItemLink and select(2, pcall(G.GetLootRollItemLink, rollID)) or nil
   if type(link) ~= "string" then link = nil end
-  local r = { quality = quality, bop = bop and true or false, canGreed = canGreed ~= false, link = link, name = name }
+  local r = { quality = quality, bop = bop and true or false, canGreed = canGreed ~= false, link = link, name = name,
+    upTo = AU() and AU().greedUpTo and AU().greedUpTo() or nil }
   if link and EQ() then
     r.info = EQ().itemInfo(link)
     r.stats = EQ().itemStats(link)

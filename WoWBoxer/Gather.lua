@@ -61,6 +61,10 @@ GA.version = 0
 GA.stats = { near = 0, gathered = 0, hover = 0, sent = 0, received = 0, dropped = 0 }
 GA.lastFrom = {}        -- [member name] = GetTime() of the last WBXG message
 GA.nearSeen = { H = 0, O = 0, other = 0 } -- soft interact GameObjects this character saw (AFKLAR herbalism)
+-- why a source found nothing (owner 30 Nov: an iron deposit next to the Paladin showed up late): counted per session,
+-- saved in diag.gather.why at login and at /reload or logout
+GA.why = { softChecks = 0, softNoGuid = 0, softSecret = 0, softNotObject = 0, softUnknownName = 0,
+  hoverOver = 0, hoverNoInfo = 0, hoverSecret = 0, hoverNoMatch = 0, lastSoftName = nil, lastHoverText = nil }
 local keySeq = 0
 local function touch() GA.version = GA.version + 1; if ns.GatherPins and ns.GatherPins.invalidate then ns.GatherPins.invalidate() end end
 
@@ -159,6 +163,22 @@ function GA.restoreCVars()
     Core().print("Nearby detection off: " .. n .. " game setting(s) restored.")
     touch()
   end)
+end
+-- ------------------------------------------------------------------ one switch: everything recommended (owner 30 Nov 2026)
+--- On when this character shares, shows the pins and has nearby detection on.
+function GA.allOn() return GA.on("share") and GA.on("show") and settings().near == true end
+--- The Gather sharing tick (a click, so the CVars may change – out of combat via Core.whenSafe): on = share, minimap,
+--- world map, known spots, spawn points when Questie is usable, nearby detection; off = all of them off, CVars restored.
+function GA.setAll(v)
+  local g = wsettings()
+  g.share, g.show, g.worldmap, g.spots = v and true or false, v and true or false, v and true or false, v and true or false
+  local q = ns.GatherSpawns.state()
+  g.spawns = (v and (q == "ready" or q == "building")) and true or false
+  Core().log("info", "gather: Gather sharing " .. (v and "on" or "off"))
+  touch()
+  if v then return GA.applyCVars() end
+  if g.near then return GA.restoreCVars() end
+  return true
 end
 --- Is the game's soft interact target on (SoftTargetInteract 2 or 3)?
 function GA.softOn()
@@ -305,6 +325,7 @@ local lastGUID, lastReach, lastAt = nil, nil, -1e9
 local function unitCall(fn)
   if not fn then return nil end
   local ok, v = pcall(fn, UNIT)
+  if ok and secret(v) then GA.why.softSecret = GA.why.softSecret + 1 end
   if not ok or secret(v) then return nil end
   return v
 end
@@ -312,11 +333,17 @@ end
 function GA.checkNear(t)
   t = t or now()
   if not settings().near or C().inCombat() then lastGUID = nil; return false end
+  GA.why.softChecks = GA.why.softChecks + 1
   local guid = unitCall(G.UnitGUID)
-  if type(guid) ~= "string" or guid:match("^([^%-]+)") ~= "GameObject" then lastGUID = nil; return false end
+  if type(guid) ~= "string" then GA.why.softNoGuid = GA.why.softNoGuid + 1; lastGUID = nil; return false end
+  if guid:match("^([^%-]+)") ~= "GameObject" then GA.why.softNotObject = GA.why.softNotObject + 1; lastGUID = nil; return false end
   local name = unitCall(G.UnitName)
   local k = type(name) == "string" and GN().classify(name) or nil
-  if guid ~= lastGUID then GA.nearSeen[k or "other"] = (GA.nearSeen[k or "other"] or 0) + 1 end
+  if guid ~= lastGUID then
+    GA.nearSeen[k or "other"] = (GA.nearSeen[k or "other"] or 0) + 1
+    if not k then GA.why.softUnknownName = GA.why.softUnknownName + 1 end
+    GA.why.lastSoftName = type(name) == "string" and name:sub(1, 40) or nil
+  end
   if not k then lastGUID = guid; return false end -- chests, mailboxes, quest objects: never shared
   local reach = unitCall(G.UnitIsInInteractRange) == true
   if guid == lastGUID and (lastReach or not reach) and t - lastAt < GA.NEAR_REFRESH then return false end
@@ -372,8 +399,9 @@ function GA.checkHover()
   if not (mm and CI and type(CI.GetMinimapMouseover) == "function" and mm.IsMouseOver) then return false end
   local okM, over = pcall(mm.IsMouseOver, mm)
   if not okM or not over or C().inCombat() then return false end
+  GA.why.hoverOver = GA.why.hoverOver + 1
   local ok, info = pcall(CI.GetMinimapMouseover)
-  if not ok or type(info) ~= "table" or type(info.lines) ~= "table" then return false end
+  if not ok or type(info) ~= "table" or type(info.lines) ~= "table" then GA.why.hoverNoInfo = GA.why.hoverNoInfo + 1; return false end
   local mapID, px, py = GG().playerPosition()
   if not mapID then return false end
   local w, h = GG().mapSize(mapID)
@@ -394,7 +422,9 @@ function GA.checkHover()
   local any = false
   for _, line in ipairs(info.lines) do
     local text = type(line) == "table" and line.leftText
+    if secret(text) then GA.why.hoverSecret = GA.why.hoverSecret + 1 end
     if type(text) == "string" and not secret(text) then
+      GA.why.lastHoverText = text:sub(1, 60)
       for name in (text .. "\n"):gmatch("([^\n]*)\n") do
         name = name:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|T.-|t", "")
         local k = GN().classify(name)
@@ -402,6 +432,7 @@ function GA.checkHover()
       end
     end
   end
+  if not any then GA.why.hoverNoMatch = GA.why.hoverNoMatch + 1 end
   return any
 end
 
@@ -477,7 +508,7 @@ end
 function GA.diag()
   local prof = GA.professions()
   return { probe = GA.probe(), on = { share = GA.on("share"), show = GA.on("show"), worldmap = GA.on("worldmap"), spawns = GA.on("spawns"), spots = GA.on("spots"),
-    near = settings().near and true or false }, softOn = GA.softOn(), cvars = GA.cvarPlan(), stats = GA.stats, near = GA.nearSeen,
+    near = settings().near and true or false }, softOn = GA.softOn(), cvars = GA.cvarPlan(), stats = GA.stats, near = GA.nearSeen, why = GA.why,
     professions = prof, live = #GA.live, spots = GS().count(), silent = GA.silent(), pgr = C().addonState("PartyGatherRadar") }
 end
 function GA.slash(rest)

@@ -35,7 +35,7 @@ AU.OPTIONS = {
   { "abandon", "Abandon together", "When the leader abandons a quest: followers abandon it too, ask first, or keep it. Never a completed quest.", modes = "abandon" },
   { "dialog", "Follow dialogs", "Picks the leader's dialog, quest or flight choice when you have the same NPC window open." },
   -- owner, 25 Nov 2026 (like RestedXP's automatic flight): off by default, not in the Levelling preset
-  { "flyLeader", "Fly where leader flew", "Followers: when you open a flight master, fly where the leader just flew." },
+  { "flyLeader", "Fly where leader flew", "Followers: talk to a flight master and you fly where the leader just flew – no extra click." },
   { "res", "Accept resurrection", "Accepts a resurrection from a squad member.", true },
   { "summon", "Accept summons", "Accepts a summon from a squad member.", true },
   { "rolecheck", "Accept role checks", "Accepts the group's role check when the group leader is in your squad." },
@@ -52,7 +52,8 @@ AU.OPTIONS = {
   { "autoEquip", "Auto-equip", "Equips new items that are clearly better; asks for bind-on-equip items and when unsure. Off by default." },
   -- [7] = the sub-button's labels {on, off} (default "Sound on"/"Sound off"); owner, 10 Nov 2026: turn the questions off
   { "equipAsk", "Ask about bind-on-equip and unclear items", "On: asks Equip / Keep in bag. Off: keeps those items in your bag without asking.", true, true, "autoEquip", { "Ask on", "Ask off" } },
-  { "greed", "Auto greed", "In 5-player dungeons: Greed on grey and white items, and on better items you can't use or that are no upgrade. Never Need; bind on pickup stays yours. Off by default." },
+  -- modes (owner 30 Nov 2026): a quality threshold like the game's loot threshold – Greed on that quality and below
+  { "greed", "Auto greed", "In 5-player dungeons: Greed on items up to the quality you pick, and on better items you can't use or that are no upgrade. Never Need; bind on pickup stays yours. Off by default.", modes = "greed" },
   { "chat", "Chat line", "Writes one chat line for each automatic action." },
 }
 AU.BY_KEY = {}
@@ -73,10 +74,19 @@ AU.QG_MODES = {
   { "followers", "Followers only", "You pick quests on the leader; followers accept the leader's quests." },
   { "off", "Off", "Nothing is accepted from quest givers." },
 }
+--- Auto greed: {value, label, line}. Stored as settings.auto.greed (on/off) + settings.auto.greedUpTo.
+AU.GREED_MODES = {
+  { "off", "Off", "You roll yourself." },
+  { "smart", "Common and below", "Every white and grey item; better ones only when you can't use them or they are no upgrade." },
+  { "2", "Uncommon and below", "Every green, white and grey item; better ones only when you can't use them." },
+  { "3", "Rare and below", "Every blue, green, white and grey item; epics only when you can't use them." },
+  { "4", "Epic and below", "Every item up to epic." },
+}
 --- The dropdown cards on the Automation page: which list, how to read and set it.
 AU.MODES = {
   abandon = { list = AU.ABANDON_MODES, get = function() return AU.abandonMode() end, set = function(v) return AU.setAbandonMode(v) end },
   questGivers = { list = AU.QG_MODES, get = function() return AU.questGiverMode() end, set = function(v) return AU.setQuestGivers(v) end },
+  greed = { list = AU.GREED_MODES, get = function() return AU.greedMode() end, set = function(v) return AU.setGreedMode(v) end },
 }
 AU.GOLD_FLOOR = 10000     -- copper kept when repairing (1 gold)
 AU.TAXI_LIMIT = 20000     -- a synced flight costs at most 2 gold
@@ -132,6 +142,25 @@ function AU.setQuestGivers(v)
   dropOldQuests(o)
   o.questGivers = v
   return true
+end
+local GREED_OK = { smart = true, ["2"] = true, ["3"] = true, ["4"] = true }
+function AU.greedMode()
+  local o = opts()
+  if o.greed ~= true then return "off" end
+  return GREED_OK[o.greedUpTo] and o.greedUpTo or "smart"
+end
+function AU.setGreedMode(v)
+  local o = opts()
+  if v == "off" then o.greed = false; return true end
+  if not GREED_OK[v] then return false end
+  o.greed, o.greedUpTo = true, v
+  return true
+end
+--- The highest quality greeded without a look at the item (smart = white, 1).
+function AU.greedUpTo()
+  local m = AU.greedMode()
+  if m == "off" then return nil end
+  return tonumber(m) or 1
 end
 --- set("abandon", on/off) from share strings and the settings list: on = Automatically; off leaves Ask / Never as they are.
 --- set("questGivers", on/off): on keeps Followers only, else Leader and followers; off = Off. set("quests") is the old
@@ -869,10 +898,10 @@ function AU.gossipOptions()
   local GI = G.C_GossipInfo
   if GI and GI.GetOptions then
     local ok, list = pcall(GI.GetOptions)
-    for _, o in ipairs(ok and list or {}) do out[#out + 1] = { text = o.name, id = o.gossipOptionID } end
+    for _, o in ipairs(ok and list or {}) do out[#out + 1] = { text = o.name, id = o.gossipOptionID, icon = o.icon } end
   elseif G.GetGossipOptions then
     local r = { G.GetGossipOptions() }
-    for i = 1, #r, 2 do out[#out + 1] = { text = r[i], id = (i + 1) / 2 } end
+    for i = 1, #r, 2 do out[#out + 1] = { text = r[i], id = (i + 1) / 2, type = r[i + 1] } end
   end
   return out
 end
@@ -956,6 +985,29 @@ function AU.leaderFlewTo(dest, start, sent, from)
   Core().log("info", "auto: " .. from.name .. " flew to " .. dest .. " (from " .. tostring(start) .. ")")
 end
 local function flyLog(text) AU.flyLast = text; Core().log("info", "auto: fly where the leader flew – " .. text) end
+AU.TAXI_ICON = 132057 -- Interface\GossipFrame\TaxiGossipIcon (modern gossip options carry the icon file id)
+--- The flight master's "Show me where I can fly" option here, or nil (Classic: type "taxi"; modern: the taxi icon).
+function AU.taxiOption()
+  for _, o in ipairs(AU.gossipOptions()) do
+    -- [AFKLAR: the taxi icon id on Forever – the English text is the fallback]
+    local t = type(o.text) == "string" and o.text:lower() or ""
+    if o.type == "taxi" or o.icon == AU.TAXI_ICON or t:find("where i can fly", 1, true) then return o end
+  end
+  return nil
+end
+--- Follower, GOSSIP_SHOW at a flight master with a fresh leader flight: open the flight map at once (owner 30 Nov
+--- 2026: no extra click), so TAXIMAP_OPENED below takes the flight. Nothing happens without a fresh flight to follow.
+function AU.flyGossip()
+  if not AU.on("flyLeader") or AU.isLeader() then return false end
+  local F = AU.lastFlight
+  if not F or now() - F.at > AU.FLY_FRESH or not AU.member(F.from, true) or inFight() or shift() then return false end
+  local o = AU.taxiOption()
+  if not o then return false end
+  local GI = G.C_GossipInfo
+  local ok = GI and GI.SelectOption and pcall(GI.SelectOption, o.id) or call(G.SelectGossipOption, o.id)
+  if ok then flyLog("opened the flight map for " .. F.dest) end
+  return ok and true or false
+end
 --- Follower, TAXIMAP_OPENED: fly to the leader's last destination. True = took the flight.
 function AU.flyLikeLeader()
   if not AU.on("flyLeader") or AU.isLeader() then return false end
@@ -1270,7 +1322,7 @@ f:SetScript("OnEvent", function(_, event, a, b, c, d)
     elseif event == "QUEST_PROGRESS" then AU.onQuestProgress()
     elseif event == "QUEST_COMPLETE" then AU.onQuestComplete()
     elseif event == "QUEST_FINISHED" then AU.completeOpen = false; AU.detailOpen = nil; AU.completeId = nil
-    elseif event == "GOSSIP_SHOW" then AU.window.gossip = npcName(); AU.leaderTakeQuests(false)
+    elseif event == "GOSSIP_SHOW" then AU.window.gossip = npcName(); if not AU.flyGossip() then AU.leaderTakeQuests(false) end
     elseif event == "QUEST_GREETING" then AU.leaderTakeQuests(true)
     elseif event == "GOSSIP_CLOSED" then AU.window.gossip = nil
     elseif event == "TAXIMAP_OPENED" then AU.window.taxi = true; AU.flyLikeLeader()

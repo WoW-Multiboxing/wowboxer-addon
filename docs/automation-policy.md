@@ -29,7 +29,9 @@
     equip and "in doubt" items are asked first (`WoWBoxer/Equip.lua`);
   - loot rules – built: Auto greed (owner, 10 Nov 2026; off by default): in 5-player dungeons only, Greed on grey and
     white items and on better items this character can't use or that are no upgrade; never Need; bind on pickup and
-    "not sure" stay the player's roll (`WoWBoxer/Loot.lua`);
+    "not sure" stay the player's roll (`WoWBoxer/Loot.lua`). Since 30 Nov 2026 (owner) a dropdown like the game's loot
+    threshold: Off · Common and below (the rule above) · Uncommon / Rare / Epic and below (Greed on every item of that
+    quality and lower, better ones by the rule above); still never Need, bind on pickup still the player's;
   - trade fill.
 
   MAMA, Multibox Follower Helper, EMA and Jamba have done this for years.
@@ -106,8 +108,10 @@ the boring parts (invites, quests, dialogs, vendor, loot) with WoW's own addon A
      RestedXP): the leader's flight (`TakeTaxiNode` hook) sends `FL|destination|start|time` (data only). A follower
      remembers the last one; when it opens a flight master with its own interact key it flies there once – less than
      10 minutes old, in its own list and reachable (`TaxiNodeGetType`), within the gold limit, never in combat, Shift
-     skips. A path it lacks: "You don't know the flight path to X." [AFKLAR: `TakeTaxiNode` without a key press on
-     Forever, until the owner's test shows "Took the flight" in the log.]
+     skips. A path it lacks: "You don't know the flight path to X." Confirmed on Forever 30 Nov 2026 ("Took the flight
+     to Darkshire"). Since 30 Nov (owner): talking to the flight master is enough – with a fresh leader flight the
+     follower picks the flight master's taxi option itself (`C_GossipInfo.SelectOption`, Classic `SelectGossipOption`),
+     then flies. [AFKLAR: the taxi gossip icon id on Forever; the English "where I can fly" text is the fallback.]
 4. **Accept resurrection and summons** from squad members (`AcceptResurrect`, `ConfirmSummon`). Option, on by default.
    Also accept LFG role checks.
    - **Checked accepts** (owner, 25 Nov 2026): a resurrection WoWBoxer "accepted" did not take and its box was hidden.
@@ -135,7 +139,7 @@ the boring parts (invites, quests, dialogs, vendor, loot) with WoW's own addon A
 7. **Loot:**
    - set master loot / free-for-all for the squad;
    - give quest items, cloth and other mats to the member who can use them;
-   - greed/pass rules below a quality.
+   - greed/pass rules below a quality – built 30 Nov 2026 (Auto greed's threshold dropdown).
 8. **Trade fill:** opening a trade with a squad member fills in the mats their professions use (six stacks a trade).
 9. **New-character setup:**
    - On a level-1 character's first login, **offer** one click: show bars 2–5, recommended settings, Place all,

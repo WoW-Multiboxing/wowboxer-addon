@@ -41,7 +41,7 @@ do
   local W, ns = boot("Anna")
   local AU = ns.Auto
   H.eq(AU.on("flyLeader"), false, "off by default")
-  H.ok(AU.BY_KEY.flyLeader and AU.BY_KEY.flyLeader[3] == "Followers: when you open a flight master, fly where the leader just flew.", "its one line")
+  H.ok(AU.BY_KEY.flyLeader and AU.BY_KEY.flyLeader[3] == "Followers: talk to a flight master and you fly where the leader just flew – no extra click.", "its one line")
   AU.preset(); H.eq(AU.on("flyLeader"), false, "not in the Levelling squad preset")
   AU.defaults(); H.eq(AU.on("flyLeader"), false, "not in Default")
   AU.setAll(true); H.eq(AU.on("flyLeader"), true, "All on: on")
