@@ -430,7 +430,8 @@ end
 function AU.onBlocked(addon, fn)
   if addon ~= "WoWBoxer" then return end
   for _, p in pairs(AU.pending) do if p.tried and now() - p.tried <= 2 then p.blocked = fn or "?" end end
-  Core().log("info", "auto: blocked " .. tostring(fn))
+  -- the game names no function (UNKNOWN()) for some blocks: say what WoWBoxer did just before (diag for the next build)
+  Core().log("info", "auto: blocked " .. tostring(fn) .. (AU.last and (" (just after: " .. tostring(AU.last) .. ")") or ""))
 end
 
 -- ------------------------------------------------------------------ 1. invites
@@ -543,8 +544,17 @@ function AU.notice(text)
 end
 local function accept(id, how)
   if skipShift("quest") then return false end
-  if call(G.AcceptQuest) then AU.detailOpen = nil; AU.did("Accepted quest " .. questTitle(id) .. (how or "") .. "."); return true end
+  -- read the title first: after AcceptQuest the window can be empty, and some Forever quests have GetQuestID() 0
+  local title = questTitle(id)
+  if call(G.AcceptQuest) then AU.detailOpen = nil; AU.did("Accepted quest " .. title .. (how or "") .. "."); return true end
   return false
+end
+--- In the log already? Without a quest id (0 on some Forever quests) the window's title is used.
+local function inLog(id)
+  local n = tonumber(id)
+  if n and n > 0 then return C().questInLog(n) end
+  local t = G.GetTitleText and C().safe(G.GetTitleText())
+  return C().questInLog(nil, type(t) == "string" and t or nil)
 end
 
 -- ------------------------------------------------------------------ 2a. chain quests wait for the squad
@@ -639,12 +649,12 @@ function AU.onQuestDetail()
       Core().log("info", "auto: quest " .. questTitle(id) .. " shared by " .. tostring(short(player)) .. " not accepted (not a squad member in your party)")
       return false
     end
-    if C().questInLog(id) then Core().log("info", "auto: quest " .. questTitle(id) .. " is already in your quest log"); return false end
+    if inLog(id) then Core().log("info", "auto: quest " .. questTitle(id) .. " is already in your quest log"); return false end
     return accept(id, " shared by " .. m.name)
   end
   local mode = AU.questGiverMode()
   if mode == "off" then return false end
-  if C().questInLog(id) then Core().log("info", "auto: quest " .. questTitle(id) .. " is already in your quest log"); return false end
+  if inLog(id) then Core().log("info", "auto: quest " .. questTitle(id) .. " is already in your quest log"); return false end
   local escort = C().questIsEscort(id)
   local tag, tagName = C().questTag(id)
   AU.lastTag = { id = id, tag = tag, name = tagName, escort = escort } -- diag: the escort probe [AFKLAR]

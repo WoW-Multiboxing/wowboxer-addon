@@ -442,4 +442,22 @@ do
   H.eq(next(AU.turnIns), nil, "a follower does not collect turn-ins")
 end
 
+-- ------------------------------------------------------------------ Forever quests with GetQuestID() 0 (owner's log 29 Nov)
+do
+  local L, ns = boot("Dorin")
+  local AU = ns.Auto
+  fresh(ns); AU.setQuestGivers("all")
+  local title = "Partial Mystical Notes"
+  L.env.GetTitleText = function() return title end
+  L.env.AcceptQuest = function() L.did[#L.did + 1] = "AcceptQuest()"; title = "" end -- the window empties on accept
+  H.ok(detail(L, 0), "id 0: the leader still accepts it")
+  H.eq(AU.last, "Accepted quest Partial Mystical Notes.", "id 0: the log names the quest, not #0")
+  close(L)
+  title = "Partial Mystical Notes"
+  L.env.GetNumQuestLogEntries = function() return 1 end
+  L.env.GetQuestLogTitle = function(i) if i == 1 then return "Partial Mystical Notes", 30, nil, false, false, false, nil, 0 end end
+  H.eq(detail(L, 0), false, "id 0: a quest with that title already in the log is not accepted again")
+  close(L)
+end
+
 os.exit(H.report("quests") and 0 or 1)
