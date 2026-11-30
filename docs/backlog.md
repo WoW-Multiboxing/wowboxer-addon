@@ -1,5 +1,17 @@
 # WoWBoxer addon – backlog
 
+## The owner: TEST BUILD 1.3.0-test.17 – ONE list for v1.3.0-beta (test.12–16; /reload on all three is enough)
+Already proven by your 25–29 Nov play (SavedVariables): chain quests wait for the squad, shared quests, summon and
+resurrection accepts, the leader's FL message, Shoot moved out of Dot Wand/Test. Still open:
+1. Rup: press Dot Wand in a fight → the wand keeps shooting. My macros → New macro → Sequence: two spells + Shoot (no Filler on Shoot) → Save.
+2. In that macro add a spell, click another macro → Save · Discard · Keep editing; delete an older own macro → the others keep names and buttons.
+3. Rip and Rup: All spells lists your talent spells ("From your talents"); spend/reset a point → the list updates without /reload.
+4. Hover the right-end buttons of the bottom bars → the tooltip stays put (if not: mouse on it, `/wbx probe hover`, 5 s still).
+5. Rip and Rap: Setup → Gathering… → Nearby detection **Apply**; walk Rap past herbs and gather one → green pins on Rip's minimap.
+6. Rup and Rap: Setup → Automation → tick *Fly where leader flew*; Rip flies somewhere, then Rup/Rap talk to a flight master → they fly there.
+7. Automation → Quest givers *Followers only* on Rip → Rip takes nothing from an NPC, Rup/Rap still take what Rip accepts; set it back.
+8. `/reload` on all three → tell me "done" (or "ship it" if all is fine).
+
 ## The owner: TEST BUILD 1.3.0-test.16 – resurrection/summon accepts checked (/reload is enough)
 1. Paladin dies and releases; Priest resurrects him → Accept happens when the box's timer allows it, then "Accepted the resurrection" – he is alive.
 2. If not: chat says "Click Accept yourself … (reason)" and Blizzard's box is there – click it.
