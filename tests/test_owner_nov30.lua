@@ -149,4 +149,74 @@ do
   H.ok(noNeed, "no Need choice")
 end
 
+-- ------------------------------------------------------------------ Gathering in Copy settings (owner 30 Nov 14:46)
+do
+  local CV = { SoftTargetInteract = "1", SoftTargetInteractArc = "0", SoftTargetInteractOnlyInRange = "1", SoftTargetInteractRange = "10" }
+  local function cv() local t = {}; for k, v in pairs(CV) do t[k] = v end return t end
+  local S, nsS = boot("Dorin", cv())
+  nsS.GatherSpawns.state = function() return "ready" end
+  local GA = nsS.Gather
+  GA.setAll(true)
+  H.eq(S.cvars.SoftTargetInteract, "3", "sender: nearby detection on")
+  local text = nsS.Settings.encode()
+  local gth = text:match("gth=([^;]*)")
+  H.eq(gth, "share,worldmap,spawns,spots,near", "the settings text carries every gathering option")
+  H.ok(not (gth or ""):find("show", 1, true), "Show on my minimap is never sent")
+  H.ok(#text <= nsS.Settings.MAX, "still inside ST.MAX (" .. #text .. ")")
+  -- the receiver: an offer changes nothing, Use them does (out of combat)
+  local R, nsR = boot("Anna", cv())
+  nsR.GatherSpawns.state = function() return "ready" end
+  local GR = nsR.Gather
+  nsR.Gather.set("show", false)
+  local t = nsR.Settings.decode(text)
+  local d = nsR.Settings.diff(t)
+  local words
+  for _, x in ipairs(d) do if x.key == "gth" then words = x[3] end end
+  H.eq(words, "share, world map, spawn points, known spots, nearby detection", "the Use them summary in plain words")
+  H.eq(R.cvars.SoftTargetInteract, "1", "an offer alone changes no game setting")
+  R.combat = true
+  nsR.Settings.apply(t, "Dorin")
+  H.eq(R.cvars.SoftTargetInteract, "1", "Use them in combat: the game settings wait")
+  R.combat = false; R.fire("PLAYER_REGEN_ENABLED")
+  H.eq(R.cvars.SoftTargetInteract, "3", "after the fight: nearby detection's game settings set")
+  for _, k in ipairs({ "share", "worldmap", "spawns", "spots" }) do H.ok(GR.on(k), "receiver: " .. k .. " on") end
+  H.eq(GR.on("show"), false, "receiver: Show on my minimap stays as it was")
+  -- near off restores
+  GA.setAll(false)
+  local off = nsS.Settings.decode(nsS.Settings.encode())
+  H.eq(off.gth, "none", "all off travels as \"none\"")
+  nsR.Settings.apply(off, "Dorin")
+  H.eq(R.cvars.SoftTargetInteract, "1", "near off: the old game settings are back")
+  H.eq(R.cvars.SoftTargetInteractRange, "10", "… the range too")
+  H.eq(GR.on("share") or GR.on("spots") or GR.on("worldmap"), false, "receiver: all off")
+  -- spawns where Questie is not usable
+  local Q, nsQ = boot("Bo", cv())
+  nsQ.GatherSpawns.state = function() return "absent" end
+  local tq = nsQ.Settings.decode(text)
+  local wq
+  for _, x in ipairs(nsQ.Settings.diff(tq)) do if x.key == "gth" then wq = x[3] end end
+  H.ok(wq and wq:find("spawn points stay off: no Questie here", 1, true), "no Questie: the summary says why: " .. tostring(wq))
+  nsQ.Settings.apply(tq, "Dorin")
+  H.eq(nsQ.Gather.on("spawns"), false, "no Questie: spawn points stay off")
+  H.ok(nsQ.Gather.on("share"), "… the rest is used")
+  Q.fire("PLAYER_REGEN_ENABLED")
+  -- an old sender without gth
+  local O, nsO = boot("Anna", cv())
+  nsO.Gather.set("worldmap", true)
+  local old = nsO.Settings.decode((text:gsub(";?gth=[^;]*", "")))
+  H.eq(old and old.gth, nil, "an old sender's text has no gth")
+  nsO.Settings.apply(old, "Dorin")
+  H.eq(nsO.Gather.on("worldmap"), true, "… and the gathering options stay as they were")
+  H.eq(O.cvars.SoftTargetInteract, "1", "… no game setting changes")
+  -- bad data
+  H.eq(nsO.Gather.applyShareText("share;run"), false, "anything but a list of known words is refused (data only)")
+  -- a change offers to send
+  local n = 0
+  local was = nsO.Settings.check
+  nsO.Settings.check = function() n = n + 1 end
+  nsO.Gather.set("spots", false)
+  H.ok(n >= 1, "changing a gathering option offers it to the squad")
+  nsO.Settings.check = was
+end
+
 os.exit(H.report("owner-nov30") and 0 or 1)

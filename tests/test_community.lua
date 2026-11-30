@@ -26,7 +26,7 @@ do
   local _, ns = boot({ name = "Dorin", class = "PALADIN", level = 20 })
   local L = ns.Links
   H.eq(L.discord, "https://discord.gg/Q5xwbqhKzQ", "Discord (general)")
-  H.eq(L.discordHelp, "https://discord.gg/3GY3HgF3HC", "Discord help (#setup-help)")
+  H.eq(L.discordHelp, "https://discord.gg/VRqjjftwdg", "Discord help (#help)")
   H.eq(L.youtube, "https://www.youtube.com/@WoWBoxerHQ", "YouTube")
   H.eq(L.website, "https://wowboxer.com/", "website")
   for _, d in ipairs(L.LIST) do H.ok(L[d[1]] and not L[d[1]]:find("github", 1, true), "listed link " .. d[1]) end
@@ -50,7 +50,7 @@ do
   CM.box.url:SetText("x"); CM.box.url._scripts.OnTextChanged(CM.box.url, true)
   H.eq(CM.box.url:GetText(), ns.Links.website, "the link cannot be edited")
   W.env.SlashCmdList.WOWBOXER("help")
-  H.eq(CM.box.url:GetText(), ns.Links.discordHelp, "/wbx help: the #setup-help invite")
+  H.eq(CM.box.url:GetText(), ns.Links.discordHelp, "/wbx help: the #help invite")
   H.ok(W.chatHas("|Haddon:WoWBoxer:discordHelp|h"), "/wbx help: a clickable help link in its own chat lines")
   -- in combat: shown without the keyboard
   W.combat = true
@@ -109,7 +109,7 @@ for _, toc in ipairs({ 16001, 11509 }) do
   f.select:Click()
   H.eq(ns.Community.focused, f.eb, tag .. ": Select all selects the report")
   f.help:Click()
-  H.eq(ns.Community.box.url:GetText(), ns.Links.discordHelp, tag .. ": the #setup-help invite")
+  H.eq(ns.Community.box.url:GetText(), ns.Links.discordHelp, tag .. ": the #help invite")
   W.env.SlashCmdList.WOWBOXER("report")
   H.ok(f:IsShown(), tag .. ": /wbx report")
   H.eq(#W.sent, sentBefore, tag .. ": nothing sent")

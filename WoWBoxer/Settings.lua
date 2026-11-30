@@ -98,6 +98,30 @@ ST.ITEMS = {
   { "qg", "Quest givers", function() return AU().questGiverMode() end,
     function(v) return AU().setQuestGivers(v) end,
     function(v) for _, m in ipairs(AU().QG_MODES) do if m[1] == v then return m[2] end end return v end },
+  -- Auto greed's threshold (after "auto", which carries on/off)
+  { "grd", "Auto greed", function() return AU().greedMode() end,
+    function(v) return AU().setGreedMode(v) end,
+    function(v) for _, m in ipairs(AU().GREED_MODES) do if m[1] == v then return m[2] end end return v end },
+  -- Auto-equip's gear judge and Spec for gear (docs/auto-equip-flb.md). A spec of another class is ignored: each
+  -- character keeps its own; "auto" = the suggested spec.
+  { "gj", "Gear judge", function() return st().gearJudge == "own" and "own" or "flb" end,
+    function(v) return ns.GearJudge.setJudge(v) end,
+    function(v) return v == "own" and "WoWBoxer's own rules" or "Forever Leveling BiS" end },
+  { "gsp", "Spec for gear", function() return cdb().gearSpec or "auto" end,
+    function(v)
+      if type(v) ~= "string" or v:find("[^%l]") then return false end
+      local GJ = ns.GearJudge
+      if v == "auto" or GJ.spec((GJ.me()), v) then return GJ.setChosen(v) end
+      return true -- another class's spec: this character keeps its own
+    end,
+    function(v) return v == "auto" and "Suggested" or ns.GearJudge.label((ns.GearJudge.me()), v) end },
+  -- Gathering (owner 30 Nov 2026): the options that are on, "share,worldmap,spawns,spots,near". Show on my minimap
+  -- never travels (it follows who leads). near = nearby detection: its CVars change only here, after Use them (a
+  -- click), out of combat (GA.applyCVars / Core.whenSafe, backup as always); near off restores them (hard rule 4).
+  -- spawns only where Questie is usable.
+  { "gth", "Gathering", function() return ns.Gather.shareText() end,
+    function(v) return ns.Gather.applyShareText(v) end,
+    function(v) return ns.Gather.shareWords(v) end },
   { "ov", "Accept from per row", function()
       local t, out = st().acceptOverride, {}
       if type(t) == "table" then

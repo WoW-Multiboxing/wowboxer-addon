@@ -142,8 +142,8 @@ local function reportFrame()
   f.select = W.button(f, "Select all", 90, 26, function() grab(f.eb); CM.reportHint() end, "Selects the whole report, so Ctrl+C copies it.")
   W.primary(f.select)
   f.select:SetPoint("BOTTOMLEFT", 14, 14)
-  f.help = W.button(f, "Discord #setup-help", 150, 26, function() CM.ShowLink("discordHelp") end,
-    "Shows the invite link to WoWBoxer's #setup-help on Discord, to copy into your browser.")
+  f.help = W.button(f, "Discord #help", 150, 26, function() CM.ShowLink("discordHelp") end,
+    "Shows the invite link to WoWBoxer's #help on Discord, to copy into your browser.")
   f.help:SetPoint("LEFT", f.select, "RIGHT", 8, 0)
   f.close = W.button(f, "Close", 70, 26, function() f:Hide() end, "Closes this window. Nothing is sent.")
   f.close:SetPoint("BOTTOMRIGHT", -14, 14)
@@ -157,8 +157,8 @@ end
 function CM.reportHint()
   local f = CM.rf
   if not f then return end
-  f.hint:SetText(inCombat() and "In combat: click into the report, then Ctrl+A and Ctrl+C. Paste it in #setup-help on Discord."
-    or "Ctrl+C, then paste it in #setup-help on Discord.")
+  f.hint:SetText(inCombat() and "In combat: click into the report, then Ctrl+A and Ctrl+C. Paste it in #help on Discord."
+    or "Ctrl+C, then paste it in #help on Discord.")
 end
 --- Rebuild the report text (what happened + the names tick); the player may still edit it before copying.
 function CM.refreshReport()
@@ -198,7 +198,7 @@ function CM.attachRail(rail, meter)
     { "Discord", function() CM.ShowLink("discord") end, "Shows the Discord invite to copy into your browser." },
     { "YouTube", function() CM.ShowLink("youtube") end, "Shows the YouTube channel link to copy." },
     { "Website", function() CM.ShowLink("website") end, "Shows wowboxer.com to copy." },
-    { "Problem report", function() CM.ShowReport() end, "Report a problem: builds a report to copy into #setup-help on Discord. Nothing is sent." },
+    { "Problem report", function() CM.ShowReport() end, "Report a problem: builds a report to copy into #help on Discord. Nothing is sent." },
   }
   b.rows = {}
   for i, r in ipairs(rows) do

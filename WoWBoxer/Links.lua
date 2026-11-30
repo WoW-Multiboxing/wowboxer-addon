@@ -4,7 +4,7 @@
 local _, ns = ...
 ns.Links = {
   discord = "https://discord.gg/Q5xwbqhKzQ",     -- the WoWBoxer Discord (general)
-  discordHelp = "https://discord.gg/3GY3HgF3HC", -- lands in #setup-help
+  discordHelp = "https://discord.gg/VRqjjftwdg", -- lands in #help (WS-H, 13 Nov 2026; checked 30 Nov: never expires)
   youtube = "https://www.youtube.com/@WoWBoxerHQ",
   website = "https://wowboxer.com/",
 }
@@ -13,5 +13,5 @@ ns.Links.LIST = {
   { "discord", "Discord", "WoWBoxer on Discord", "Chat with other multiboxers, ask questions, share setups." },
   { "youtube", "YouTube", "WoWBoxer on YouTube", "Setup videos and multiboxing guides." },
   { "website", "Website", "wowboxer.com", "Guides, the squad builder and the free window app." },
-  { "discordHelp", "Get help", "Help on Discord (#setup-help)", "Ask in #setup-help – paste a problem report there if you made one." },
+  { "discordHelp", "Get help", "Help on Discord (#help)", "Ask in #help – paste a problem report there if you made one." },
 }

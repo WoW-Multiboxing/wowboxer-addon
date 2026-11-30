@@ -69,6 +69,8 @@ GA.why = { softChecks = 0, softNoGuid = 0, softSecret = 0, softNotObject = 0, so
   hoverOver = 0, hoverNoInfo = 0, hoverSecret = 0, hoverNoMatch = 0, lastSoftName = nil, lastHoverText = nil }
 local keySeq = 0
 local function touch() GA.version = GA.version + 1; if ns.GatherPins and ns.GatherPins.invalidate then ns.GatherPins.invalidate() end end
+--- A gathering option changed: offer it to the squad like other settings (Settings.check, after a short delay).
+local function offer() if ns.Settings and ns.Settings.check then pcall(ns.Settings.check) end end
 
 -- ------------------------------------------------------------------ settings (WoWBoxerDB.settings.gather, account-wide)
 GA.OPTIONS = {
@@ -100,6 +102,7 @@ function GA.set(key, v)
   wsettings()[key] = v and true or false
   Core().log("info", "gather " .. key .. (v and " on" or " off"))
   touch()
+  offer()
 end
 
 -- ------------------------------------------------------------------ what this game has (probes, never project IDs)
@@ -146,6 +149,7 @@ function GA.applyCVars()
     Core().log("info", "gather: nearby detection on (" .. n .. " CVar(s) changed)")
     Core().print("Nearby detection on: " .. n .. " game setting(s) changed. Restore puts them back.")
     touch()
+    offer()
   end)
 end
 --- Put the soft-target CVars back to the values the backup has (and only those).
@@ -164,6 +168,7 @@ function GA.restoreCVars()
     Core().log("info", "gather: nearby detection off (" .. n .. " CVar(s) restored)")
     Core().print("Nearby detection off: " .. n .. " game setting(s) restored.")
     touch()
+    offer()
   end)
 end
 -- ------------------------------------------------------------------ one switch: everything recommended (owner 30 Nov 2026)
@@ -178,9 +183,48 @@ function GA.setAll(v)
   g.spawns = (v and (q == "ready" or q == "building")) and true or false
   Core().log("info", "gather: Gather sharing " .. (v and "on" or "off"))
   touch()
+  offer()
   if v then return GA.applyCVars() end
   if g.near then return GA.restoreCVars() end
   return true
+end
+-- ------------------------------------------------------------------ Copy settings (Settings.lua item "gth")
+GA.SHARE_KEYS = { "share", "worldmap", "spawns", "spots", "near" } -- never "show": it follows who leads
+GA.SHARE_WORDS = { share = "share", worldmap = "world map", spawns = "spawn points", spots = "known spots", near = "nearby detection" }
+local function onNow(k) if k == "near" then return settings().near == true end return GA.on(k) end
+local function questieOk() local q = ns.GatherSpawns.state(); return q == "ready" or q == "building" end
+--- The options that are on, as data: "share,worldmap,spots,near" ("none" = all off).
+function GA.shareText()
+  local on = {}
+  for _, k in ipairs(GA.SHARE_KEYS) do if onNow(k) then on[#on + 1] = k end end
+  return #on > 0 and table.concat(on, ",") or "none" -- an empty value would not travel
+end
+local function parse(v)
+  if type(v) ~= "string" or v:find("[^%l,]") then return nil end
+  local want = {}
+  for k in v:gmatch("[^,]+") do if GA.SHARE_WORDS[k] then want[k] = true end end
+  return want
+end
+--- Use them (the player's click): set every option; near on applies the CVars out of combat, near off restores them.
+function GA.applyShareText(v)
+  local want = parse(v)
+  if not want then return false end
+  local g = wsettings()
+  g.share, g.worldmap, g.spots = want.share == true, want.worldmap == true, want.spots == true
+  g.spawns = (want.spawns and questieOk()) and true or false
+  touch()
+  if want.near and not g.near then GA.applyCVars() elseif not want.near and g.near then GA.restoreCVars() end
+  return true
+end
+--- The offer card's words: "share, world map, nearby detection" (+ why spawn points stay off here).
+function GA.shareWords(v)
+  local want = parse(v)
+  if not want then return tostring(v) end
+  local w = {}
+  for _, k in ipairs(GA.SHARE_KEYS) do if want[k] and not (k == "spawns" and not questieOk()) then w[#w + 1] = GA.SHARE_WORDS[k] end end
+  local t = #w > 0 and table.concat(w, ", ") or "all off"
+  if want.spawns and not questieOk() then t = t .. " (spawn points stay off: no Questie here)" end
+  return t
 end
 --- Is the game's soft interact target on (SoftTargetInteract 2 or 3)?
 function GA.softOn()

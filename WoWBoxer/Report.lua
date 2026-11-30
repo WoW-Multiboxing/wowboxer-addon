@@ -1,4 +1,4 @@
---[[ WoWBoxer – "Report a problem": builds a plain-text report the player copies (Ctrl+C) and pastes in #setup-help on
+--[[ WoWBoxer – "Report a problem": builds a plain-text report the player copies (Ctrl+C) and pastes in #help on
   Discord. Read-only: it never sends anything anywhere (no addon messages, no chat channels, no files) and changes
   nothing in the game. Without "include names" every character, realm and squad name is replaced, also in the log. ]]
 local _, ns = ...
