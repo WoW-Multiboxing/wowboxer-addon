@@ -67,10 +67,10 @@ function tab.build(p)
   p.nearLine = W.text(p, "GameFontHighlightSmall", nil, W.MUTED)
   p.nearLine:SetPoint("TOPLEFT", X, TOP - 18)
   p.nearLine:SetWidth(280)
-  p.nearLine:SetText("Finds nodes within about 15 yards")
+  p.nearLine:SetText("Finds nodes within about 30 yards")
   p.nearLine.wbxCopy = "hint"
   p.apply = W.button(p, "Apply", 80, 22, function() GA().applyCVars() end,
-    "Sees herbs and veins within about 15 yards by itself, on every character. It turns on the game's soft interact target, so your Interact keybind also targets nearby objects. Sets SoftTargetInteract 3, SoftTargetInteractArc 2, SoftTargetInteractOnlyInRange 0 and SoftTargetInteractRange at least 15. Out of combat only; Restore puts the old values back.")
+    "Sees herbs and veins within about 30 yards by itself, on every character. It turns on the game's soft interact target, so your Interact keybind also targets nearby objects. Sets SoftTargetInteract 3, SoftTargetInteractArc 2, SoftTargetInteractOnlyInRange 0 and SoftTargetInteractRange at least 30. Out of combat only; Restore puts the old values back.")
   p.apply:SetPoint("TOPLEFT", X, TOP - 80)
   p.restore = W.button(p, "Restore", 80, 22, function() GA().restoreCVars() end, "Puts the game settings back as they were before Apply and turns nearby detection off.")
   p.restore:SetPoint("LEFT", p.apply, "RIGHT", 6, 0)

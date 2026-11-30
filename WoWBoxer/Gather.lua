@@ -2,7 +2,7 @@
 
   Blizzard blocks reading the minimap remotely ("Minimap is off limits", WoWUIBugs#894, Nov 2026). WoWBoxer never
   sweeps, probes or moves the minimap. It builds only on what the game allows:
-    1. near     – the soft interact target (unit "softinteract", ~15 yd, automatic): a GameObject GUID and its name.
+    1. near     – the soft interact target (unit "softinteract", ~30 yd, automatic): a GameObject GUID and its name.
                   Needs the game's soft-target CVars (Setup → Gathering → Nearby detection: Apply, with backup/restore).
     2. gathered – the spot where this character finished Herb Gathering / Mining (UNIT_SPELLCAST_SUCCEEDED): ±3 yd.
     3. hover    – C_TooltipInfo.GetMinimapMouseover() while the REAL cursor is on a minimap blip (a bonus).
@@ -29,7 +29,8 @@ GA.PREFIX = "WBXG"
 GA.LIVE_TTL = 120        -- a live node is shown this long after its last sighting
 GA.DEDUPE_YARDS = 8      -- the same kind within this on the same map = the same node
 GA.REACH = 5             -- accuracy (yd) when the soft target is in interact range
-GA.RANGE = 15            -- accuracy beyond it (and the soft target's reach)
+GA.RANGE = 15            -- radius a gathered node clears around the gatherer
+GA.FAR = 30              -- accuracy of a soft target beyond reach (SoftTargetInteractRange 30)
 GA.GATHER_ACC = 3
 GA.HOVER_ACC = 15
 GA.RESEND = 25           -- seconds before the same node is sent again
@@ -45,7 +46,7 @@ GA.CVARS = {
   { name = "SoftTargetInteract", value = "3" },             -- soft target always on (keyboard and gamepad)
   { name = "SoftTargetInteractArc", value = "2" },          -- all around the character
   { name = "SoftTargetInteractOnlyInRange", value = "0" },  -- also beyond interact range
-  { name = "SoftTargetInteractRange", value = "15", atLeast = true }, -- never lowered
+  { name = "SoftTargetInteractRange", value = "30", atLeast = true }, -- never lowered; 30 since 30 Nov 2026 (minimap hover is secret on Forever)
 }
 
 local function Core() return ns.Core end
@@ -351,7 +352,7 @@ function GA.checkNear(t)
   if not mapID then return false end
   lastGUID, lastReach, lastAt = guid, reach, t
   GA.stats.near = GA.stats.near + 1
-  GA.found(k, name, mapID, x, y, reach and GA.REACH or GA.RANGE, "n", guid)
+  GA.found(k, name, mapID, x, y, reach and GA.REACH or GA.FAR, "n", guid)
   return true
 end
 

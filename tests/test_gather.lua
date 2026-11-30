@@ -243,10 +243,10 @@ do
   W.soft = { guid = "GameObject-0-1-2-3-1618-0000", name = "Peacebloom", reach = false }
   H.eq(GA.checkNear(), false, "nearby detection off: the soft target is not read")
   GA.applyCVars(); W.flush()
-  H.eq(W.cvars.SoftTargetInteractRange, "15", "range raised to 15")
+  H.eq(W.cvars.SoftTargetInteractRange, "30", "range raised to 30")
   H.ok(GA.checkNear(), "a herb as the soft target is found")
   local n = sentG(W, "N|")
-  H.eq(n[1], "N|H|1426|5000|5000|n|15|0|Peacebloom", "and shared at the player's position, ±15 yd")
+  H.eq(n[1], "N|H|1426|5000|5000|n|30|0|Peacebloom", "and shared at the player's position, ±30 yd")
   H.eq(GA.checkNear(), false, "the same target again at once: not sent twice")
   W.soft.reach = true
   H.ok(GA.checkNear(), "now in interact range: reported again (±5 yd)")

@@ -52,7 +52,7 @@ do
     W.combat = false
     W.fire("PLAYER_REGEN_ENABLED")
     H.eq(W.cvars.SoftTargetInteract, "3", "after the fight: nearby detection's CVars set")
-    H.eq(W.cvars.SoftTargetInteractRange, "15", "range at least 15")
+    H.eq(W.cvars.SoftTargetInteractRange, "30", "range at least 30")
     for _, k in ipairs({ "share", "show", "worldmap", "spots" }) do H.ok(GA.on(k), "Gather sharing turns on " .. k) end
     H.ok(GA.allOn(), "the tick reads on")
     ns.UI.Refresh()
