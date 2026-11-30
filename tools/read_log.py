@@ -242,6 +242,26 @@ def main():
                     print("     -> AFKLAR answered: soft interact sees herbs WITHOUT Herbalism on this character")
             elif isinstance(ga, dict):
                 print(f"   gather: error {ga.get('error')}")
+            fl = (d.get("equip") or {}).get("flb") if isinstance(d.get("equip"), dict) else None
+            if isinstance(fl, dict) and fl.get("error"):
+                print(f"   equip.flb: error {fl.get('error')}")
+            elif isinstance(fl, dict):
+                lines = fl.get("lines") or []
+                if isinstance(lines, dict):
+                    lines = [lines[k] for k in sorted(lines)]
+                ls = ", ".join(f"{i + 1}={(l or {}).get('spec')}" for i, l in enumerate(lines)) or "-"
+                print(f"   equip.flb: present {fl.get('present')} api {fl.get('api')} ({fl.get('state')}), judge {fl.get('judge')}, "
+                      f"FLB main {fl.get('main')}/{fl.get('setup')}, lines {ls}; spec for gear {fl.get('chosen')}"
+                      f"{' (picked)' if fl.get('picked') else ' (suggested)'}, suggested {fl.get('suggested')}, role {fl.get('role')}, line {fl.get('line')}")
+                if fl.get("mismatch"):
+                    print(f"     MISMATCH ({fl.get('kind')}): {fl.get('mismatch')}")
+                if fl.get("note"):
+                    print(f"     note: {fl.get('note')}")
+                dec = fl.get("decisions") or []
+                if isinstance(dec, dict):
+                    dec = [dec[k] for k in sorted(dec)]
+                for x in dec[:20]:
+                    print(f"     {x.get('item')}: gain {x.get('gain')} line {x.get('line')} -> {x.get('result')}")
             au = d.get("auto") if isinstance(d.get("auto"), dict) else {}
             if "abandonHooks" in au:
                 hk = au.get("abandonHooks") or {}

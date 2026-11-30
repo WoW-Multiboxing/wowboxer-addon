@@ -26,7 +26,9 @@
   - repeating the leader's dialog, quest or flight choice on followers that have the same window open;
   - selling junk, repairing, restocking reagents;
   - auto-equip (owner, 5 Nov 2026; off by default): this character's own new items that are strictly better; bind on
-    equip and "in doubt" items are asked first (`WoWBoxer/Equip.lua`);
+    equip and "in doubt" items are asked first (`WoWBoxer/Equip.lua`). Since 30 Nov 2026 (owner) the gear judge can be
+    Forever Leveling BiS (its public API only, `WoWBoxer/GearJudge.lua`, docs/auto-equip-flb.md) with a per-character
+    Spec for gear; when the squad role, Spec for gear and its spec lines disagree it only asks, never equips by itself;
   - loot rules – built: Auto greed (owner, 10 Nov 2026; off by default): in 5-player dungeons only, Greed on grey and
     white items and on better items this character can't use or that are no upgrade; never Need; bind on pickup and
     "not sure" stay the player's roll (`WoWBoxer/Loot.lua`). Since 30 Nov 2026 (owner) a dropdown like the game's loot

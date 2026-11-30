@@ -5,6 +5,7 @@
 ## Version: @project-version@
 ## SavedVariables: WoWBoxerDB
 ## SavedVariablesPerCharacter: WoWBoxerCharDB
+## OptionalDeps: ForeverLevelingBiS
 ## IconTexture: Interface\AddOns\WoWBoxer\Media\Logo
 ## AddonCompartmentFunc: WoWBoxer_OnAddonCompartmentClick
 ## AddonCompartmentFuncOnEnter: WoWBoxer_OnAddonCompartmentEnter
@@ -74,6 +75,7 @@ Sync.lua
 Settings.lua
 Auto.lua
 Equip.lua
+GearJudge.lua
 Loot.lua
 Relay.lua
 GatherGeo.lua
@@ -103,6 +105,7 @@ UI\TabSetup.lua
 UI\Automation.lua
 UI\GatherPins.lua
 UI\TabGather.lua
+UI\TabGear.lua
 UI\TabSquad.lua
 UI\SquadPages.lua
 UI\TabShare.lua

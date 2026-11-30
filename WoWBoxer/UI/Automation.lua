@@ -140,6 +140,15 @@ function tab.build(p)
       if themed then c.sub:SetPoint("RIGHT", c.card, "RIGHT", -44, 0)
       else c.sub:SetPoint("TOPLEFT", 230 + col * 336, -34 - row * pitch) end
     end
+    if o[1] == "autoEquip" then
+      -- the gear judge and Spec for gear (docs/auto-equip-flb.md) on a page of their own
+      c.gear = W.button(p, "Gear…", 50, 18, function() UI.Select("gear") end,
+        { "Gear", "The gear judge (Forever Leveling BiS or WoWBoxer's own rules) and this character's Spec for gear." })
+      if c.sub then c.gear:SetPoint("RIGHT", c.sub, "LEFT", -4, 0)
+      elseif themed then c.gear:SetPoint("RIGHT", c.card, "RIGHT", -44, 0)
+      else c.gear:SetPoint("TOPLEFT", 176 + col * 336, -34 - row * pitch) end
+      p.gearBtn = c.gear
+    end
     W.tip(c, o[2], o[3])
     if AU().ACCEPTS[o[1]] then
       -- Advanced: this row's own "Accept from"
@@ -190,11 +199,16 @@ function tab.refresh(p)
     c:SetChecked(AU().on(c.key))
     local text = o[3]
     if AU().ACCEPTS[c.key] then text = "Accepts from: " .. AU().FROM_SHORT[AU().acceptFrom(c.key)] .. " · " .. text end
+    local warnLine = c.key == "autoEquip" and ns.GearJudge and AU().on("autoEquip") and ns.GearJudge.cardLine()
+    if warnLine then text = warnLine end
     c.line:SetText(text)
+    if c.line.SetTextColor then if warnLine then c.line:SetTextColor(1, 0.45, 0.2) else c.line:SetTextColor(W.MUTED[1], W.MUTED[2], W.MUTED[3]) end end
     if c.own then c.own:SetShown(adv and true or false); c.own.Refresh() end
     if c.sub then W.setLabel(c.sub, AU().on(c.sub.key) and c.sub.names[1] or c.sub.names[2]) end
     local narrow = (c.own and adv) or c.sub
-    if c.card then c.line:SetWidth(narrow and 132 or 222); c.label:SetWidth(narrow and 132 or 222)
+    if c.card then
+      local wdt = c.gear and 80 or (narrow and 132 or 222)
+      c.line:SetWidth(wdt); c.label:SetWidth(wdt)
     else c.line:SetWidth(narrow and 170 or 306) end
   end
 end

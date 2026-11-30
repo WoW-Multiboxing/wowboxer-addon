@@ -64,6 +64,9 @@ Gather sharing ports parts of **PartyGatherRadar** 0.6.0 by Christophe Vandermeu
 resource names, map maths, the minimap overlay, spawn points and known spots. The MIT notice is in the header of each
 ported file (`WoWBoxer/Gather*.lua`, `WoWBoxer/UI/GatherPins.lua`). Spawn points are read in game from QuestieDB
 (GPL-3) when it is installed; nothing of it is copied.
+Auto-equip can use **Forever Leveling BiS** by Thunder (when installed) through its public API
+(`ForeverLevelingBiS_API`, version 4). Forever Leveling BiS is All Rights Reserved: WoWBoxer only calls its API in the
+game and contains none of its data, weights or code.
 World of Warcraft and its names and icons are © Blizzard Entertainment. WoWBoxer is a free fan project and is not
 affiliated with or endorsed by Blizzard.
 

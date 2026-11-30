@@ -290,8 +290,13 @@ function E.question(d, it)
   elseif d.why == "nostats" then why = "WoWBoxer can't read its stats on this client."
   elseif d.why == "effect" then why = "Your " .. (old or "item") .. " has an effect the new one doesn't."
   elseif d.why == "unknown" then why = "It has a stat WoWBoxer can't weigh."
+  elseif d.why == "spec" then why = "Spec for gear needs a look (Automation → Auto-equip → Gear…), so WoWBoxer only asks."
   elseif d.why == "mixed" then why = "Better: " .. E.statWords(d.ups or {}) .. ". Worse: " .. E.statWords(d.downs or {}) .. "." end
   if old and d.why ~= "effect" then q = q .. " (replaces " .. old .. ")" end
+  if d.gain and ns.GearJudge then
+    local g = "Forever Leveling BiS: " .. (ns.GearJudge.gainWords(d.gain):gsub(", Forever Leveling BiS$", "")) .. "."
+    why = why and (why .. " " .. g) or g
+  end
   return q .. (why and ("\n" .. why) or "")
 end
 
@@ -353,7 +358,9 @@ local function myRel()
   local _, m = Core().me()
   local cls = m and m.cls
   if not cls and G.UnitClass then local _, f = G.UnitClass("player"); cls = type(f) == "string" and f:lower() or nil end
-  return E.relevant(cls or "warrior", m and m.role or "melee")
+  -- the wrong-spec guard: the stats of the chosen Spec for gear (a Protection paladin = tank stats, never healer)
+  local role = ns.GearJudge and ns.GearJudge.specRole() or (m and m.role) or "melee"
+  return E.relevant(cls or "warrior", role)
 end
 E.myRel = myRel
 
@@ -430,16 +437,40 @@ function E.nextAsk()
 end
 
 --- Look at one new item and act: equip, queue a question, or nothing.
+E.LOAD_WAIT = 10   -- seconds Forever Leveling BiS may take to load an item before WoWBoxer stops asking it
+E.loading = {}     -- [link] = GetTime() of the first "still loading"
 function E.consider(bag, slot, link)
   local info = itemInfo(link)
   if not info then return "later" end -- not cached yet: the next bag update tries again
   if not E.SLOTS[info.equipLoc or ""] then E.seen[link] = true; return "not gear" end
-  E.seen[link] = true
   local it = { link = link, info = info, stats = itemStats(link), tip = E.readTip(E.tipLines(bag, slot)) }
-  local d = E.decide(it, E.wornNow(), myRel())
+  local GJ = ns.GearJudge
+  local d
+  if GJ and GJ.judge() == "flb" then
+    d = GJ.decide(it, E.wornNow())
+    if d.loading then
+      local t = (G.GetTime and G.GetTime()) or 0
+      E.loading[link] = E.loading[link] or t
+      if t - E.loading[link] < E.LOAD_WAIT then
+        if G.C_Timer and G.C_Timer.After then G.C_Timer.After(2, E.scan) end
+        return "loading"
+      end
+      E.loading[link] = nil
+      E.seen[link] = true
+      Core().log("info", "equip: " .. link .. " – Forever Leveling BiS still loading after " .. E.LOAD_WAIT .. " s")
+      return "still loading"
+    end
+    E.loading[link] = nil
+  else
+    d = E.decide(it, E.wornNow(), myRel())
+    -- the wrong-spec guard: while Spec for gear and the squad role disagree, only ask
+    if d.act == "equip" and GJ and GJ.mismatch() then d.act, d.why = "ask", "spec" end
+  end
+  E.seen[link] = true
   if d.wait then E.waitLevel[link] = true end
   if d.act == "equip" then
-    if E.equip(bag, slot, link, d.slot) then AU().did("equipped " .. link .. (d.old and (" (better than " .. d.old.link .. ")") or "")) end
+    local why = d.gain and (" (" .. GJ.gainWords(d.gain) .. ")") or (d.old and (" (better than " .. d.old.link .. ")") or "")
+    if E.equip(bag, slot, link, d.slot) then AU().did("equipped " .. link .. why) end
   elseif d.act == "ask" then
     E.asks[#E.asks + 1] = { bag = bag, slot = slot, link = link, inv = d.slot, why = d.why, text = E.question(d, it), old = d.old and d.old.link or nil }
     E.nextAsk()
@@ -449,6 +480,8 @@ function E.consider(bag, slot, link)
   return d.act or d.why
 end
 
+--- Forever Leveling BiS's answers may have changed (OnChanged): look at the items still loading again.
+function E.flbChanged() if next(E.loading) then E.scan() end end
 --- Scan the bags for items not seen before.
 function E.scan()
   if not E.ready then E.snapshot(); return end

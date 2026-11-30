@@ -75,6 +75,9 @@ Help.PAGES = {
   gather = { tip = { "Herbs and veins your squad finds, on your minimap.", "Tick Gather sharing on every character.", "Gathered nodes vanish for everyone." },
     callouts = function() local p = UI.panels.gather
       return { { p.all, "Everything recommended, one tick" }, { p.customBtn, "Single options" }, { p.status, "What it sees now" } } end },
+  gear = { tip = { "How Auto-equip judges new gear.", "Pick the spec your gear is for." },
+    callouts = function() local p = UI.panels.gear
+      return { { p.judge, "Who judges gear" }, { p.spec, "Spec for gear" }, { p.judgeLine, "Which line it uses" } } end },
   share = { tip = { "Move your squad between clients.", "A string holds no macro text or code." },
     callouts = function() local p = UI.panels.share
       return { { p.importSf, "Paste a string here" }, { p.importBtn, "Import after the preview" }, { p.exportSf, "Your squad as a string" },

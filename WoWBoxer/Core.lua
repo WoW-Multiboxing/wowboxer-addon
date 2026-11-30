@@ -986,6 +986,7 @@ end
 -- ------------------------------------------------------------------ login checks (questions, nothing without a click)
 --- A 1–= key that presses a WBX macro directly (the 0.9.4 bind bug): ask once per login to give it back.
 function Core.loginChecks()
+  if ns.GearJudge then pcall(ns.GearJudge.loginWarning) end -- Auto-equip's wrong-spec guard: one chat line per login
   local lost = ns.Binds.lostButtons()
   if #lost > 0 and ns.UI and ns.UI.Popup and not Core.askedFix then
     Core.askedFix = true
@@ -1218,6 +1219,7 @@ function Core.selftest(quiet)
   r.ui.helpPlate = (ns.Help and ns.Help.blizzard and ns.Help.blizzard()) and "blizzard" or "own"
   r.ui.helpUsed = ns.Help and ns.Help.diag or nil
   if ns.Gather then local okG, gd = pcall(ns.Gather.diag); r.gather = okG and gd or { error = tostring(gd) } end
+  if ns.GearJudge then local okF, fd = pcall(ns.GearJudge.diag); r.equip = { flb = okF and fd or { error = tostring(fd) } } end
   local okX, extra = pcall(Core.extraSpellsDiag)
   r.extraSpells = okX and extra or { error = tostring(extra) }
   -- every skill line of the spellbook (name, offSpecID, shouldHide, items, passives) and the spent talents' spells
@@ -1248,8 +1250,8 @@ end
 -- ------------------------------------------------------------------ slash commands
 local HELP = {
   "/wbx – open or close the window",
-  "/wbx discord | youtube | website – the link to copy; /wbx help – help on Discord (#setup-help)",
-  "/wbx report – Report a problem: a text to copy into #setup-help (nothing is sent)",
+  "/wbx discord | youtube | website – the link to copy; /wbx help – help on Discord (#help)",
+  "/wbx report – Report a problem: a text to copy into #help (nothing is sent)",
   "/wbx sync – create/update your macros and place new ones on your bars (same as Place all)",
   "/wbx minimap – show or hide the minimap button",
   "/wbx guide – start the first-run guide again at step 1",
@@ -1301,7 +1303,7 @@ function Core.slash(msg)
   elseif cmd == "help" then
     for _, l in ipairs(HELP) do chat(l) end
     if ns.Community then
-      chat("Help on Discord: " .. ns.Community.chatLink("discordHelp", "#setup-help") .. " · " .. ns.Community.chatLink("report", "Report a problem"))
+      chat("Help on Discord: " .. ns.Community.chatLink("discordHelp", "#help") .. " · " .. ns.Community.chatLink("report", "Report a problem"))
       ns.Community.ShowLink("discordHelp")
     end
   elseif cmd == "discord" or cmd == "youtube" or cmd == "website" then if ns.Community then ns.Community.ShowLink(cmd) end
@@ -1454,6 +1456,7 @@ function Core.onEvent(event, ...)
     if ns.Settings and ns.Settings.Init then ns.Settings.Init() end
     if ns.Auto and ns.Auto.Init then ns.Auto.Init() end
     if ns.Equip and ns.Equip.Init then ns.Equip.Init() end
+    if ns.GearJudge and ns.GearJudge.Init then ns.GearJudge.Init() end
     if ns.Loot and ns.Loot.Init then ns.Loot.Init() end
     if ns.Relay and ns.Relay.Init then ns.Relay.Init() end
     if ns.Gather and ns.Gather.Init then ns.Gather.Init() end
@@ -1473,6 +1476,7 @@ function Core.onEvent(event, ...)
     -- Gather sharing: what this session saw (the login diag only knows the first seconds)
     local dg = Core.db and Core.db.diag and Core.db.diag[Core.charKey or "?"]
     if dg and ns.Gather then local okG, gd = pcall(ns.Gather.diag); if okG then dg.gather = gd end end
+    if dg and ns.GearJudge then local okF, fd = pcall(ns.GearJudge.diag); if okF then dg.equip = { flb = fd } end end
     if ns.BarFit then ns.BarFit.update("logout") end
   elseif event == "UI_SCALE_CHANGED" or event == "DISPLAY_SIZE_CHANGED" then
     -- the window app (Auto-fit) or the player changed the window or the UI scale: measure again once it settles

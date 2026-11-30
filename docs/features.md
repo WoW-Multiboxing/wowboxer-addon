@@ -40,3 +40,4 @@ WoWBoxer runs in **WoW: Forever** and **Classic Era**. Free, no ads, open source
 ## Credits
 Talent data: Zephras (zephras.com), CC BY 4.0, changed by WoWBoxer; The Forever Era. World of Warcraft names and
 icons © Blizzard Entertainment. Gather sharing ports parts of PartyGatherRadar by Christophe Vandermeulen (MIT).
+Auto-equip can use Forever Leveling BiS by Thunder (when installed) through its public API.
