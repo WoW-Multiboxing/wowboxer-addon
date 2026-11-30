@@ -1,5 +1,11 @@
 # WoWBoxer addon – backlog
 
+## The owner: TEST BUILD 1.3.0-test.21 – Auto-equip with Forever Leveling BiS + Gathering in Copy settings (/reload all three)
+1. Rip: Automation → Auto-equip → **Gear…**: judge *Forever Leveling BiS*, Spec for gear *Suggested: Protection*; any orange warning?
+2. Loot or buy a piece FLB shows a green arrow for → it goes on with "+N % for …"; a trinket or BoE asks.
+3. Rip: Setup → Gathering… → change one option → "Use the same on your other characters?" → Send; Rup/Rap: **Use them**.
+4. /reload all three → I read diag.equip.flb and the gathering settings.
+
 ## The owner: TEST BUILD 1.3.0-test.18 – your test.17 feedback (/reload on all three)
 1. Setup → Gathering…: tick **Gather sharing** on Rip, Rup and Rap (Custom… shows the single options).
 2. Rip flies somewhere; Rup/Rap just talk to the flight master → they fly without the "where can I fly" click.
