@@ -62,9 +62,11 @@ end
 -- Rip turns Advanced on: a card offers to copy it (after the changes settle)
 rip.Core.db.settings.advanced = true
 rip.Core.changed()
-Wrip.flush()
 local push = card(rip, "push")
-H.ok(push ~= nil, "after a change: 'Use the same on your other characters?'")
+H.ok(push ~= nil, "after a change, at once (no timer): 'Send these settings to your other characters?'")
+if rip.UI.savedText then H.eq(rip.UI.savedText:GetText(), "Saved", "the window says Saved") end
+Wrip.flush()
+Wrip.flush()
 rip.Core.changed(); Wrip.flush()
 local pushes = 0
 for _, q in ipairs(rip.Sync.queue) do if q.kind == "push" then pushes = pushes + 1 end end
@@ -131,6 +133,20 @@ do
   W.chat = {}
   ns.Settings.send()
   H.ok(W.chat[#W.chat] and W.chat[#W.chat]:find("Join a party", 1, true), "solo Send: told to join a party")
+end
+
+do
+-- a click on the Automation page offers at once too (it only refreshes the window; owner 30 Nov 2026: was slow)
+while rip.Sync.queue[1] do rip.Sync.dismiss() end
+rip.UI.Open("automation")
+local tick
+for _, c in ipairs(rip.UI.panels.automation.ticks) do if c.key == "repair" then tick = c end end
+if H.ok(tick, "the Repair tick") then
+  tick:Click()
+  H.ok(card(rip, "push") ~= nil, "an Automation click: the card at once")
+  tick:Click()
+end
+while rip.Sync.queue[1] do rip.Sync.dismiss() end
 end
 
 H.report("settings")

@@ -260,6 +260,10 @@ function UI.Build()
   UI.errText = W.line(f, "GameFontHighlightSmall", nil, W.RED, "RIGHT")
   UI.errText:SetPoint("BOTTOMRIGHT", -14, 3)
   UI.errText:SetWidth(260)
+  -- "Saved" for two seconds after a setting changed (owner 30 Nov 2026: every click saves at once; this shows it)
+  UI.savedText = W.line(f, "GameFontHighlightSmall", nil, { 0.35, 0.9, 0.35 }, "RIGHT")
+  UI.savedText:SetPoint("BOTTOMRIGHT", -14, 3)
+  UI.savedText:SetWidth(260)
 
   -- rail rows in the order of §3, one panel per tab
   local order = {}
@@ -316,9 +320,23 @@ function UI.Select(key)
 end
 
 --- Re-render the visible tab with fresh data.
+--- Show "Saved" at the bottom right for a moment (not over an error line).
+function UI.FlashSaved()
+  local t = UI.savedText
+  if not t then return end
+  if UI.errText and (UI.errText:GetText() or "") ~= "" then return end
+  t:SetText("Saved")
+  t:Show()
+  UI.savedSeq = (UI.savedSeq or 0) + 1
+  local seq = UI.savedSeq
+  if C_Timer and C_Timer.After then C_Timer.After(2, function() if UI.savedSeq == seq then t:SetText("") end end) end
+end
 function UI.Refresh()
   local f = UI.frame
   if not f or not f:IsShown() then return end
+  -- every click in the window ends in a Refresh: a changed setting offers to copy at once (Settings.check is a no-op
+  -- when nothing that travels changed)
+  if ns.Settings and ns.Settings.check then pcall(ns.Settings.check) end
   ns.Core.batch(UI.RefreshNow)
 end
 function UI.RefreshNow()

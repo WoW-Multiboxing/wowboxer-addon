@@ -233,7 +233,7 @@ function ST.received(text, sender)
 end
 
 -- ------------------------------------------------------------------ the question after a change
-ST.DELAY = 2     -- seconds after the last change
+ST.DELAY = 0     -- seconds after the last change (owner 30 Nov 2026: at once; a newer card replaces the older)
 ST.base = nil    -- my settings when they were last offered, taken or loaded
 --- Called after the player changed something (Core.changed, window settings): offer to copy the settings once they
 --- settle. Only in a party with a squad of two or more (else there is nobody to send them to).
@@ -243,6 +243,7 @@ function ST.check()
   if not ok then return end
   if ST.base == nil then ST.base = sig; return end
   if sig == ST.base then return end
+  if ns.UI and ns.UI.FlashSaved then pcall(ns.UI.FlashSaved) end
   ST.changedAt = now()
   if ST.pending then return end
   ST.pending = true
@@ -256,11 +257,11 @@ function ST.check()
     ST.base = cur
     ST.ask()
   end
-  if G.C_Timer and G.C_Timer.After then G.C_Timer.After(ST.DELAY, fire) else fire() end
+  if ST.DELAY > 0 and G.C_Timer and G.C_Timer.After then G.C_Timer.After(ST.DELAY, fire) else fire() end
 end
 function ST.ask()
   if not (ns.Team.active() and ns.Sync) then return false end
-  ns.Sync.offer({ kind = "push", from = "", text = "You changed WoWBoxer settings. Use the same on your other characters?" })
+  ns.Sync.offer({ kind = "push", from = "", text = "Send these settings to your other characters?" })
   return true
 end
 
