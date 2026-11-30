@@ -1,5 +1,11 @@
 # WoWBoxer addon – backlog
 
+## The owner: TEST BUILD 1.3.0-test.18 – your test.17 feedback (/reload on all three)
+1. Setup → Gathering…: tick **Gather sharing** on Rip, Rup and Rap (Custom… shows the single options).
+2. Rip flies somewhere; Rup/Rap just talk to the flight master → they fly without the "where can I fly" click.
+3. Setup → Automation → Auto greed: pick e.g. *Uncommon and below*; in a dungeon greens get Greed by themselves.
+4. Walk Rip close to a vein, hover it on the minimap, then /reload all three → I read diag.gather.why.
+
 ## The owner: TEST BUILD 1.3.0-test.17 – ONE list for v1.3.0-beta (test.12–16; /reload on all three is enough)
 Already proven by your 25–29 Nov play (SavedVariables): chain quests wait for the squad, shared quests, summon and
 resurrection accepts, the leader's FL message, Shoot moved out of Dot Wand/Test. Still open:
