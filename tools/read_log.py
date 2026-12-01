@@ -178,6 +178,20 @@ def print_party_map(d):
         print(f"     history: {h}")
 
 
+def print_wowhead_seen(data):
+    """WoWBoxerDB.wowheadSeen (Wowhead.lua WH.note): talent links with a hash version WoWBoxer did not know."""
+    seen = data.get("wowheadSeen") or []
+    if isinstance(seen, dict):
+        seen = [seen[k] for k in sorted(seen)]
+    if not seen:
+        return
+    print(f"-- Wowhead links with an unknown hash version ({len(seen)}; update vendor/wowhead with tools/wowhead_forever.js)")
+    for e in seen:
+        if isinstance(e, dict):
+            print(f"   {e.get('at')} {e.get('char')}: {e.get('version')} (WoWBoxer knows {e.get('known')}): {e.get('result')}")
+            print(f"     {e.get('link')}")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--client", default="_classic_era_")
@@ -308,6 +322,7 @@ def main():
                 print(f"   layout audit: {lay.get('count')} finding(s), scale {lay.get('scale')}, {lay.get('game')}")
                 for it in lay.get("items") or []:
                     print(f"     [{it.get('tab')}] {it.get('kind')}: {it.get('text')!r} needs {it.get('need')} has {it.get('have')}")
+        print_wowhead_seen(data)
         log = data.get("log") or []
         print(f"-- log (last {a.log} of {len(log)})")
         for e in log[-a.log:]:

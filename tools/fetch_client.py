@@ -27,7 +27,7 @@ import sys
 import urllib.request
 
 # the builds on the owner's PC (<client>\.build.info; Era/TBC 2 Nov 2026, Forever = product "wowf", 11 Nov 2026)
-GAMES = {'tbc': '2.5.6.70577', 'era': '1.15.9.70576', 'forever': '1.60.1.70888'}
+GAMES = {'tbc': '2.5.6.70577', 'era': '1.15.9.70576', 'forever': '1.60.1.71139'}
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BUILD = None
 TABLES = ['Talent', 'TalentTab', 'SpellName', 'SpellMisc', 'SkillLine', 'SkillLineAbility', 'SkillRaceClassInfo', 'SpellLevels']

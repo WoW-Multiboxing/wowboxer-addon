@@ -64,6 +64,69 @@ local tm = WH.import("https://www.wowhead.com/forever/talent-calc/mage/v225002")
 local tw = table.concat(tm.warnings or { tm.error or "" }, "; ")
 H.ok(not tm.error and tm.points == 2 and tw:find("2 points no longer fit the live trees – left out: Arcane Subtlety", 1, true), "older link: points that no longer fit are left out: " .. tw)
 
+-- Wowhead vgakgd (1 Dec 2026): the owner's WoW Forever priest link (Talents → Import, test.23 said "newer format").
+-- Expected = an independent decode with Wowhead's own calculator data (positions by tab/row/col, 1 Dec 2026).
+H.eq(HV, "vgakgd", "current hash version vgakgd")
+H.ok(D.wowhead.layouts.vkndmh and #D.wowhead.layouts.vkndmh == 1 and #D.wowhead.layouts.v2 == 2, "older layouts kept: vkndmh (1), v2 (2)")
+local PRI = "02300500103-33205101032021531-005_t0/0B2C1AB0cccFM1eeeeFheccMKQPrrSrrTr0J"
+local PRI_NAMES = "Wand Specialization|Wand Specialization|Spirit Tap|Spirit Tap|Spirit Tap|Spirit Tap|Spirit Tap|Twilight Focus|" ..
+  "Twilight Focus|Twilight Focus|Improved Renew|Improved Renew|Improved Renew|Twin Disciplines|Twin Disciplines|Twin Disciplines|" ..
+  "Mental Strength|Mental Strength|Mental Strength|Mental Strength|Mental Strength|Meditation|Meditation|Meditation|Divine Fury|" ..
+  "Divine Fury|Divine Fury|Divine Fury|Holy Nova|Inspiration|Divine Fury|Holy Specialization|Holy Specialization|Searing Light|" ..
+  "Searing Light|Improved Healing|Improved Healing|Improved Healing|Spirit of Redemption|Litany of Light|Litany of Light|" ..
+  "Spiritual Guidance|Spiritual Guidance|Spiritual Healing|Spiritual Healing|Spiritual Healing|Spiritual Guidance|" ..
+  "Spiritual Guidance|Prayer of Mending|Spiritual Guidance|Inner Focus"
+local PT = K.tree("priest")
+local function namesOf(r, Tr) local o = {}; for i, k in ipairs(r.order or {}) do o[i] = Tr.byKey[k].n end; return table.concat(o, "|") end
+local pri = WH.import("https://www.wowhead.com/forever/talent-calc/priest/vgakgd" .. PRI)
+H.ok(not pri.error and #pri.warnings == 0, "the owner's priest link (vgakgd) reads, no warnings: " .. tostring(pri.error or table.concat(pri.warnings, "; ")))
+H.ok(pri.cls == "priest" and pri.split == "14/32/5" and pri.points == 51 and pri.hasOrder, "priest: 14/32/5, 51 points, exact order")
+H.eq(namesOf(pri, PT), PRI_NAMES, "priest: the same click order as Wowhead's own data")
+-- the same build as an older vkndmh link (Wowhead's vkndmh layout; the priest trees did not change)
+local prk = WH.import("https://www.wowhead.com/forever/talent-calc/priest/vkndmh" .. PRI)
+H.ok(not prk.error and #prk.warnings == 1 and prk.warnings[1]:find("Older Wowhead link (vkndmh)", 1, true) and namesOf(prk, PT) == PRI_NAMES,
+  "older vkndmh link: same build, one 'older link' line: " .. tostring(prk.error or table.concat(prk.warnings, "; ")))
+-- a vkndmh druid link with 5 points in Improved Starfire (5 ranks in vkndmh and in the live client; Wowhead's vgakgd says 2)
+local dT = K.tree("druid")
+local isf
+for i, w in ipairs(D.wowhead.layouts.vkndmh[1].druid[1]) do if w.n == "Improved Starfire" then isf = i end end
+local bal = "5532" .. string.rep("0", isf - 5) .. "5" -- Improved Wrath 5, Genesis 5, Moonglow 3, Improved Moonfire 2, then row 4
+local dk = WH.import("https://www.wowhead.com/forever/talent-calc/druid/vkndmh" .. bal)
+local dcount = 0
+for _, k in ipairs(dk.order or {}) do if dT.byKey[k].n == "Improved Starfire" then dcount = dcount + 1 end end
+H.ok(not dk.error and dcount == 5, "vkndmh druid link: Improved Starfire 5 (the client's max): " .. tostring(dk.error or table.concat(dk.warnings, "; ")))
+
+-- a hash version WoWBoxer does not know yet: read with the current trees when every point fits, else the error + a note
+local Cr = ns.Core
+Cr.db.wowheadSeen = nil
+local nw = WH.import("https://www.wowhead.com/forever/talent-calc/priest/vzqxwy" .. PRI)
+H.ok(not nw.error and namesOf(nw, PT) == PRI_NAMES and #nw.warnings == 1 and nw.warnings[1]:find("Newer Wowhead link (vzqxwy): read with WoWBoxer's current trees", 1, true),
+  "unknown hash version that fits: read with the current trees: " .. tostring(nw.error or table.concat(nw.warnings, "; ")))
+local seen = Cr.db.wowheadSeen or {}
+H.ok(#seen == 1 and seen[1].version == "vzqxwy" and seen[1].known == "vgakgd" and seen[1].result:find("every point matched", 1, true), "diagnose note: read")
+WH.import("https://www.wowhead.com/forever/talent-calc/priest/vzqxwy" .. PRI)
+H.eq(#Cr.db.wowheadSeen, 1, "the same link is noted once (the preview reads it on every key)")
+-- over a max rank (Wand Specialization, the 2nd talent, has 2 ranks): refused
+local over = WH.import("https://www.wowhead.com/forever/talent-calc/priest/vzqxwy05")
+H.ok(over.error and over.error:find("newer Wowhead format (vzqxwy) that does not fit WoWBoxer's talent trees (Wand Specialization has 5 points, max 2)", 1, true),
+  "unknown version, a rank over the max: refused: " .. tostring(over.error))
+-- a point past the end of a tree: refused
+local past = WH.import("https://www.wowhead.com/forever/talent-calc/priest/vzqxwy" .. string.rep("0", #D.wowhead.trees.priest[1]) .. "1")
+H.ok(past.error and past.error:find("has no talent at position", 1, true), "unknown version, a point past the tree: refused: " .. tostring(past.error))
+-- a build that breaks the row rules (one point in a row-7 talent only): refused
+local last = D.wowhead.trees.priest[3]
+local row7 = WH.import("https://www.wowhead.com/forever/talent-calc/priest/vzqxwy--" .. string.rep("0", #last - 1) .. "1")
+H.ok(row7.error and row7.error:find("does not fit WoWBoxer's talent trees", 1, true), "unknown version, an illegal build: refused: " .. tostring(row7.error))
+-- an order token the tree does not have: refused
+local tok = WH.import("https://www.wowhead.com/forever/talent-calc/priest/vzqxwy2/0!")
+H.ok(tok.error and tok.error:find("unknown talent", 1, true), "unknown version, an unknown order token: refused: " .. tostring(tok.error))
+H.eq(#Cr.db.wowheadSeen, 5, "every refusal is noted in the diagnose")
+local refused = 0
+for _, e in ipairs(Cr.db.wowheadSeen) do if not e.result:find("every point matched", 1, true) then refused = refused + 1 end end
+H.eq(refused, 4, "4 notes say why the link was refused")
+-- a digit right after "v": still the plain error (v2 is known; "v3" is not a Wowhead hash version yet)
+H.ok((WH.import("https://www.wowhead.com/forever/talent-calc/priest/v3123").error or ""):find("newer Wowhead format (v31", 1, true), "v3…: the plain newer-format error")
+
 -- bad links
 for _, b in ipairs({
   { "https://www.wowhead.com/classic/talent-calc/druid/0abaa", "not a WoW Forever link" },
@@ -170,6 +233,14 @@ do
   H.ok(f.save:IsEnabled() and not f.use:IsEnabled(), "another class: Save as only")
   f.save:Click()
   H.ok(f.status:GetText():find("Saved for Mage – pick it on a Mage", 1, true), "Saved for Mage – pick it on a Mage")
+  f.close:Click()
+  -- the owner's priest link (vgakgd): preview, then Save
+  tab.openImport(p)
+  f.link:SetText("https://www.wowhead.com/forever/talent-calc/priest/vgakgd" .. PRI); f.link._scripts.OnTextChanged(f.link)
+  H.eq(f.info:GetText(), "Priest · 14/32/5 · 51 points · exact click order (levels 10–60)", "the priest link: preview")
+  H.ok(f.save:IsEnabled(), "the priest link: Save as")
+  f.save:Click()
+  H.ok(Core.db.builds.priest and #Core.db.builds.priest == 1 and f.status:GetText():find("Saved for Priest", 1, true), "the priest link: saved: " .. tostring(f.status:GetText()))
   f.close:Click()
   -- survives a reload (SavedVariables) and m.guide still points at it
   local db2 = ns.State.initDB(Core.db, Core.cdb)

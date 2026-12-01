@@ -19,7 +19,7 @@ end
 local W, ns = boot()
 local D, E, K = ns.Data, ns.Engine, ns.Kit
 H.eq(D.game.key, "forever", "Forever data")
-H.ok(D.meta.build == "1.60.1.70888" and D.meta.talentBuild:find("C_Traits", 1, true), "talents from the client tables: " .. tostring(D.meta.talentBuild))
+H.ok(D.meta.build == "1.60.1.71139" and D.meta.talentBuild:find("C_Traits", 1, true), "talents from the client tables: " .. tostring(D.meta.talentBuild))
 
 -- ------------------------------------------------------------------ trees
 local function node(cls, name) for _, n in ipairs(D.talents[cls].nodes) do if n.n == name then return n end end end

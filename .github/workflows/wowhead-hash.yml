@@ -1,0 +1,90 @@
+# Daily: has Wowhead's WoW Forever talent calculator moved to a new hash version? (docs/talent-import.md §8)
+# A new version means Wowhead changed a tree, and links made there start with it. When it changes, this regenerates
+# vendor/wowhead/forever-trees.json (tools/wowhead_forever.js --write: the new current layout, the older ones kept)
+# and the addon data (tools/build_data.js) and opens a pull request with the differences (the client tables win).
+# If regenerating fails, it opens an issue instead. Wowhead's data is only parsed as JSON, never run (hard rule 2).
+name: wowhead-hash
+on:
+  schedule:
+    - cron: "17 6 * * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+concurrency:
+  group: wowhead-hash
+  cancel-in-progress: false
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Fetch Wowhead's calculator data
+        run: |
+          mkdir -p "$RUNNER_TEMP/wh"
+          curl -fsSL --retry 3 -A "Mozilla/5.0 (WoWBoxer data check; github.com/WoW-Multiboxing/wowboxer-addon)" \
+            -o "$RUNNER_TEMP/wh/talents-classic.js" https://nether.wowhead.com/forever/data/talents-classic
+      - name: Compare hash versions
+        id: cmp
+        run: |
+          node -e '
+            const fs = require("fs");
+            const line = fs.readFileSync(process.argv[1], "utf8").split("\n")[0];
+            const m = line.match(/^WH\.setPageData\("wow\.talentCalcClassic\.classicplus\.data",(\{.*\})\);?\s*$/);
+            if (!m) { console.error("not Wowhead calculator data"); process.exit(1); }
+            const W = JSON.parse(m[1]);
+            const mine = JSON.parse(fs.readFileSync("vendor/wowhead/forever-trees.json", "utf8")).hashVersion;
+            if (!/^v[a-z0-9]+$/.test(W.hashVersion)) { console.error("odd hashVersion " + W.hashVersion); process.exit(1); }
+            console.log("Wowhead " + W.hashVersion + ", WoWBoxer " + mine);
+            fs.appendFileSync(process.env.GITHUB_OUTPUT, "wowhead=" + W.hashVersion + "\nmine=" + mine + "\n");
+          ' "$RUNNER_TEMP/wh/talents-classic.js"
+      - name: Regenerate the data
+        id: regen
+        if: steps.cmp.outputs.wowhead != steps.cmp.outputs.mine
+        continue-on-error: true
+        run: |
+          node tools/wowhead_forever.js "$RUNNER_TEMP/wh/talents-classic.js" --write | tee "$RUNNER_TEMP/diff.md"
+          node tools/build_data.js
+          node tools/build_data.js --check
+      - name: Open a pull request
+        if: steps.cmp.outputs.wowhead != steps.cmp.outputs.mine && steps.regen.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NEW: ${{ steps.cmp.outputs.wowhead }}
+          OLD: ${{ steps.cmp.outputs.mine }}
+        run: |
+          branch="data/wowhead-$NEW"
+          if git ls-remote --exit-code --heads origin "$branch" >/dev/null; then echo "branch $branch exists already"; exit 0; fi
+          git config user.name "WoW-Multiboxing"
+          git config user.email "348792173+WoW-Multiboxing@users.noreply.github.com"
+          git switch -c "$branch"
+          git add vendor/wowhead WoWBoxer/Data
+          git commit -m "data: Wowhead Forever talent calculator $OLD -> $NEW"
+          git push origin "$branch"
+          {
+            echo "Wowhead's WoW Forever talent calculator moved from \`$OLD\` to \`$NEW\`: links made there now start with \`$NEW\`."
+            echo
+            echo "Regenerated with \`tools/wowhead_forever.js --write\` and \`tools/build_data.js\`. \`$OLD\` stays readable as an older layout."
+            echo "Wowhead compared with the client tables (the client wins):"
+            echo
+            cat "$RUNNER_TEMP/diff.md"
+            echo
+            echo "To do before merging: check the differences in game (diag.talentTree) and in docs/forever-talent-diff.md, update"
+            echo "tests/test_wowhead.lua (the current hash version), run tools/check.sh, and give the owner a test build."
+          } > "$RUNNER_TEMP/body.md"
+          gh pr create --base main --head "$branch" --title "data: Wowhead Forever talent links $NEW" --body-file "$RUNNER_TEMP/body.md" \
+            || gh issue create --title "Wowhead Forever talent links changed to $NEW" --body-file "$RUNNER_TEMP/body.md"
+      - name: Open an issue (regenerating failed)
+        if: steps.cmp.outputs.wowhead != steps.cmp.outputs.mine && steps.regen.outcome != 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NEW: ${{ steps.cmp.outputs.wowhead }}
+          OLD: ${{ steps.cmp.outputs.mine }}
+        run: |
+          title="Wowhead Forever talent links changed to $NEW"
+          if gh issue list --state open --search "$title in:title" --json number --jq '.[0].number' | grep -q .; then echo "issue open already"; exit 0; fi
+          gh issue create --title "$title" --body "Wowhead's WoW Forever talent calculator moved from \`$OLD\` to \`$NEW\`, and \`tools/wowhead_forever.js --write\` or \`tools/build_data.js\` failed (see the run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID). WoWBoxer still reads \`$NEW\` links when every point fits the current trees (docs/talent-import.md §8)."

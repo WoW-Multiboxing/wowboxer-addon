@@ -13,7 +13,7 @@ const fs = require('fs');
 const path = require('path');
 
 const ROOT = path.join(__dirname, '..');
-const BZ = JSON.parse(fs.readFileSync(path.join(ROOT, 'datasrc', 'forever', 'blizzard-1.60.1.70888.json'), 'utf8'));
+const BZ = JSON.parse(fs.readFileSync(path.join(ROOT, 'datasrc', 'forever', 'blizzard-' + require('./forever_data').BUILD + '.json'), 'utf8'));
 const VENDOR = path.join(ROOT, 'vendor', 'wowhead', 'forever-trees.json');
 const ORDER = ['warrior', 'paladin', 'hunter', 'rogue', 'priest', 'shaman', 'mage', 'warlock', 'druid'];
 

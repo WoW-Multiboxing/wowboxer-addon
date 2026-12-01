@@ -113,3 +113,18 @@ the client (`docs/forever-talent-diff.md`).
 - Era and TBC keep the `v2` format of the classic calculators.
 - Tests: `tests/test_wowhead.lua` (round trip over every guide in the new format, the example in both formats, a gone
   talent, points that no longer fit).
+
+## 8. Wowhead `vgakgd` (1 Dec 2026) and newer hash versions
+
+- Wowhead's Forever calculator writes **`vgakgd`** since about 1 Dec 2026 (it changed the Druid Balance tree on its
+  side; `docs/forever-talent-diff.md` §8). WoWBoxer writes and reads `vgakgd`; `vkndmh` and `v2` links read with
+  Wowhead's older layouts (`Data.wowhead.layouts`), matched by name.
+- **A hash version WoWBoxer does not know** (`v` + 4 or more letters) no longer fails at once: the link is read with
+  the current trees and kept only when every point is a known talent at no more than its max rank, the click order
+  matches the points and the build is legal. The preview then says "Newer Wowhead link (vxxxx): read with
+  WoWBoxer's current trees – every talent matched by name and rank". Otherwise: "This link uses a newer Wowhead
+  format (vxxxx) that does not fit WoWBoxer's talent trees (reason) – WoWBoxer needs an update". Either way one note
+  in `WoWBoxerDB.wowheadSeen` (the last 8: version, link, result) and the log; `tools/read_log.py` prints them.
+- **Daily check:** `.github/workflows/wowhead-hash.yml` fetches Wowhead's data, and when `hashVersion` is not the one
+  in `vendor/wowhead/forever-trees.json` it runs `tools/wowhead_forever.js --write` + `tools/build_data.js` and opens a
+  pull request with the regenerated data and the differences (the client wins); if that fails, an issue.

@@ -236,3 +236,45 @@ No site page lists a build's talents or a talent-calculator link.
 - [AFKLAR: the Legacy perk "Talented" (first point at level 10 − rank) is still the seed's rule; it is not in the
   client tables read here.]
 - [AFKLAR: diag.talentTree from the owner's characters (§3).]
+
+## 8. Rerun 1 Dec 2026: Wowhead `vkndmh` → `vgakgd`
+
+Trigger: the owner's WoW Forever priest link (`…/talent-calc/priest/vga…`) gave "This link uses a newer Wowhead format
+– WoWBoxer needs an update" on test.23. Wowhead's calculator data (`nether.wowhead.com/forever/data/talents-classic`,
+fetched 1 Dec 2026) has **hash version `vgakgd`**; its older layouts are `v2` (two, as before) and `vkndmh` (one).
+
+**What Wowhead changed** (`vkndmh` layout → current data, every class and tree, by position; 27 trees checked):
+
+| Class | Tree | Talent (row/col) | `vkndmh` | `vgakgd` |
+|---|---|---|---|---|
+| Druid | Balance | 1/2 | Improved Wrath | renamed **Starlight Wrath** (same spell 16814, 5 ranks) |
+| Druid | Balance | 2/2 | Improved Moonfire | renamed **Moon and Stars** (same spell 16821, 2 ranks) |
+| Druid | Balance | 4/3 | Improved Starfire, 5 ranks | **2 ranks** (8 % / 15 % stun) |
+| Druid | Balance | 6/2 | Moonfury (spell 16896) | **Dreamstate** (spell 408258, 5 ranks) |
+| Druid | Balance | 4/2 | Vengeance needs Improved Moonfire 2 | needs Moon and Stars 2 (the same node) |
+
+Nothing was added, removed or moved: all 27 trees have the same talents at the same rows and columns (so a link's
+digits mean the same talent in `vkndmh` and `vgakgd`), and the other 8 classes are unchanged.
+
+**The live client does not have it.** WoW Forever's newest build is **1.60.1.71139** (wago.tools, 25 Nov 2026, the
+same as `_forever_\.build.info` on the owner's PC). `python tools/fetch_client.py forever` →
+`datasrc/forever/blizzard-1.60.1.71139.json` is identical to 70888 in every talent, spell, icon and racial: it still
+has Improved Wrath, Improved Moonfire, Improved Starfire with 5 ranks (`TraitNodeEntry` 129593 MaxRanks 5) and
+Moonfury (`TraitDefinition` 134397 → spell 16896). Hotfix data is not in the wago.tools tables. So the client wins
+(`tools/wowhead_forever.js` prints the 4 rows "– the client wins"), and WoWBoxer's talent data, guides and macros are
+unchanged (golden snapshot unchanged). Data now says build 71139; the 70888 file is removed.
+
+- [AFKLAR: Wowhead's Balance change is either a server hotfix already live or a coming change. Check in game: log in
+  on a druid (Jegskalbar or Ulrik), `/reload`, `python tools/read_log.py --client _forever_` – diag.talentTree shows
+  the live names and max ranks by node ID (104923, 104931, 104933, 104936). If the game has them: rerun
+  `tools/wowhead_forever.js`, take Wowhead's names and ranks, and fix the one guide that is affected.]
+- Affected if it is live: `dru-balance-warcraft-tavern-luxrah-2` (Improved Starfire 5, Moonfury 1). The other Balance
+  guides use Improved Wrath 5, Improved Moonfire 2 and Vengeance, which only changed names; `dru-restoration-mobalytics`
+  uses Improved Moonfire 2 (renamed only).
+- Meanwhile **Copy Wowhead link** on that one guide writes 5 points in Improved Starfire, which Wowhead now caps at 2.
+
+**Links:** `vgakgd` is the current format (WoWBoxer writes it); `vkndmh` and `v2` links still read with Wowhead's
+own older layouts, matched by name. A hash version WoWBoxer does not know yet is read with the current trees and kept
+only when every point fits by name and max rank and the build is legal; otherwise the old error, plus a note in
+`WoWBoxerDB.wowheadSeen` (read_log prints it). `.github/workflows/wowhead-hash.yml` checks Wowhead's hash version
+every day and opens a pull request with the regenerated data when it changes (`docs/talent-import.md` §8).

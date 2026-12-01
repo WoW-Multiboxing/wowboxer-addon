@@ -13,7 +13,7 @@
 const fs = require('fs');
 const path = require('path');
 
-const BUILD = '1.60.1.70888';
+const BUILD = '1.60.1.71139';
 const SRC = path.join(__dirname, '..', 'datasrc', 'forever');
 const RERUN = '2026-11-11';
 

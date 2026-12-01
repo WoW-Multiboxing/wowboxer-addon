@@ -1,5 +1,5 @@
 {
- "build": "1.60.1.70888",
+ "build": "1.60.1.71139",
  "icons": {
   "druid": {
    "Abolish Poison": 136068,
@@ -956,7 +956,7 @@
   ]
  },
  "racials": {},
- "source": "Blizzard client tables (DB2) of build 1.60.1.70888 via wago.tools (talents: C_Traits tables)",
+ "source": "Blizzard client tables (DB2) of build 1.60.1.71139 via wago.tools (talents: C_Traits tables)",
  "spells": {
   "druid": {
    "Abolish Poison": [

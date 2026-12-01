@@ -102,5 +102,14 @@ out = buf.getvalue()
 ok('MISMATCH WBX Follow: uses party1 = Rip And, should use party2 = Rup And' in out and '2 WBX macro(s) with a party unit, 1 mismatch(es)' in out
    and 'party1=Rip And' in out and 'history: 1 login' in out and 'Assist' not in out.split('MISMATCH')[1], 'partyMap: mismatches printed: ' + out)
 
+# WoWBoxerDB.wowheadSeen (Wowhead.lua WH.note): a link with a hash version WoWBoxer did not know
+buf = io.StringIO()
+with contextlib.redirect_stdout(buf):
+    read_log.print_wowhead_seen({'wowheadSeen': [{'at': 1, 'char': 'Rip-And', 'version': 'vzzzzz', 'known': 'vgakgd',
+                                                  'result': 'Mind Flay has 5 points, max 1', 'link': 'https://www.wowhead.com/x'}]})
+    read_log.print_wowhead_seen({})
+out = buf.getvalue()
+ok('vzzzzz (WoWBoxer knows vgakgd): Mind Flay has 5 points, max 1' in out and out.count('-- Wowhead links') == 1, 'wowheadSeen printed: ' + out)
+
 print('%d failed' % fails if fails else 'all passed')
 sys.exit(1 if fails else 0)

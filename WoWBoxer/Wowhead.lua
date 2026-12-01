@@ -1,12 +1,15 @@
 --[[ WoWBoxer – Wowhead WoW Forever talent-calculator links (docs/talent-import.md), ported from
   docs/patches/wowhead_import.js.
   Link: https://www.wowhead.com/forever/talent-calc/<class>/<points>[/<order>]
-    <points> = the hash version (WoW Forever since its live trees: "vkndmh"; Era/TBC "v2") + one digit per talent in
+    <points> = the hash version (WoW Forever: "vgakgd" since 1 Dec 2026, Data.wowhead.hashVersion; Era/TBC "v2") + one digit per talent in
                Wowhead's order (row, then column), trees separated by "-", trailing zeros left out; then "_" options:
                t<0-5> Talented rank, l<level>, r<race>.
-    Older links (WoW Forever "v2", before the live trees): read with Wowhead's own older layouts (Data.wowhead.layouts,
+    Older links (WoW Forever "v2" before the live trees, "vkndmh" until 1 Dec 2026): read with Wowhead's own older layouts (Data.wowhead.layouts,
     the first that reads legally wins, as Wowhead does), then matched by name; talents that are gone are left out with
     a warning, and points that no longer fit a row or prerequisite are dropped with a warning.
+    Newer links (a hash version WoWBoxer does not know yet, e.g. after Wowhead changed a tree): read with the current
+    trees and kept only when every point fits by name and max rank and the build is legal; otherwise the error, and
+    either way a note in the diagnose (WoWBoxerDB.wowheadSeen).
     <order>  = the click order: "0"/"1"/"2" switches tree, a lowercase token = +1 rank of that talent, an uppercase
                token = the rest of its ranks at once.
   Talents are matched to WoWBoxer's tree by NAME (Wowhead and WoWBoxer's data place a few talents differently).
@@ -79,6 +82,20 @@ local function pickLayout(list, cls, pts)
   return first
 end
 
+--- A note in the diagnose (WoWBoxerDB.wowheadSeen, the last 8; tools/read_log.py prints it) when a link has a hash
+--- version WoWBoxer does not know: which version, whether it was read, and why not. The same link is noted once.
+function WH.note(version, link, result)
+  local db = ns.Core and ns.Core.db
+  if type(db) ~= "table" then return end
+  db.wowheadSeen = type(db.wowheadSeen) == "table" and db.wowheadSeen or {}
+  local list = db.wowheadSeen
+  for _, e in ipairs(list) do if e.link == link and e.result == result then return end end
+  list[#list + 1] = { at = time and time() or 0, version = version, known = data().hashVersion, link = ssub(link or "", 1, WH.MAX_LINK), result = result,
+    char = ns.Core.charKey }
+  while #list > 8 do table.remove(list, 1) end
+  if ns.Core.log then ns.Core.log("warn", "Wowhead link with hash version " .. tostring(version) .. " (WoWBoxer knows " .. tostring(data().hashVersion) .. "): " .. tostring(result)) end
+end
+
 --- Read a link. Returns {cls, order, talented, level, hasOrder, kind, split, points, warnings} or {error = text}.
 function WH.import(link)
   local s = type(link) == "string" and smatch(link, "^%s*(.-)%s*$") or ""
@@ -99,7 +116,7 @@ function WH.import(link)
   local treeName = function(t) return D().talents[cls].trees[t + 1].n end
   -- points + options; the hash version picks the layout (the current trees, or one of Wowhead's older layouts)
   local hv = data().hashVersion
-  local layoutTrees, old
+  local layoutTrees, old, newer
   local function startsWith(v) return v and ssub(hash, 1, #v) == v and (#hash == #v or sfind(ssub(hash, #v + 1, #v + 1), "^[0-9_%-]") ~= nil) end
   if startsWith(hv) then hash = ssub(hash, #hv + 1)
   else
@@ -108,9 +125,19 @@ function WH.import(link)
       hash = ssub(hash, #old + 1)
       layoutTrees = pickLayout(data().layouts[old], cls, smatch(hash, "^([^_]*)") or "")
       if not layoutTrees then return { error = "This older Wowhead link (" .. old .. ") does not fit any of Wowhead's older " .. D().classes[cls].n .. " trees" } end
-      warn[#warn + 1] = "Older Wowhead link (" .. old .. ", before " .. WH.gameName() .. "'s live talents): read with Wowhead's older trees and matched by name"
-    elseif ssub(hash, 1, 1) == "v" then return { error = "This link uses a newer Wowhead format (" .. ssub(hash, 1, 3) .. "…) – WoWBoxer needs an update" } end
+      warn[#warn + 1] = "Older Wowhead link (" .. old .. (old == "v2" and (", before " .. WH.gameName() .. "'s live talents") or "") .. "): read with Wowhead's older trees and matched by name"
+    elseif smatch(hash, "^v%a+") and #smatch(hash, "^(v%a+)") >= 4 then
+      -- a hash version WoWBoxer does not know yet (Wowhead changed a tree): read it with the current trees, and keep
+      -- it only when every point fits by name and max rank (bad() below); otherwise the error + a diagnose note
+      newer = smatch(hash, "^(v%a+)")
+      hash = ssub(hash, #newer + 1)
+    elseif ssub(hash, 1, 1) == "v" then
+      WH.note(ssub(hash, 1, 6), s, "unknown hash version")
+      return { error = "This link uses a newer Wowhead format (" .. ssub(hash, 1, 3) .. "…) – WoWBoxer needs an update" }
+    end
   end
+  local strict -- the first reason a newer link does not fit the current trees
+  local function bad(reason) strict = strict or reason end
   local node = maps(cls, layoutTrees)
   local parts = {}
   for p in (hash .. "_"):gmatch("([^_]*)_") do parts[#parts + 1] = p end
@@ -123,16 +150,17 @@ function WH.import(link)
   end
   local counts, want = {}, {}
   local tree = 0
+  if newer and (sfind(pts, "[^0-9%-]") or select(2, pts:gsub("%-", "")) > 2) then bad("the points are not three talent trees of digits") end
   for digits in (pts .. "-"):gmatch("([^%-]*)%-") do
     for i = 1, #digits do
       local r = tonumber(ssub(digits, i, i)) or 0
       if r > 0 then
         local x = node(tree, i - 1)
-        if not x then warn[#warn + 1] = "Point " .. r .. " at position " .. i .. " in tree " .. (tree + 1) .. " is not a known talent"; break end
-        if not x.n then warn[#warn + 1] = x.w.n .. " is not in " .. (old and (WH.gameName() .. "'s live talents") or ("WoWBoxer's " .. treeName(tree) .. " tree")) .. " – left out"
+        if not x then bad("tree " .. (tree + 1) .. " has no talent at position " .. i); warn[#warn + 1] = "Point " .. r .. " at position " .. i .. " in tree " .. (tree + 1) .. " is not a known talent"; break end
+        if not x.n then bad(x.w.n .. " is not in WoWBoxer's tree"); warn[#warn + 1] = x.w.n .. " is not in " .. (old and (WH.gameName() .. "'s live talents") or ("WoWBoxer's " .. treeName(tree) .. " tree")) .. " – left out"
         else
           local r2 = math.min(r, x.n.m)
-          if r2 < r then warn[#warn + 1] = x.w.n .. ": " .. r .. " points on Wowhead, max " .. x.n.m .. " here" end
+          if r2 < r then bad(x.w.n .. " has " .. r .. " points, max " .. x.n.m); warn[#warn + 1] = x.w.n .. ": " .. r .. " points on Wowhead, max " .. x.n.m .. " here" end
           counts[x.n.k] = (counts[x.n.k] or 0) + r2
           want[#want + 1] = { key = x.n.k, n = r2, t = x.n.t, r = x.n.r, i = #want }
         end
@@ -155,7 +183,7 @@ function WH.import(link)
         local x = i and node(tree, i - 1) or nil
         if old and x and not x.n then
           -- a talent that is gone, in an older link: its clicks are skipped (the warning above names it)
-        elseif not (x and x.n) then warn[#warn + 1] = "Order: unknown talent \"" .. ch .. "\" – order ignored"; order = {}; break
+        elseif not (x and x.n) then bad("the click order has an unknown talent"); warn[#warn + 1] = "Order: unknown talent \"" .. ch .. "\" – order ignored"; order = {}; break
         else
           local have = seen[x.n.k] or 0
           local to = all and x.n.m or have + 1
@@ -170,6 +198,7 @@ function WH.import(link)
       for k, v in pairs(c) do nc = nc + 1; if counts[k] ~= v then same = false end end
       for _ in pairs(counts) do nk = nk + 1 end
       if not same or nc ~= nk then
+        bad("the click order and the points do not match")
         warn[#warn + 1] = "The click order and the points in the link do not match – used the points, order by WoWBoxer"
         hasOrder = false
       end
@@ -180,6 +209,14 @@ function WH.import(link)
     order = {}
     for _, w in ipairs(want) do for _ = 1, w.n do order[#order + 1] = w.key end end
   end
+  if newer then
+    if strict then
+      WH.note(newer, s, strict)
+      return { error = "This link uses a newer Wowhead format (" .. newer .. ") that does not fit WoWBoxer's talent trees (" .. strict ..
+        ") – WoWBoxer needs an update", newer = newer }
+    end
+    warn[#warn + 1] = "Newer Wowhead link (" .. newer .. "): read with WoWBoxer's current trees – every talent matched by name and rank"
+  end
   local maxP = E.maxPoints()
   if #order > maxP then
     warn[#warn + 1] = "More than " .. maxP .. " points – cut to " .. maxP
@@ -188,8 +225,13 @@ function WH.import(link)
     order = cut
   end
   if #order == 0 then return { error = "The link has no talent points" } end
-  local bad = E.validateOrder(T, order)
-  if bad then
+  local broken = E.validateOrder(T, order)
+  if broken and newer then
+    WH.note(newer, s, "breaks the talent rules: " .. broken.reason)
+    return { error = "This link uses a newer Wowhead format (" .. newer .. ") that does not fit WoWBoxer's talent trees (" .. broken.reason ..
+      ") – WoWBoxer needs an update", newer = newer }
+  end
+  if broken then
     local fixed = E.repairOrder(T, order)
     if not fixed and old then -- an older link: keep every point that still fits, in order, as Wowhead does
       local left, c, out = {}, {}, {}
@@ -207,10 +249,11 @@ function WH.import(link)
       if #out == 0 then return { error = "Nothing in this older link fits the live talents" } end
       fixed = out
     end
-    if not fixed then return { error = "The build breaks the talent rules at point " .. (bad.index + 1) .. ": " .. bad.reason } end
-    warn[#warn + 1] = (hasOrder and "The click order" or "The order") .. " broke a talent rule at point " .. (bad.index + 1) .. " (" .. bad.reason .. ") – reordered"
+    if not fixed then return { error = "The build breaks the talent rules at point " .. (broken.index + 1) .. ": " .. broken.reason } end
+    warn[#warn + 1] = (hasOrder and "The click order" or "The order") .. " broke a talent rule at point " .. (broken.index + 1) .. " (" .. broken.reason .. ") – reordered"
     order = fixed
   end
+  if newer then WH.note(newer, s, "read with the current trees: every point matched by name and max rank") end
   local tp = E.treePoints(T, E.countsOf(order))
   return { cls = cls, order = order, talented = talented, level = level, hasOrder = hasOrder, kind = hasOrder and "exact-order" or "final-derived",
     split = tp[1] .. "/" .. tp[2] .. "/" .. tp[3], points = #order, warnings = warn }
