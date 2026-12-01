@@ -138,9 +138,12 @@ local function api(name, ...)
   local A = GJ.flb()
   local f = A and A[name]
   if type(f) ~= "function" then return nil end
-  local r = { pcall(f, ...) }
+  -- select("#") keeps every return value: "nil, true" (still loading) has a hole, and # may stop at it (LuaJIT)
+  local r = { n = 0 }
+  local function pack(...) r.n = select("#", ...); for i = 1, r.n do r[i] = (select(i, ...)) end end
+  pack(pcall(f, ...))
   if not r[1] then return nil end
-  return unpack(r, 2)
+  return unpack(r, 2, r.n)
 end
 --- Forever Leveling BiS's spec lines (a copy of what it returns: spec, setup, compare).
 function GJ.lines()
