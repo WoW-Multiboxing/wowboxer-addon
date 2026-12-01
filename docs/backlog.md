@@ -1,5 +1,11 @@
 # WoWBoxer addon – backlog
 
+## The owner: TEST BUILD 1.3.0-test.23 – Follow/Assist keep the right party member (/reload all three)
+1. Form the party in another order than usual (e.g. Rip invites Rap first, then Rup) – no Update click.
+2. Each follower: one chat line "Party order changed: … now use partyN (name)"; press Follow and Assist – right member?
+3. Rap: Setup → untick **Keep party slots**, reform the party in yet another order → popup "… point at …" → Fix now.
+4. /reload all three → I read diag.partyMap (every mismatch). If OK, say **ship it**.
+
 ## The owner: TEST BUILD 1.3.0-test.21 – Auto-equip with Forever Leveling BiS + Gathering in Copy settings (/reload all three)
 1. Rip: Automation → Auto-equip → **Gear…**: judge *Forever Leveling BiS*, Spec for gear *Suggested: Protection*; any orange warning?
 2. Loot or buy a piece FLB shows a green arrow for → it goes on with "+N % for …"; a trinket or BoE asks.
