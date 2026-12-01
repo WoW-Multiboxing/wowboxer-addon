@@ -32,6 +32,12 @@ and import/export of setups as a string shared with the website/companion.
    /console /click`). The addon builds macro bodies itself; share strings carry no macro text.
 4. Every write (macros, action bars, CVars, bindings) happens only after a player click/command and only out of combat
    (`Core.whenSafe` queues it until `PLAYER_REGEN_ENABLED`).
+   **One exception (the owner, 1 Dec 2026):** *Keep squad macros on the right member* (Setup, on by default,
+   `WoWBoxer/PartySlots.lua`, `docs/automation-policy.md` §4). When the party order changes, WoWBoxer edits the party
+   units (party1–4) in its own existing WBX squad and damage macros without a click, so leader, follow-line and target
+   units point at the right member again. Only WBX macros that already exist (same names, icons, bar buttons and
+   keybinds), only out of combat (`Core.whenSafe`), only units of squad members in the party, one chat line. Shift
+   does not apply. Off: a popup asks (*Fix now*).
 5. Cross-client addon messages may trigger the automations in rule 1, but only from squad members in the party, and
    each one only when its option is on. Messages are data only (rule 2).
 6. Same macro rules per squad role in every game (shared engine). Data licences: Zephras CC BY 4.0 credit; Blizzard owns

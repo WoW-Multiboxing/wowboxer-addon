@@ -146,6 +146,38 @@ def probe_summary(log):
     return out
 
 
+def print_party_map(d):
+    """diag.partyMap (PartySlots.lua): who party1-4 are and where each WBX squad macro points; every mismatch."""
+    pm = d.get("partyMap")
+    if not isinstance(pm, dict):
+        return
+    if pm.get("error"):
+        print(f"   partyMap: error {pm.get('error')}")
+        return
+    party = pm.get("party") or {}
+    order = ", ".join(f"{u}={party.get(u, '-')}" for u in ("party1", "party2", "party3", "party4"))
+    print(f"   partyMap ({pm.get('reason') or 'login'}, keep party slots {'on' if pm.get('on') else 'off'}): {order}")
+    ld, ah = pm.get("leader") or {}, pm.get("ahead") or {}
+    print(f"     me {pm.get('me')} unit {pm.get('unit')} line {pm.get('lineUnit')}; leader {ld.get('name')} is {ld.get('unit')}; "
+          f"ahead {ah.get('name')} is {ah.get('unit')} ({ah.get('how')}, {ah.get('state')})")
+    macros = pm.get("macros") or []
+    if isinstance(macros, dict):
+        macros = [macros[k] for k in sorted(macros)]
+    bad = 0
+    for e in macros:
+        if not isinstance(e, dict):
+            continue
+        if e.get("ok") is False:
+            bad += 1
+            print(f"     MISMATCH {e.get('name')}: uses {e.get('units')} = {e.get('who')}, should use {e.get('want')} = {e.get('wantWho')}")
+    print(f"     {len(macros)} WBX macro(s) with a party unit, {bad} mismatch(es)")
+    hist = d.get("partyHist") or []
+    if isinstance(hist, dict):
+        hist = [hist[k] for k in sorted(hist)]
+    for h in hist[-6:]:
+        print(f"     history: {h}")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--client", default="_classic_era_")
@@ -184,6 +216,7 @@ def main():
                 print(f"   not in spellbook: {d.get('missing')}")
             print(f"   cvars { {k: (v.get('cur'), v.get('want'), v.get('status')) for k, v in (d.get('cvars') or {}).items()} }")
             print(f"   addons {d.get('addons')}  party {d.get('party')} focus {d.get('focus')}")
+            print_party_map(d)
             if d.get("strip"):
                 print(f"   strip {d.get('strip')}")
             if d.get("team"):

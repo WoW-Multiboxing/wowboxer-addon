@@ -1099,7 +1099,14 @@ function C.partyUnitOf(name)
   for i = 1, 4 do
     local u = "party" .. i
     local n = C.unitName(u)
-    if n then list[#list + 1] = { name = n, unit = u } end
+    if n then
+      list[#list + 1] = { name = n, unit = u }
+      -- Forever hands the second part of a two-part name over as the realm ("Rip", "And"): "Rip And" matches exactly,
+      -- so two characters with the same first name never swap slots
+      local ok, _, realm = pcall(UnitName, u)
+      realm = ok and C.safe(realm) or nil
+      if type(realm) == "string" and realm ~= "" then list[#list + 1] = { name = n .. " " .. realm, unit = u } end
+    end
   end
   local x = C.findByName(list, name)
   return x and x.unit or nil

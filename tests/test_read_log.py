@@ -84,5 +84,23 @@ ok(len(summ) == 5 and 's0: 10 samples, tooltip changed 9x' in summ[1] and 'bar f
    'probe summary per second: ' + ' | '.join(summ))
 ok(read_log.probe_summary([{'m': 'login'}]) == [], 'no probe run: nothing printed')
 
+# diag.partyMap (PartySlots.lua): every mismatch is printed
+import contextlib
+import io
+buf = io.StringIO()
+with contextlib.redirect_stdout(buf):
+    read_log.print_party_map({'partyMap': {'reason': 'roster', 'on': True, 'party': {'party1': 'Rip And', 'party2': 'Rup And'},
+                                           'me': 'Rap And', 'unit': 'party1', 'lineUnit': 'party1',
+                                           'leader': {'name': 'Rip And', 'unit': 'party1'},
+                                           'ahead': {'name': 'Rup And', 'unit': 'party2', 'how': 'party', 'state': 'ok'},
+                                           'macros': [{'name': 'WBX Follow', 'units': 'party1', 'who': 'Rip And', 'want': 'party2',
+                                                       'wantWho': 'Rup And', 'ok': False},
+                                                      {'name': 'WBX Assist', 'units': 'party1', 'who': 'Rip And', 'want': 'party1',
+                                                       'wantWho': 'Rip And', 'ok': True}]},
+                              'partyHist': ['1 login: Rip And, Rup And, -, - | unit party1 line party1 | mismatch 1']})
+out = buf.getvalue()
+ok('MISMATCH WBX Follow: uses party1 = Rip And, should use party2 = Rup And' in out and '2 WBX macro(s) with a party unit, 1 mismatch(es)' in out
+   and 'party1=Rip And' in out and 'history: 1 login' in out and 'Assist' not in out.split('MISMATCH')[1], 'partyMap: mismatches printed: ' + out)
+
 print('%d failed' % fails if fails else 'all passed')
 sys.exit(1 if fails else 0)

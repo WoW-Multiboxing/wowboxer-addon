@@ -1233,6 +1233,10 @@ function Core.selftest(quiet)
     tree.cls, tree.level, tree.build = ctx and ctx.member.cls or nil, C.safe(C.playerLevel()), ns.Data.meta and ns.Data.meta.build or nil
     r.talentTree = tree
   elseif not okTree then r.talentTree = { error = tostring(tree) } end
+  -- party slots (owner, 1 Dec 2026): who party1-4 are and where each WBX squad macro points; the history survives
+  local old = db.diag[Core.charKey or "?"]
+  r.partyHist = type(old) == "table" and old.partyHist or nil
+  if ns.PartySlots then local okPS, pm = pcall(ns.PartySlots.diag); r.partyMap = okPS and pm or { error = tostring(pm) } end
   db.diag[Core.charKey or "?"] = r
   Core.log("info", "selftest written to WoWBoxerDB.diag[" .. tostring(Core.charKey) .. "]")
   if ns.Squad and ns.Team then
@@ -1461,6 +1465,7 @@ function Core.onEvent(event, ...)
     if ns.Relay and ns.Relay.Init then ns.Relay.Init() end
     if ns.Gather and ns.Gather.Init then ns.Gather.Init() end
     if ns.BarFit and ns.BarFit.Init then ns.BarFit.Init() end
+    if ns.PartySlots and ns.PartySlots.Init then ns.PartySlots.Init() end
     if C_Timer and C_Timer.After then C_Timer.After(3, function() Core.checkOffer("login") end) end
     if C_Timer and C_Timer.After then C_Timer.After(6, function() local ok, err = pcall(Core.loginChecks); if not ok then Core.log("error", "login checks: " .. tostring(err)) end end) end
     -- read-only diagnose a few seconds after login, so a /reload is enough to see how the addon behaves in this client

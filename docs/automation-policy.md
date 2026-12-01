@@ -156,6 +156,26 @@ the boring parts (invites, quests, dialogs, vendor, loot) with WoW's own addon A
   resurrections and merchant.
 - The automation never runs when the other character is not in the squad.
 
+## 4. Party slots in WBX macros (the owner, 1 Dec 2026 – an exception to hard rule 4)
+
+The owner, 1 Dec 2026: the follow macros don't always work when the party was formed in another order. Every squad
+macro carries a party unit (Follow, Follow leader, Assist, Target, Focus and the `/assist` / `@partyNtarget` lines in
+damage macros); each window numbers the party differently, and the macro body changed only after an Update click.
+
+Decision: a new option **Keep squad macros on the right member** (Setup → *Keep party slots*, per character, **on by
+default**). When the party order changes (or at login), WoWBoxer edits the bodies of its own WBX macros so the leader
+unit, the follow-line unit and the target units point at the right member again:
+- only WBX macros that already exist, and only when the party unit is the ONLY difference; names, icons, bar buttons
+  and keybinds stay; nothing is created or deleted;
+- only out of combat (`Core.whenSafe` queues it until combat ends);
+- only units that hold a squad member in the party;
+- one chat line, e.g. "Party order changed: Follow and Assist now use party2 (Rip)."; Shift does not apply here;
+- option off: a popup "The party order changed: Follow and Assist point at Rup. Fix now?" (*Fix now* / *Not now*).
+
+The macro still does nothing by itself: it is pressed by the player (rule 1 stands). The checklist also says when the
+follow line breaks (the member ahead is dead, offline, out of follow range or not following). Diagnose:
+`WoWBoxerDB.diag[char].partyMap` + `partyHist`, printed by `tools/read_log.py` with every mismatch.
+
 ## 3. Safety and trust (still important)
 
 - **Only squad members.** Messages come over the party channel or whispers. The sender must be a squad member who is

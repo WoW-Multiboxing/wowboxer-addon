@@ -459,7 +459,7 @@ function M.plan(desired, skip, tag)
       if skip[d.name] then it.status = "skipped"
       elseif not d.ok then it.status = "invalid"; it.why = d.why
       elseif cur and cur.body == d.body and not M.iconChanged(cur.icon, d.icon) then it.status = "same"; it.index = cur.index
-      elseif cur then it.status = "update"; it.index = cur.index; it.old = cur.body
+      elseif cur then it.status = "update"; it.index = cur.index; it.old = cur.body; it.oldIcon = cur.icon
       elseif free > 0 then it.status = "create"; free = free - 1
       elseif an and accFree > 0 then it.status = "create"; inAcc = true; accFree = accFree - 1
       else it.status = "noslot" end

@@ -48,16 +48,23 @@ function CL.items()
     if not m.leader then
       -- Follow (line): display only; the Fix changes WoWBoxer data, the macro follows after Update keys
       local u, ahead, how = ns.Squad.lineFor(s, m)
+      local PS = ns.PartySlots
+      local chain = PS and PS.CHAIN_HINT or ""
       if ahead and how == "leader" then
-        add(true, "Follow (line): you follow " .. ahead.name, "You are first in the line: both follow macros follow the leader (" .. u .. ").")
+        add(true, "Follow (line): you follow " .. ahead.name, "You are first in the line: both follow macros follow the leader (" .. u .. "). " .. chain)
       elseif ahead and how == "party" then
         local fix = m.lineUnit ~= nil and u ~= m.lineUnit
         add(not fix, "Follow (line): you follow " .. ahead.name .. " (" .. u .. ")",
-          fix and (ahead.name .. " is now " .. u .. ". Fix uses " .. u .. "; then update your macros.") or "Matches your Follow (line) macro.",
+          fix and (ahead.name .. " is now " .. u .. ". Fix uses " .. u .. "; then update your macros.") or ("Matches your Follow (line) macro. " .. chain),
           fix and { label = "Use " .. u, fn = function() Core.setLineUnit(u) end } or nil)
       elseif ahead then
         add(false, ahead.name .. " is not in your party", how == "saved" and ("Follow (line) follows the last known slot (" .. u .. "); use Follow leader.")
           or "Follow (line) follows the leader until you group; use Follow leader.")
+      end
+      -- the chain itself (owner, 1 Dec 2026): the member ahead dead, offline, too far or not following breaks the line
+      local st = PS and ahead and PS.aheadState(u, ahead, how)
+      if st and st ~= "ok" and st ~= "missing" then
+        add(false, "Follow line breaks: " .. ahead.name .. " " .. PS.AHEAD_WHY[st], chain)
       end
       add(nil, "Follow and Assist", "Press them yourself. WoWBoxer never follows or targets for you.")
     end
