@@ -84,7 +84,7 @@ ok(len(summ) == 5 and 's0: 10 samples, tooltip changed 9x' in summ[1] and 'bar f
    'probe summary per second: ' + ' | '.join(summ))
 ok(read_log.probe_summary([{'m': 'login'}]) == [], 'no probe run: nothing printed')
 
-# diag.partyMap (PartySlots.lua): every mismatch is printed
+# diag.partyMap (ns.PartySlots, Squad.lua): every mismatch is printed
 import contextlib
 import io
 buf = io.StringIO()

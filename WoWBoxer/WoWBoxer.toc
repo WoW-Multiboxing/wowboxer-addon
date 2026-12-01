@@ -70,7 +70,6 @@ Core.lua
 Report.lua
 Team.lua
 Squad.lua
-PartySlots.lua
 Override.lua
 Sync.lua
 Settings.lua

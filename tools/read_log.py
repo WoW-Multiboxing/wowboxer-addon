@@ -147,7 +147,7 @@ def probe_summary(log):
 
 
 def print_party_map(d):
-    """diag.partyMap (PartySlots.lua): who party1-4 are and where each WBX squad macro points; every mismatch."""
+    """diag.partyMap (ns.PartySlots, Squad.lua): who party1-4 are and where each WBX squad macro points; every mismatch."""
     pm = d.get("partyMap")
     if not isinstance(pm, dict):
         return

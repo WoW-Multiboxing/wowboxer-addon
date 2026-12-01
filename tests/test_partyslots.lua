@@ -1,4 +1,4 @@
--- Keep squad macros on the right member (owner, 1 Dec 2026; PartySlots.lua): when the party order changes, WoWBoxer
+-- Keep squad macros on the right member (owner, 1 Dec 2026; ns.PartySlots in Squad.lua): when the party order changes, WoWBoxer
 -- edits the party units in its OWN existing WBX macros (out of combat, same names/buttons), or asks when the option is
 -- off. Also: diag.partyMap, the follow chain hint and two-part names ("Rip And": Forever gives "Rip", realm "And").
 local dir = (arg[0]:match("^(.*)/[^/]+$") or ".")
