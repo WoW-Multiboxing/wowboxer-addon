@@ -222,9 +222,10 @@ function AU.member(name, inParty)
   local s, me = Core().me()
   local others = {}
   for _, m in ipairs(s and s.members or {}) do if m ~= me then others[#others + 1] = m end end
-  local m = C().findByName(others, n)
+  -- the raw sender ("Yast-RealmB") so the realm can tell two squad members of the same name apart
+  local m = C().findByName(others, C().safe(name) or n)
   if not m then return nil end
-  if inParty and not ns.Squad.unitOf(n) then return nil end
+  if inParty and not ns.Squad.unitOf(m) then return nil end
   return m
 end
 function AU.isLeader() local _, me = Core().me(); return me ~= nil and me.leader == true end
@@ -311,7 +312,7 @@ AU.leaderReward = {}   -- questID -> reward index the leader picked
 function AU.receive(prefix, text, _, sender)
   if prefix ~= AU.PREFIX or type(text) ~= "string" then return end
   C().arrived(prefix, sender)
-  if C().sameName(sender, C().playerName()) then return end -- our own message, echoed back by the party channel
+  if C().isMe(sender) then return end -- our own message, echoed back by the party channel
   local m = AU.member(sender, true)
   if not m then return C().drop(prefix, sender, "not a squad member in your party (name not matched)") end -- only squad members in the party
   local f = {}
@@ -478,7 +479,7 @@ function AU.inviteMissing()
   local s, me = Core().me()
   local n = 0
   for _, m in ipairs(s and s.members or {}) do
-    if m ~= me and not ns.Squad.unitOf(m.name) and now() - (AU.invited[m.name] or -1e9) >= AU.INVITE_EVERY then
+    if m ~= me and not ns.Squad.unitOf(m) and now() - (AU.invited[m.name] or -1e9) >= AU.INVITE_EVERY then
       AU.invited[m.name] = now()
       local who = ns.Macros.inviteName(m)
       local inv = (G.C_PartyInfo and G.C_PartyInfo.InviteUnit) or G.InviteUnit -- [AFKLAR: without a key press on Forever]
@@ -610,7 +611,7 @@ function AU.notTurnedIn(prev)
   local s, me = Core().me()
   local got, out = AU.turnIns[prev] or {}, {}
   for _, m in ipairs(s and s.members or {}) do
-    if m ~= me and ns.Squad.unitOf(m.name) and not (got[m.name] and now() - got[m.name] <= AU.TURNIN_KEEP) then out[#out + 1] = m.name end
+    if m ~= me and ns.Squad.unitOf(m) and not (got[m.name] and now() - got[m.name] <= AU.TURNIN_KEEP) then out[#out + 1] = m.name end
   end
   return out
 end

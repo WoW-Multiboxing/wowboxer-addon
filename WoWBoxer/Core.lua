@@ -160,7 +160,7 @@ end
 function Core.liveLeaderUnit(s, m)
   if not (s and m) or m.leader or m.unit == "focus" or not C.inParty() then return nil end
   local L = S.leaderOf(s)
-  local u = L and ns.Squad and ns.Squad.unitOf(L.name)
+  local u = L and ns.Squad and ns.Squad.unitOf(L)
   if u and u ~= m.unit then
     Core.log("info", "leader " .. tostring(L.name) .. " is " .. u .. " in this party (was " .. tostring(m.unit) .. ")")
     m.unit = u
@@ -1155,7 +1155,7 @@ function Core.selftest(quiet)
     r.team.arrivals = {}
     for k, v in pairs(C.arrivals) do r.team.arrivals[k] = v end
     r.team.squadNames = {}
-    for _, m in ipairs(s and s.members or {}) do r.team.squadNames[#r.team.squadNames + 1] = m.name .. " -> " .. tostring(ns.Squad.unitOf(m.name) or "-") end
+    for _, m in ipairs(s and s.members or {}) do r.team.squadNames[#r.team.squadNames + 1] = m.name .. " -> " .. tostring(ns.Squad.unitOf(m) or "-") end
   end
   -- docs/sequences-all-classes.md §5 [AFKLAR]: spell names of the v8.5 sequences on this client (by spell ID), and
   -- what can only be seen in play (left open here, results go into LOG.md)
@@ -1261,7 +1261,7 @@ local HELP = {
   "/wbx guide – start the first-run guide again at step 1",
   "/wbx bars – list where each macro is and its keybind",
   "/wbx keys – open the game's key bindings (Quick Keybind mode where available)",
-  "/wbx team on|off – team status panel (display only: follow, target, mana of your other clients)",
+  "/wbx team on|off – team status panel (display only: follow, target, mana of your other clients); /wbx team status – who reports, with the reason for each 'no signal'",
   "/wbx gather – gather sharing status (herbs and veins on the minimap); /wbx gather clear – forget the known spots",
   "/wbx sell [add|remove] [item] – your sell list (sold with Sell junk; shared with Share sell list)",
   "/wbx scale 0.9 – window size (0.7–1.3); /wbx reset – window back to the middle; /wbx reset all – Reset to default…",
@@ -1286,10 +1286,18 @@ function Core.namesReport()
   end
   local s, me = Core.me()
   for _, m in ipairs(s and s.members or {}) do
-    local u = m == me and "player (you)" or ns.Squad.unitOf(m.name)
-    local p = ns.Team and ns.Team.peer(m.name)
-    lines[#lines + 1] = "squad \"" .. m.name .. "\" -> " .. (u or "|cffff8a80not in your party here|r") .. (m == me and "" or (p and ", signal" or ", no signal"))
+    local u, amb = ns.Squad.unitOf(m)
+    if m == me then u, amb = "player (you)", false end
+    local p = ns.Team and ns.Team.peer(m)
+    local realm = m.realm and (" realm \"" .. m.realm .. "\"") or ""
+    local twin = ns.Team and ns.Team.twins(s, m)
+    local why = m ~= me and not p and ns.Team and ns.Team.why(m)[1]
+    lines[#lines + 1] = "squad \"" .. m.name .. "\"" .. realm .. " -> " .. (u or "|cffff8a80not in your party here|r") ..
+      (amb and " |cffff8a80(two party members match: give it its realm)|r" or "") ..
+      (twin and " |cffff8a80(two squad members match this name)|r" or "") ..
+      (m == me and "" or (p and ", signal" or (", no signal" .. (why and (": " .. why[2]) or ""))))
   end
+  for _, x in ipairs(ns.Team and ns.Team.strangers() or {}) do lines[#lines + 1] = "|cfff0b43c" .. x.text .. "|r" end
   if not me then lines[#lines + 1] = "|cffff8a80This character is not in a squad.|r" end
   local got = {}
   for k, v in pairs(C.arrivals) do got[#got + 1] = k .. " x" .. v end
@@ -1348,11 +1356,20 @@ function Core.slash(msg)
   elseif cmd == "team" then
     -- one switch (Talex, #help 10 Nov: "team off" then "team on" did not bring the box back – `on and nil or false`
     -- is always false in Lua, and the window had a second switch of its own)
+    -- "/wbx team status": the status with the reason per member (#help 1 Dec); "team on" prints it too
+    if rest == "status" and ns.Team then
+      chat("Team status:")
+      for _, l in ipairs(ns.Team.report()) do chat(l) end
+      return
+    end
     local on = rest == "on" or (rest == "" and Core.db.settings.team == false)
     if rest == "off" then on = false end
     if ns.TeamFrame then ns.TeamFrame.SetShown(on) else Core.db.settings.team = S.offOrNil(on and true or false) end
     if not on then chat("Team status off: nothing is sent or shown.")
-    else chat("Team status on. " .. (ns.Team and ns.Team.whyHidden and ns.Team.whyHidden() or "")) end
+    else
+      chat("Team status on. " .. (ns.Team and ns.Team.whyHidden and ns.Team.whyHidden() or ""))
+      if ns.Team and ns.Team.active() then for _, l in ipairs(ns.Team.report()) do chat(l) end end
+    end
   elseif cmd == "probe" then
     if rest == "hover" and ns.Probe then ns.Probe.hover() else chat("/wbx probe hover – log what is under the mouse for 5 s (read-only)") end
   elseif cmd == "audit" then

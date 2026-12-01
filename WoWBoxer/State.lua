@@ -315,7 +315,8 @@ function S.fromParty(info, faction)
   local members = {}
   for _, x in ipairs(info) do
     if #members < S.MAX_MEMBERS and x.name then
-      members[#members + 1] = { name = x.name, cls = x.cls, race = x.race or S.raceFor(x.cls, faction), level = x.level, leader = x.leader, unit = "party1" }
+      members[#members + 1] = { name = x.name, cls = x.cls, race = x.race or S.raceFor(x.cls, faction), level = x.level, leader = x.leader, unit = "party1",
+        realm = x.realm }
     end
   end
   return S.newSquad({ name = "My party", faction = faction, members = members })
@@ -504,15 +505,36 @@ function S.findMe(db, cdb, playerName)
   local order = { S.activeSquad(db) }
   for _, x in ipairs(db.squads) do if x ~= order[1] then order[#order + 1] = x end end
   -- exact name first (any squad), then the first name only (old squads; Forever two-part names) – ns.Compat.nameScore
-  local score = ns.Compat.nameScore
+  local C = ns.Compat
+  local score = C.nameScore
   for want = 2, 1, -1 do
     for _, x in ipairs(order) do
-      for _, mm in ipairs(x and x.members or {}) do
-        if score(mm.name, playerName) == want then cdb.squadId, cdb.memberId = x.id, mm.id; return x, mm end
-      end
+      local hits = {}
+      for _, mm in ipairs(x and x.members or {}) do if score(mm.name, playerName) == want then hits[#hits + 1] = mm end end
+      local mm = hits[1]
+      if #hits > 1 then mm = S.pickMe(hits, playerName) or mm end
+      if mm then cdb.squadId, cdb.memberId = x.id, mm.id; return x, mm end
     end
   end
   return nil
+end
+--- Two or more members of a squad carry this character's name (Yast, #help 30 Nov: same name on other realms).
+--- 1) this character's realm, when the game tells it; 2) the only one that is not in the party here (the others are
+--- party members, so not this character). nil when it stays open.
+function S.pickMe(hits, playerName)
+  local C = ns.Compat
+  local mine = C.myRealm()
+  if mine then
+    local p = C.realmPick(hits, playerName .. "-" .. mine)
+    if p then return p end
+  end
+  if not C.inParty() then return nil end
+  local out = {}
+  for _, mm in ipairs(hits) do
+    local u = ns.Squad and ns.Squad.unitOf(mm, hits)
+    if not u then out[#out + 1] = mm end
+  end
+  return #out == 1 and out[1] or nil
 end
 
 --- Make the member match the live character (class, race, level). Returns true if the class changed.

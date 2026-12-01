@@ -88,7 +88,7 @@ function O.unitFor(t, ctx)
   local function memberUnit(m)
     if not m then return nil end
     if m == me then return "player" end
-    local u = ns.Squad.unitOf(m.name)
+    local u = ns.Squad.unitOf(m)
     if not u and m == L and me and not me.leader then u = me.unit end -- the leader: the unit set under Plays as
     return u
   end

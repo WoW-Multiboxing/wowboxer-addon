@@ -149,11 +149,12 @@ do
   end
   H.eq(flagOf("Anna"), "paused", "while locked: Anna shows 'paused', not 'no signal'")
   code = 0; C.flush()
-  H.eq(flagOf("Anna"), "no signal", "after it: 'no signal' until Anna's message arrives")
+  H.ok(tostring(flagOf("Anna")):find("^no signal"), "after it: 'no signal' (with its reason, 1.3.1) until Anna's message arrives")
   W.now = (W.now or 0) + 1
   W.fire("CHAT_MSG_ADDON", "WBX1", "S|20|80|1|0|-", "PARTY", "Anna")
   W.fire("CHAT_MSG_ADDON", "WBX1", "S|20|80|1|0|-", "PARTY", "Bo And")
-  H.ok(flagOf("Anna") ~= "no signal" and flagOf("Anna") ~= "paused" and flagOf("Bo") ~= "no signal", "after the fight all three show again")
+  local function quiet(n) local f = tostring(flagOf(n)); return f:find("^no signal") ~= nil or f == "paused" end
+  H.ok(not quiet("Anna") and not quiet("Bo"), "after the fight all three show again")
 end
 
 -- ------------------------------------------------------------------ 5. a squad offer during a lockdown arrives complete

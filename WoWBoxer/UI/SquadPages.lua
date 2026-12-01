@@ -115,8 +115,14 @@ SP.register({ key = "ready", more = true, label = "Readiness", tip = "Is everyon
         "Macros: " .. (rd and (rd.keys == 0 and "up to date" or (rd.keys .. " to create, update or place")) or "unknown"),
         "Follow/Assist on a bar: " .. (rd and (rd.helpers == 1 and "yes" or "no") or "unknown"),
         "Game settings: " .. (rd and (rd.cvars == 0 and "applied" or (rd.cvars .. " to change")) or "unknown"),
-        "Signal: " .. (row.signal and ("WoWBoxer " .. (row.version or "?")) or "none – is WoWBoxer running there and in your party?"),
+        "Signal: " .. (row.signal and ("WoWBoxer " .. (row.version or "?")) or "none"),
       }
+      -- why there is no signal, in plain words (#help 1 Dec: the log knew, the player did not)
+      for _, w in ipairs(row.why or {}) do r.lines[#r.lines + 1] = "|cfff0b43c" .. w[2] .. "|r" end
+      if row.me then
+        local h = ns.Squad.assistHint()
+        if h then r.lines[#r.lines + 1] = "|cfff0b43c" .. h.text .. "|r" end
+      end
       if row.me then
         local fix = SP.myFix(row)
         r.fix:SetShown(fix ~= nil); r.where:Hide()
@@ -133,6 +139,12 @@ SP.register({ key = "ready", more = true, label = "Readiness", tip = "Is everyon
       end
     end
     f.list:SetHeight(math.max(10, #rows * 26))
+    for _, row in ipairs(rows) do
+      local w = row.why and row.why[1]
+      -- a short line here (hint budget); the whole reason is in the row's tooltip and /wbx team
+      if w and #notes < 3 then notes[#notes + 1] = "|cfff0b43c" .. row.m.name .. ": no signal – " .. w[1] .. " (hover)|r" end
+    end
+    for _, x in ipairs(ns.Team.strangers()) do if #notes < 4 then notes[#notes + 1] = "|cfff0b43c" .. x.name .. " sends, but is not in this squad|r" end end
     notes[#notes + 1] = "Fix your line here, others on their clients"
     f.note:SetText(table.concat(notes, "\n"))
   end })

@@ -37,7 +37,7 @@ function TF.Build()
   f.title:SetText("WoWBoxer team")
   W.tooltip(f, function(GT)
     GT:AddLine("WoWBoxer team", 1, 0.82, 0)
-    GT:AddLine("What your other clients report: mana, gold and free bag slots, and problems. Display only: it never acts for you. Drag to move; /wbx team off hides it.", 1, 1, 1, true)
+    GT:AddLine("What your other clients report: mana, gold and free bag slots, and problems. Display only: it never acts for you. Hover a line for the reason; /wbx team lists them all. Drag to move; /wbx team off hides it.", 1, 1, 1, true)
   end)
   f.rows = {}
   f:Hide()
@@ -65,6 +65,21 @@ local function row(f, i)
   r.flags:SetPoint("LEFT", 188, 0)
   r.flags:SetWidth(96)
   if r.flags.SetWordWrap then r.flags:SetWordWrap(false) end
+  -- the reason behind a flag ("no signal: own squad") in plain words; dragging a row still moves the panel
+  W.tooltip(r, function(GT)
+    local x = r.data
+    if not x then return false end
+    GT:AddLine(x.name .. (x.me and " (you)" or ""), 1, 0.82, 0)
+    if not x.why or #x.why == 0 then
+      GT:AddLine(#x.flags > 0 and "Hover the team panel title for what it shows." or "All fine.", 1, 1, 1, true)
+    end
+    for _, w in ipairs(x.why or {}) do GT:AddLine(w[2], 1, 1, 1, true) end
+  end)
+  if r.RegisterForDrag then
+    r:RegisterForDrag("LeftButton")
+    r:SetScript("OnDragStart", function() f:StartMoving() end)
+    r:SetScript("OnDragStop", function() local h = f:GetScript("OnDragStop"); if h then h(f) end end)
+  end
   f.rows[i] = r
   return r
 end
@@ -88,7 +103,8 @@ function TF.Refresh()
   for i, x in ipairs(rows) do
     local r = row(f, i)
     r:Show()
-    r.name:SetText(W.hex(W.classColor(x.cls)) .. x.name .. "|r" .. (x.leader and " |cffffd100*|r" or ""))
+    r.data = x
+    r.name:SetText((x.stranger and W.hex(W.MUTED) or W.hex(W.classColor(x.cls))) .. x.name .. "|r" .. (x.leader and " |cffffd100*|r" or ""))
     r.mana:SetText(x.st and x.st.mana >= 0 and (x.st.mana .. "%") or "")
     r.bags:SetText(TF.bagsText(x.extra))
     local parts = {}

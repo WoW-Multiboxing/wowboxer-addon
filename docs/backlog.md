@@ -1,5 +1,11 @@
 # WoWBoxer addon – backlog
 
+## The owner: TEST BUILD 1.3.1-test.1 – "no signal" says why, same names, squad mismatch (/reload all three)
+1. Grouped as usual: the team box shows all three with no "no signal"; `/wbx team status` lists everyone as ok.
+2. On Rap: Squad page → remove Rip from the squad → the team box shows "Rip … not in squad"; hover it for the sentence.
+3. On Rup: Edit squad → make Rup the leader → within ~20 s Rip gets "Squad mismatch: Rup leads too" → **Send squad** → Rup and Rap: Review → Import → all ok.
+4. /reload all three → I read the log and the diag. If OK, say **ship it** (→ v1.3.1-beta).
+
 ## The owner: TEST BUILD 1.3.0-test.26 – Wowhead priest link + Follow/Assist keep the right member (/reload all three)
 1. Talents → Import: paste the same Wowhead priest link (…/priest/vga…) → the preview shows the build → Save.
 2. After the /reload, Rup/Rap: "Party order changed: …" if a macro was stale; press Follow and Assist – right member?

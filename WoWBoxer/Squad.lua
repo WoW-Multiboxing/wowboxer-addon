@@ -48,8 +48,36 @@ function SQ.partyInfo()
   return out
 end
 
---- Which party unit holds `name` on this client, or nil (Compat.sameName: realm-free, first name or full name).
-function SQ.unitOf(name) return C().partyUnitOf(name) end
+--- The name of a party unit with its realm part ("Yast And" on Forever, "Yast RealmB" on Era), or nil.
+local function unitFull(u)
+  local ok, n, realm = pcall(G.UnitName, u)
+  if not ok then return nil end
+  n, realm = C().safe(n), C().safe(realm)
+  if type(n) ~= "string" or n == "" then return nil end
+  if type(realm) == "string" and realm ~= "" and not n:find(" ", 1, true) then return n .. " " .. realm end
+  return n
+end
+SQ.unitFull = unitFull
+--- Which party unit holds `x` on this client (a name, or a member: its realm then tells two of the same name apart),
+--- or nil. Returns unit, ambiguous. Two party members of that name and no realm saved: the one that no other member
+--- of the squad (`members`, default this character's squad) names exactly.
+function SQ.unitOf(x, members)
+  if type(x) ~= "table" then return C().partyUnitOf(x) end
+  local u, amb = C().partyUnitOf(x)
+  if not amb then return u, false end
+  if not members then local s = Core().me(); members = s and s.members or {} end
+  local free = {}
+  for _, pu in ipairs(SQ.PARTY) do
+    local k = C().fullKey(unitFull(pu))
+    if k and C().nameScore(k, x.name) > 0 then
+      local claimed = false
+      for _, o in ipairs(members) do if o ~= x and C().fullKey(o.name, o.realm) == k then claimed = true end end
+      if not claimed then free[#free + 1] = pu end
+    end
+  end
+  if #free == 1 then return free[1], false end
+  return u, true
+end
 
 --- Old squads hold only the first name ("Rip"); Forever names are two-part ("Rip And"). A member whose first name
 --- matches exactly one character here (this one or a party unit) with a full name gets that full name, so /invite
@@ -83,7 +111,7 @@ function SQ.unitHint()
   local s, m = Core().me()
   if not m or m.leader or m.unit == "focus" or not C().inParty() then return nil end
   local L = S().leaderOf(s)
-  local u = L and SQ.unitOf(L.name)
+  local u = L and SQ.unitOf(L)
   if u and u ~= m.unit then return u, L end
   return nil
 end
@@ -96,7 +124,7 @@ function SQ.lineFor(s, m)
   local ahead = S().aheadOf(s, m)
   if not ahead then return nil end
   if ahead.leader then return m.unit, ahead, "leader" end
-  local u = C().inParty() and SQ.unitOf(ahead.name) or nil
+  local u = C().inParty() and SQ.unitOf(ahead) or nil
   if u then return u, ahead, "party" end
   if m.lineUnit then return m.lineUnit, ahead, "saved" end
   return m.unit, ahead, "fallback"
@@ -120,8 +148,7 @@ function SQ.myReady(ctx)
   if m.leader then r.unit = 1
   elseif m.unit ~= "focus" and C().inParty() then
     local L = S().leaderOf(s)
-    local n = unitName(m.unit)
-    r.unit = (L and n and C().sameName(n, L.name)) and 1 or 0
+    r.unit = (L and SQ.unitOf(L) == m.unit) and 1 or 0
   end
   for _, b in ipairs(ctx.bars.items) do
     if (b.name == "WBX Follow" or b.name == "WBX Assist") and b.status ~= "placed" then r.helpers = 0 end
@@ -129,6 +156,30 @@ function SQ.myReady(ctx)
   local plan = Core().cvarPlan(Core().cdb.importCVars)
   for _, c in ipairs(plan) do if c.status == "change" then r.cvars = r.cvars + 1 end end
   return r
+end
+
+--- A follower whose damage macros do not take the leader's target (#help 1 Dec, MetaMikeVR: "followers do not
+--- auto select my leader's target"): {short, text, fix = {label, fn}} or nil. Two causes: "Take the leader's target"
+--- is off for this character, or the macros in the game are older than WoWBoxer's (the orange dot: Update macros).
+--- A follower that takes itself for the leader is the squad mismatch guard (Team.mismatch).
+function SQ.assistHint(ctx)
+  local s, m = Core().me()
+  if not (s and m) or m.leader or #s.members < 2 then return nil end
+  if m.assist == false then
+    return { short = "leader's target off", text = "Take the leader's target is off for " .. m.name .. ", so its damage macros keep its own target " ..
+      "(no /assist line). Turn it on (book: extra lines, or Squad: Edit squad) and press Update macros." }
+  end
+  ctx = ctx or Core().compute()
+  if not (ctx and ctx.macros) then return nil end
+  local n = 0
+  for _, it in ipairs(ctx.macros.items) do
+    if it.status == "update" and type(it.body) == "string" and it.body:find("/assist ", 1, true) and not tostring(it.old or ""):find("/assist ", 1, true) then
+      n = n + 1
+    end
+  end
+  if n == 0 then return nil end
+  return { short = "no /assist yet", text = n .. (n == 1 and " damage macro here does" or " damage macros here do") .. " not take the leader's target yet " ..
+    "(orange dot in the book): press Update macros.", fix = { label = "Update macros", fn = function() Core().sync({}) end } }
 end
 
 --- One row per member: {m, me, inParty, signal, level, ready={…}|nil, version}. Other members from team messages.
@@ -142,9 +193,10 @@ function SQ.readiness()
     if m == me then
       row.inParty, row.signal, row.level, row.ready, row.version = C().inParty() or #s.members == 1, true, C().playerLevel(), SQ.myReady(), TM.version()
     else
-      row.inParty = SQ.unitOf(m.name) ~= nil
-      local p = TM.peer(m.name)
+      row.inParty = SQ.unitOf(m) ~= nil
+      local p = TM.peer(m)
       row.signal = p ~= nil
+      if not p and TM.why then row.why = TM.why(m) end
       row.level = p and p.level or m.level
       row.ready = p and p.ready or nil
       row.version = p and p.version or nil
@@ -440,7 +492,7 @@ function PS.aheadState(u, ahead, how)
     if okr and not near then return "far" end
   end
   if not ahead.leader and ns.Team and ns.Team.peer then
-    local p = ns.Team.peer(ahead.name)
+    local p = ns.Team.peer(ahead)
     if p and p.follow == 0 and p.combat == 0 then return "notFollowing" end
   end
   return "ok"
@@ -460,7 +512,7 @@ function PS.diag()
   if not (s and m) then return r end
   r.me, r.unit, r.lineUnit, r.leaderMe = m.name, m.unit, m.lineUnit, m.leader and true or false
   local L = S().leaderOf(s)
-  if L and not m.leader then r.leader = { name = L.name, unit = C().partyUnitOf(L.name) or "-" } end
+  if L and not m.leader then r.leader = { name = L.name, unit = SQ.unitOf(L) or "-" } end
   local lu, ahead, how = ns.Squad.lineFor(s, m)
   if ahead then r.ahead = { name = ahead.name, unit = lu, how = how, state = PS.aheadState(lu, ahead, how) } end
   local want, gameOf = {}, {}

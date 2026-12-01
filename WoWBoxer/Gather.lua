@@ -539,7 +539,7 @@ end
 function GA.receive(prefix, text, _, sender)
   if prefix ~= GA.PREFIX or type(text) ~= "string" or #text > 255 then return end
   C().arrived(prefix, sender)
-  if C().sameName(sender, C().playerName()) then return end
+  if C().isMe(sender) then return end
   local m = ns.Auto.member(sender, true)
   if not m then GA.stats.dropped = GA.stats.dropped + 1; return C().drop(prefix, sender, "not a squad member in your party (name not matched)") end
   local msg, why = GA.decode(text)
@@ -584,7 +584,7 @@ function GA.silent()
   local s, me = Core().me()
   local out = {}
   for _, m in ipairs(s and s.members or {}) do
-    if m ~= me and ns.Squad.unitOf(C().baseName(m.name) or m.name) and not GA.lastFrom[m.name] then out[#out + 1] = m.name end
+    if m ~= me and ns.Squad.unitOf(m) and not GA.lastFrom[m.name] then out[#out + 1] = m.name end
   end
   return out
 end

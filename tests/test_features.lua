@@ -316,7 +316,7 @@ do
   -- Kirra runs WoWBoxer (team status) but is not in the squad: the suggestion
   ns.Team.peers["kirra"] = { level = 9, at = 0 }
   local origPeer = ns.Team.peer
-  ns.Team.peer = function(n) return n:lower() == "kirra" and { level = 9 } or nil end
+  ns.Team.peer = function(n) n = type(n) == "table" and n.name or n; return n:lower() == "kirra" and { level = 9 } or nil end
   UI.Refresh()
   H.ok(f.sugg:IsShown() and f.sugg:GetText():find("Kirra (Warlock) is in your party", 1, true), "suggestion: " .. tostring(f.sugg:GetText()))
   f.suggAdd:Click()
@@ -562,6 +562,7 @@ do
   A.targetGUID, A.inCombatUnit = "Creature-0-1-2-3-111-AAAA", true
   B.targetGUID, B.inCombatUnit = "Creature-0-1-2-3-222-BBBB", true
   B.fire("AUTOFOLLOW_BEGIN", "Dorin")
+  A.sent, B.sent = {}, {} -- the who-am-I messages (I|…, 1.3.1) sent at login
   TA.send(true); TB.send(true)
   H.eq(#A.sent, 1, "one message from the leader")
   H.ok(A.sent[1].msg:match("^S|20|%d+|0|1|Creature"), "message format: " .. A.sent[1].msg)
@@ -598,12 +599,13 @@ do
   H.eq(#B.sent, 1, "heartbeat resends after 15 s")
   -- stale: no signal after 40 s
   A.now = 200
-  H.eq(flagsOf(nsA, "Wowtwo"), "no signal", "no signal when a client goes quiet")
+  -- 1.3.1: "no signal" says why ("no signal: no status" …)
+  H.ok(flagsOf(nsA, "Wowtwo"):find("^no signal"), "no signal when a client goes quiet: " .. flagsOf(nsA, "Wowtwo"))
   -- hostile/garbage messages are ignored
   A.fire("CHAT_MSG_ADDON", "WBX1", "S|20|50|0|0|/run x", "PARTY", "Wowtwo-Realm")
   A.fire("CHAT_MSG_ADDON", "WBX1", string.rep("x", 300), "PARTY", "Wowtwo-Realm")
   A.fire("CHAT_MSG_ADDON", "OTHER", "S|20|50|1|0|-", "PARTY", "Wowtwo-Realm")
-  H.eq(flagsOf(nsA, "Wowtwo"), "no signal", "bad messages ignored")
+  H.ok(flagsOf(nsA, "Wowtwo"):find("^no signal"), "bad messages ignored")
   -- display only: receiving never writes macros, bindings, targets or CVars
   H.eq(A.calls.CreateMacro, nil, "no macro written by team status")
   H.eq(A.calls.SetBindingMacro, nil, "no binding")

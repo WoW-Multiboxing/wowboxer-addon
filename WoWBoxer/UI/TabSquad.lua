@@ -131,7 +131,9 @@ function SP.addCharacter() return SP.addByName("Character" .. (#(ensureSquad() o
 function SP.partyMissing(s)
   local out = {}
   if not ns.Compat.inParty() then return out end
-  for _, x in ipairs(ns.Squad.partyInfo()) do if not ns.Compat.findByName(s and s.members or {}, x.name) then out[#out + 1] = x end end
+  for _, x in ipairs(ns.Squad.partyInfo()) do
+    if not ns.Compat.findByName(s and s.members or {}, ns.Compat.memberFull(x)) then out[#out + 1] = x end
+  end
   return out
 end
 --- One party member running WoWBoxer (it sends team status) who is not in the squad: {name, cls} or nil.
@@ -152,18 +154,28 @@ function SP.addParty(only)
     changed()
     return #s.members
   end
-  local n, leaderName = 0, nil
+  local n, leaderM = 0, nil
+  local _, me = Core().me()
   for _, x in ipairs(info) do
-    local found = ns.Compat.findByName(s.members, x.name)
+    -- a party unit is never this character, and its realm tells two of the same name apart (Yast, #help 30 Nov)
+    local pool = s.members
+    if x.unit ~= "player" and me then pool = {}; for _, o in ipairs(s.members) do if o ~= me then pool[#pool + 1] = o end end end
+    local found = x.unit == "player" and me or ns.Compat.findByName(pool, ns.Compat.memberFull(x))
     if found and ns.Compat.isFullName(x.name) and not ns.Compat.isFullName(found.name) then found.name = x.name end -- store the game's full name
     if not found and #s.members < S().MAX_MEMBERS and (not only or ns.Compat.sameName(only, x.name)) then
       found = S().newMember({ name = x.name, cls = x.cls, race = x.race or S().raceFor(x.cls, s.faction), level = x.level, unit = "party1", realm = x.realm })
       table.insert(s.members, found)
       n = n + 1
     end
-    if x.leader then leaderName = x.name end
+    if found and x.realm and not found.realm and x.unit ~= "player" and ns.Compat.nameKey(found.name) == ns.Compat.nameKey(x.name) then
+      -- only where it is needed: another member has the same name
+      local twin = false
+      for _, o in ipairs(s.members) do if o ~= found and ns.Compat.nameKey(o.name) == ns.Compat.nameKey(found.name) then twin = true end end
+      if twin then found.realm = S().cleanRealm(x.realm) end
+    end
+    if x.leader then leaderM = found end
   end
-  if leaderName and not only and n > 0 then local L = ns.Compat.findByName(s.members, leaderName); for _, m in ipairs(s.members) do m.leader = m == L end end
+  if leaderM and not only and n > 0 then for _, m in ipairs(s.members) do m.leader = m == leaderM end end
   S().fixLeader(s); S().applyLink(s)
   Core().log("info", "added " .. n .. " from the party")
   changed(n > 0 and SAVED or "Everyone is in")

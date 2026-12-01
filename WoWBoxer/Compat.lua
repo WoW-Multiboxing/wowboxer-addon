@@ -834,16 +834,137 @@ function C.nameScore(a, b)
   if ka == kb then return 2 end
   return C.sameName(a, b) and 1 or 0
 end
+-- Same names on different realms (#help 30 Nov, Yast): Era/TBC "Yast-RealmA" and "Yast-RealmB" are two characters, and
+-- on Forever the game hands "Yast" + realm "And" over as "Yast And". The realm only decides when two or more
+-- entries match a name equally well; with one match nothing changes (old squads, the golden macros).
+--- A realm as a key: lower case, no spaces or hyphens ("Living Flame" -> "livingflame"); nil for nil/secret/empty.
+function C.realmKey(r)
+  r = C.safe(r)
+  if type(r) ~= "string" then return nil end
+  r = r:gsub("[%s%-%c]", ""):lower()
+  return r ~= "" and r or nil
+end
+--- The realm written into a name ("Yast-RealmB" -> "realmb"), or nil.
+function C.realmOfName(n)
+  n = C.safe(n)
+  if type(n) ~= "string" then return nil end
+  return C.realmKey(n:match("^[^%-]*%-(.*)$"))
+end
+--- One character as one key, realm included when known: "yast realmb" (Era "Yast-RealmB", or name "Yast" + realm
+--- "RealmB"), "yast and" (Forever "Yast And", or "Yast" + realm "And"). Without a realm: the name key ("yast").
+function C.fullKey(n, realm)
+  local base = C.nameKey(n)
+  if not base then return nil end
+  local r = C.realmKey(realm) or C.realmOfName(n)
+  if r and not base:find(" ", 1, true) then return base .. " " .. r end
+  return base
+end
+--- A member (or {name, realm}) as one name string the matchers understand: "Yast-RealmB", or the name alone.
+function C.memberFull(m)
+  if type(m) ~= "table" then return m end
+  local r = type(m.realm) == "string" and m.realm ~= "" and m.realm or nil
+  return r and (m.name .. "-" .. r) or m.name
+end
+--- The realm part of `want` as seen against an entry named `entryName`: the "-Realm" part, or (Forever) the second
+--- part of "Yast And" when the entry holds the first name only.
+local function wantRealm(want, entryName)
+  local wk, ek = C.nameKey(want), C.nameKey(entryName)
+  if wk and ek and not ek:find(" ", 1, true) then
+    local rest = wk:match("^%S+%s+(.+)$")
+    if rest then return C.realmKey(rest) end
+  end
+  return C.realmOfName(want)
+end
+--- Two or more entries match `name` equally: the realm decides. 1) the entry whose full key (name + realm) is the
+--- one wanted; 2) the only entry whose realm does not contradict it (no realm saved, or the same one). Returns
+--- entry, ambiguous (true when still two or more), none (true when the realm rules every one of them out).
+function C.realmPick(ties, name, field)
+  field = field or "name"
+  local function nm(x) return type(x) == "table" and x[field] or x end
+  local function rl(x) return type(x) == "table" and x.realm or nil end
+  local wk = C.fullKey(name)
+  local exact
+  for _, x in ipairs(ties) do
+    if C.fullKey(nm(x), rl(x)) == wk then
+      if exact then exact = false; break end
+      exact = x
+    end
+  end
+  if exact then return exact, false end
+  local fit, n, anyRealm = nil, 0, false
+  for _, x in ipairs(ties) do
+    local er = C.realmKey(rl(x)) or C.realmOfName(nm(x))
+    local wr = wantRealm(name, nm(x))
+    if wr then anyRealm = true end
+    if er == nil or er == wr then fit, n = x, n + 1 end
+  end
+  if n == 1 then return fit, false end
+  if n == 0 and anyRealm then return nil, false, true end
+  return nil, true
+end
 --- The entry of `list` whose name (field `field`, default "name") best matches `name`: an exact match wins over a
---- first-name match. Returns entry, score.
+--- first-name match; between equal matches the realm decides (C.realmPick). Returns entry, score, ambiguous.
 function C.findByName(list, name, field)
   field = field or "name"
-  local best, bestScore = nil, 0
+  local best, bestScore, ties = nil, 0, nil
   for _, x in ipairs(list or {}) do
     local sc = C.nameScore(type(x) == "table" and x[field] or x, name)
-    if sc > bestScore then best, bestScore = x, sc; if sc == 2 then break end end
+    if sc > bestScore then best, bestScore, ties = x, sc, nil
+    elseif sc > 0 and sc == bestScore then ties = ties or { best }; ties[#ties + 1] = x end
   end
-  return best, bestScore
+  if not ties then
+    -- one match whose saved realm is not the realm of `name` (both known): another character of the same name
+    if best and type(best) == "table" and best.realm then
+      local _, _, none = C.realmPick({ best }, name, field)
+      if none then return nil, 0 end
+    end
+    return best, bestScore
+  end
+  local pick, ambiguous, none = C.realmPick(ties, name, field)
+  if none then return nil, 0 end
+  if pick then return pick, bestScore end
+  return best, bestScore, ambiguous
+end
+--- This character's realm as a key when the game tells it (Era/TBC: GetNormalizedRealmName / UnitFullName), or nil.
+--- [AFKLAR: whether Forever gives the "And" part here; when not, "me" is found by who is NOT in the party.]
+function C.myRealm()
+  local r
+  if G.GetNormalizedRealmName then local ok, v = pcall(G.GetNormalizedRealmName); if ok then r = C.realmKey(v) end end
+  if not r and G.UnitFullName then local ok, _, v = pcall(G.UnitFullName, "player"); if ok then r = C.realmKey(v) end end
+  return r
+end
+--- Is an addon-message sender this character (our own message echoed back)? The name alone used to decide, so with
+--- every character named "Yast" each squad message looked like our own and was thrown away (#help 30 Nov). A sender
+--- that is a party member (name and realm), or one with another realm than ours, is never us.
+function C.isMe(sender)
+  local me = C.playerName()
+  if not C.sameName(sender, me) then return false end
+  local k = C.fullKey(sender)
+  if not k then return false end
+  for i = 1, 4 do
+    local ok, n, realm = pcall(UnitName, "party" .. i)
+    n, realm = ok and C.safe(n) or nil, ok and C.safe(realm) or nil
+    if type(n) == "string" and C.nameScore(n, sender) > 0 then
+      if C.fullKey(n, realm) == k then return false end
+      if type(realm) == "string" and realm ~= "" and C.fullKey(n .. " " .. realm) == k then return false end
+    end
+  end
+  local mine, mk = C.myRealm(), C.nameKey(me)
+  local sr = C.realmOfName(sender)
+  if mine and sr and mk and not mk:find(" ", 1, true) and sr ~= mine then return false end
+  return true
+end
+C.heard = {}  -- full key of a sender -> {at, raw}: its last WoWBoxer message (any prefix)
+--- When the last WoWBoxer message from this character arrived (nil = never), and the name it came under.
+function C.heardFrom(name, realm)
+  local k = C.fullKey(name, realm)
+  local h = k and C.heard[k]
+  if h then return h.at, h.raw end
+  -- no exact key (no realm saved): the only sender of that name
+  local hit, n = nil, 0
+  for key, v in pairs(C.heard) do if C.sameName(key, name) and not C.isMe(v.raw) then hit, n = v, n + 1 end end
+  if n == 1 then return hit.at, hit.raw end
+  return nil
 end
 
 -- ------------------------------------------------------------------ addon messages (send result + drops, logged)
@@ -1076,6 +1197,8 @@ C.arrivals = {}  -- "prefix sender" (exactly as the game gives it) -> count
 --- A WoWBoxer message arrived (CHAT_MSG_ADDON): counted per prefix + raw sender; the first one per sender is logged.
 function C.arrived(prefix, sender)
   local key = tostring(prefix) .. " " .. tostring(C.safe(sender) or "<secret>")
+  local fk = C.fullKey(sender)
+  if fk then C.heard[fk] = { at = (G.GetTime and G.GetTime()) or 0, raw = C.safe(sender) } end
   local n = (C.arrivals[key] or 0) + 1
   C.arrivals[key] = n
   if n == 1 and ns.Core and ns.Core.log then ns.Core.log("info", "first " .. tostring(prefix) .. " message from \"" .. tostring(C.safe(sender) or "<secret>") .. "\"") end
@@ -1092,24 +1215,35 @@ function C.drop(prefix, sender, reason)
 end
 
 -- ------------------------------------------------------------------ group
---- Which partyN holds a character with this name (nil if not in party or unknown). Exact match first.
+--- Which partyN holds a character with this name (nil if not in party or unknown). Exact match first; "Name-Realm" (or
+--- a member table, C.memberFull) picks between two party members of the same name. Returns unit, ambiguous.
 function C.partyUnitOf(name)
+  name = C.memberFull(name)
   if not C.nameKey(name) then return nil end
   local list = {}
   for i = 1, 4 do
     local u = "party" .. i
     local n = C.unitName(u)
     if n then
-      list[#list + 1] = { name = n, unit = u }
       -- Forever hands the second part of a two-part name over as the realm ("Rip", "And"): "Rip And" matches exactly,
       -- so two characters with the same first name never swap slots
       local ok, _, realm = pcall(UnitName, u)
       realm = ok and C.safe(realm) or nil
-      if type(realm) == "string" and realm ~= "" then list[#list + 1] = { name = n .. " " .. realm, unit = u } end
+      realm = type(realm) == "string" and realm ~= "" and realm or nil
+      list[#list + 1] = { name = n, unit = u, realm = realm }
+      if realm and not n:find(" ", 1, true) then list[#list + 1] = { name = n .. " " .. realm, unit = u } end
     end
   end
-  local x = C.findByName(list, name)
-  return x and x.unit or nil
+  local x, _, ambiguous = C.findByName(list, name)
+  if ambiguous then
+    -- one character listed twice ("Rip" + realm "And", and "Rip And") is not two characters
+    local seen, units = {}, 0
+    for _, e in ipairs(list) do
+      if C.nameScore(e.name, name) > 0 and not seen[e.unit] then seen[e.unit] = true; units = units + 1 end
+    end
+    if units < 2 then ambiguous = false end
+  end
+  return x and x.unit or nil, ambiguous and true or false
 end
 function C.inParty() return (G.IsInGroup and G.IsInGroup()) or (G.GetNumGroupMembers and G.GetNumGroupMembers() > 0) or false end
 

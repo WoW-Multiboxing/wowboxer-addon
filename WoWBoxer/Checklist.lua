@@ -18,7 +18,7 @@ function CL.items()
   local inParty = C.inParty()
   if #s.members > 1 then add(inParty, "In a party", inParty and "Group found." or "Invite your other characters (one manual invite per character).") end
   if not m.leader and leader then
-    local unitOfLeader = C.partyUnitOf(leader.name)
+    local unitOfLeader = ns.Squad.unitOf(leader)
     if m.unit == "focus" then
       local f = C.unitName("focus")
       local okf = f ~= nil and C.sameName(f, leader.name)
@@ -66,6 +66,8 @@ function CL.items()
       if st and st ~= "ok" and st ~= "missing" then
         add(false, "Follow line breaks: " .. ahead.name .. " " .. PS.AHEAD_WHY[st], chain)
       end
+      local ah = ns.Squad.assistHint(ctx)
+      if ah then add(false, "Leader's target: " .. ah.short, ah.text, ah.fix) end
       add(nil, "Follow and Assist", "Press them yourself. WoWBoxer never follows or targets for you.")
     end
     if #ctx.missing > 0 then add(false, #ctx.missing .. " spells to learn", "They are left out of your macros until you learn them.") end
@@ -74,8 +76,10 @@ function CL.items()
   if TM and TM.enabled() and #s.members > 1 and C.inParty() then
     local heard = 0
     for _, row in ipairs(TM.rows()) do if row.st and not row.me then heard = heard + 1 end end
+    local why
+    for _, row in ipairs(TM.rows()) do if not row.me and not row.st and row.why and row.why[1] and not why then why = row.name .. ": " .. row.why[1][2] end end
     add(heard == #s.members - 1, "Team status: " .. heard .. "/" .. (#s.members - 1) .. " report",
-      heard == #s.members - 1 and "The team panel shows follow, target and mana. Display only." or "Clients without WoWBoxer (or not grouped yet) show 'no signal'.")
+      heard == #s.members - 1 and "The team panel shows follow, target and mana. Display only." or (why or "Clients without WoWBoxer (or not grouped yet) show 'no signal'."))
   end
   if ns.Auto and #s.members > 1 and not ns.Auto.anyOn() then
     add(nil, "Automation is off", "Invites, quests, dialogs, summons and the vendor for your squad: turn on Default squad values, or choose on the Automation page.",
