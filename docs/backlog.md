@@ -1,6 +1,6 @@
 # WoWBoxer addon – backlog
 
-## The owner: TEST BUILD 1.3.0-test.25 – Wowhead priest link + Follow/Assist keep the right member (/reload all three)
+## The owner: TEST BUILD 1.3.0-test.26 – Wowhead priest link + Follow/Assist keep the right member (/reload all three)
 1. Talents → Import: paste the same Wowhead priest link (…/priest/vga…) → the preview shows the build → Save.
 2. After the /reload, Rup/Rap: "Party order changed: …" if a macro was stale; press Follow and Assist – right member?
 3. Rap: Setup → untick **Keep party slots**, form the party in another order → popup "… point at …" → Fix now.
