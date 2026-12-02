@@ -1,5 +1,12 @@
 # WoWBoxer addon – backlog
 
+## The owner: TEST BUILD 1.3.1-test.3 – the invite box closes; Revive together (/reload all three)
+1. Rup and Rap: Automation → *Accept resurrection* card → click **Revive off** (now Revive on) → **Save**.
+2. BELLI: leave the party and invite Rup and Rap again → both join, and no invite box is left on their screens.
+3. Die together, release all three and run to the corpses; BELLI clicks **Resurrect** → Rup and Rap come back by
+   themselves ("Revived with Belli."). If a Resurrect box shows instead, click it – that is the fallback.
+4. /reload all three → I read whether the game allowed it (diag.auto.revive). If OK, say **ship it**.
+
 ## The owner: TEST BUILD 1.3.1-test.2 – Save and Cancel; your wand choice stays (/reload all three)
 1. Rup: My macros → click the wand icon on one macro (gold frame) → **Save** (bottom right) → that macro has no `!Shoot`.
 2. Rup: log out and in (or /reload) → the wand on that macro is still off.

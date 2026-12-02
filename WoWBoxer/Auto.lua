@@ -37,6 +37,9 @@ AU.OPTIONS = {
   -- owner, 25 Nov 2026 (like RestedXP's automatic flight): off by default, not in the Levelling preset
   { "flyLeader", "Fly where leader flew", "Followers: talk to a flight master and you fly where the leader just flew – no extra click." },
   { "res", "Accept resurrection", "Accepts a resurrection from a squad member.", true },
+  -- owner, 2 Dec 2026: off by default, a Revive button inside the Accept resurrection card (the page has 11 rows)
+  { "reviveTogether", "Revive together", "When your leader resurrects at the corpse, followers who are ghosts at their own corpse come back too.",
+    nil, nil, "res", { "Revive on", "Revive off" } },
   { "summon", "Accept summons", "Accepts a summon from a squad member.", true },
   { "rolecheck", "Accept role checks", "Accepts the group's role check when the group leader is in your squad." },
   { "sell", "Sell junk", "Sells grey items and your sell list (/wbx sell) at a merchant you open." },
@@ -197,7 +200,7 @@ function AU.setAll(v)
   AU.setQuestGivers(v and "all" or "off")
 end
 --- WoWBoxer's recommendation (the owner, 30 Oct 2026): everything on except these three.
-AU.RECOMMENDED_OFF = { abandon = true, questAny = true, restock = true, autoEquip = true, greed = true, flyLeader = true }
+AU.RECOMMENDED_OFF = { abandon = true, questAny = true, restock = true, autoEquip = true, greed = true, flyLeader = true, reviveTogether = true }
 function AU.defaults()
   for _, o in ipairs(AU.OPTIONS) do AU.set(o[1], not AU.RECOMMENDED_OFF[o[1]]) end
   AU.setAbandonMode(AU.ABANDON_DEFAULT)
@@ -331,6 +334,7 @@ function AU.receive(prefix, text, _, sender)
   elseif kind == "QA" and m.leader then AU.abandonHere(tonumber(f[2]), f[3], m.name)
   elseif kind == "D" and m.leader then AU.applyDialog(f[2], f[3], tonumber(f[4]), f[5], m)
   elseif kind == "FL" and m.leader then AU.leaderFlewTo(f[2], f[3], tonumber(f[4]), m)
+  elseif kind == "RV" and m.leader then AU.onLeaderRevived(m.name)
   end
 end
 
@@ -338,7 +342,9 @@ end
 -- A pcall'd AcceptResurrect returned true although the game ignored it (a ghost before the corpse recovery delay),
 -- WoWBoxer said "Accepted" and hid Blizzard's box, so the resurrection was lost. Now every accept that has a Blizzard
 -- box (resurrection, summon, party invite, a started quest, role check):
--- - never hides that box (Blizzard closes it when the accept worked);
+-- - never hides that box before the check (owner, 2 Dec 2026: an accept through the API leaves Blizzard's box on
+--   screen, and its buttons then do nothing – so once the check says it worked, WoWBoxer closes that box itself:
+--   StaticPopup_Hide for the matching dialog, plus the modern frames Compat.ACCEPT_FRAMES probes);
 -- - waits for the corpse recovery delay (resurrection) or the end of the fight (summon), within the offer's time left;
 -- - checks about 1 s after the call that it worked (alive again, summon gone or moved, in a group, quest in the log,
 --   role chosen). Only then "Accepted ..."; else one chat line "click Accept yourself", the box shown again when it
@@ -379,19 +385,23 @@ AU.ACC = {
       return call(G.ConfirmSummon)
     end,
     ok = function(p) local t = summonTimeLeft(); return (t ~= nil and t <= 0) or (p.from ~= nil and where() ~= p.from) end },
-  invite = { what = "the group invite", popups = { "PARTY_INVITE" }, life = function() return 60 end,
+  invite = { what = "the group invite", popups = { "PARTY_INVITE", "PARTY_INVITE_XREALM" }, frames = "invite", life = function() return 60 end,
     call = function() return call(G.AcceptGroup) end,
-    ok = function() return G.IsInGroup and G.IsInGroup() and true or false end },
-  quest = { what = "the quest", popups = { "QUEST_ACCEPT" }, life = function() return 60 end,
+    ok = function(p)
+      if not (G.IsInGroup and G.IsInGroup()) then return false end
+      p.inviter = AU.inviterHere(p.who)
+      return p.inviter ~= false -- in a group, and the inviter is in it (or no party name can be read yet)
+    end },
+  quest = { what = "the quest", popups = { "QUEST_ACCEPT", "QUEST_ACCEPT_LOG_FULL" }, life = function() return 60 end,
     call = function() return call(G.ConfirmAcceptQuest) end,
     ok = function(p) return p.done or C().questInLog(nil, p.title) end },
-  role = { what = "the role check", popups = {}, life = function() return 60 end,
+  role = { what = "the role check", popups = {}, frames = "role", life = function() return 60 end,
     call = function() return call(G.CompleteLFGRoleCheck, true) end,
     ok = function(p) return p.done == true end },
 }
-local function remember(kind, who, ok, why)
+local function remember(kind, who, ok, why, hid)
   local a = AU.accepts
-  a[#a + 1] = { kind = kind, who = who, ok = ok, why = why, at = math.floor(now()) }
+  a[#a + 1] = { kind = kind, who = who, ok = ok, why = why, at = math.floor(now()), hid = hid }
   while #a > 10 do table.remove(a, 1) end
 end
 --- Is one of Blizzard's boxes for this accept still shown?
@@ -399,6 +409,46 @@ local function popupShown(A)
   if not G.StaticPopup_Visible then return nil end
   for _, n in ipairs(A.popups) do if G.StaticPopup_Visible(n) then return true end end
   return false
+end
+--- Is the player in a party with `who`? true / false, or nil when no party member's name can be read yet (or a raid).
+function AU.inviterHere(who)
+  if G.IsInRaid and G.IsInRaid() then return nil end
+  local known = false
+  for _, u in ipairs(ns.Squad.PARTY) do
+    local n = C().unitName(u)
+    if n and n ~= "Unknown" and n ~= (G.UNKNOWNOBJECT or "Unknown") then
+      known = true
+      if C().sameName(n, who) then return true end
+    end
+  end
+  if known then return false end
+  return nil
+end
+--- The accept worked: close Blizzard's box for it (its buttons do nothing any more). Returns the names closed, or nil.
+--- PARTY_INVITE declines in its OnHide unless the box was accepted, so the box is marked accepted first.
+function AU.hideBox(kind)
+  local A = AU.ACC[kind]
+  local hid = {}
+  for _, n in ipairs(A.popups) do
+    local okV, vis, fr = false, nil, nil
+    if G.StaticPopup_Visible then okV, vis, fr = pcall(G.StaticPopup_Visible, n) end
+    if okV and vis then
+      if type(fr) ~= "table" and type(vis) == "string" then fr = G[vis] end
+      if type(fr) == "table" then fr.inviteAccepted = 1 end
+      if G.StaticPopup_Hide and pcall(G.StaticPopup_Hide, n) then hid[#hid + 1] = n end
+    end
+  end
+  for _, name in ipairs(A.frames and C().ACCEPT_FRAMES[A.frames] or {}) do
+    local fr = G[name]
+    if type(fr) == "table" and fr.IsShown and fr.Hide then
+      local okS, shown = pcall(fr.IsShown, fr)
+      if okS and shown and pcall(fr.Hide, fr) then hid[#hid + 1] = name end
+    end
+  end
+  if #hid == 0 then return nil end
+  local s = table.concat(hid, ", ")
+  Core().log("info", "auto: closed Blizzard's box for " .. A.what .. " (" .. s .. ")")
+  return s
 end
 --- The accept did not take: say so once, show Blizzard's box again if it is gone, log why.
 function AU.acceptFailed(kind, why)
@@ -449,7 +499,7 @@ function AU.verify(kind, early)
   if A.ok(p) then
     AU.pending[kind] = nil
     AU.did("Accepted " .. A.what .. " from " .. p.who .. ".")
-    remember(kind, p.who, true, p.waitWhy)
+    remember(kind, p.who, true, p.waitWhy, AU.hideBox(kind))
     return true
   end
   if early then return false end
@@ -460,6 +510,8 @@ end
 function AU.onBlocked(addon, fn)
   if addon ~= "WoWBoxer" then return end
   for _, p in pairs(AU.pending) do if p.tried and now() - p.tried <= 2 then p.blocked = fn or "?" end end
+  local r = AU.revive
+  if r and r.tried and now() - r.tried <= 2 then r.blocked = fn or "?" end
   -- the game names no function (UNKNOWN()) for some blocks: say what WoWBoxer did just before (diag for the next build)
   Core().log("info", "auto: blocked " .. tostring(fn) .. (AU.last and (" (just after: " .. tostring(AU.last) .. ")") or ""))
 end
@@ -1118,6 +1170,121 @@ function AU.onRoleCheck()
   AU.offer("role", "the group leader")
 end
 
+-- ------------------------------------------------------------------ 4b. revive together (owner, 2 Dec 2026)
+-- The leader, a ghost at its corpse, clicks Resurrect (RetrieveCorpse, also through Blizzard's RECOVER_CORPSE box):
+-- a data-only "RV" message goes to the party. A follower with the option on that is a ghost and can retrieve its
+-- corpse now (near it, recovery delay over, out of combat) calls RetrieveCorpse; one that can't yet retries every
+-- second for up to REVIVE_WAIT seconds, then says to walk to the corpse. Never releases the spirit, never takes the
+-- spirit healer; squad leader in the party only (receive). If the call does not take (blocked on Forever?), the
+-- follower's own Resurrect box is shown so one click there still works.
+-- [AFKLAR: Forever - RetrieveCorpse from an addon message without a key press; diag.auto.revive]
+AU.REVIVE_WAIT = 30
+AU.REVIVE_EVERY = 1
+AU.REVIVE_POPUPS = { "RECOVER_CORPSE", "RECOVER_CORPSE_INSTANCE" }
+AU.reviveInfo = { tries = 0 } -- diagnose: tries, worked, hooks, last = {ok, why, leader, at}
+local function ghost()
+  if G.UnitIsGhost then return C().safe(G.UnitIsGhost("player")) == true end
+  return dead()
+end
+--- Leader: Resurrect was clicked at the corpse. Tells the party (at most once per 3 s; the box and the call both hook).
+function AU.leaderRevived()
+  -- (a post-hook: no "is the leader dead" check here; each follower checks that it is a ghost itself)
+  if AU.reviving or not AU.isLeader() then return false end
+  if now() - (AU.revivedSent or -1e9) < 3 then return false end
+  AU.revivedSent = now()
+  local sent = AU.send("RV")
+  Core().log("info", "auto: revive together - the leader resurrects" .. (sent and ", told the party" or " (not in a party)"))
+  return sent and true or false
+end
+--- Is this ghost near its corpse? (CORPSE_IN_RANGE, or Blizzard's Resurrect box is up)
+function AU.nearCorpse()
+  if AU.corpseInRange then return true end
+  if G.StaticPopup_Visible then for _, n in ipairs(AU.REVIVE_POPUPS) do if G.StaticPopup_Visible(n) then return true end end end
+  return false
+end
+--- Why this ghost can't retrieve its corpse right now (nil = it can), and the seconds left for the delay.
+function AU.reviveBlock()
+  if inFight() then return "combat" end
+  local d = C().corpseDelay()
+  if d and d > 0 then return "delay", d end
+  if not AU.nearCorpse() then return "far" end
+  return nil
+end
+local function reviveDone(ok, why, leader)
+  local i = AU.reviveInfo
+  i.tries = (i.tries or 0) + 1
+  if ok then i.worked = (i.worked or 0) + 1 end
+  i.last = { ok = ok, why = why, leader = leader, at = math.floor(now()) }
+end
+--- Follower: the leader resurrected at its corpse.
+function AU.onLeaderRevived(leader)
+  if not AU.on("reviveTogether") then return false end
+  if not ghost() then Core().log("info", "auto: revive together - " .. leader .. " resurrected, this character is not a ghost"); return false end
+  if skipShift("revive together") then return false end
+  AU.revive = { leader = leader, at = now(), untilT = now() + AU.REVIVE_WAIT }
+  return AU.reviveTry()
+end
+function AU.reviveTry()
+  local r = AU.revive
+  if not r or r.tried then return false end
+  if not ghost() then AU.revive = nil; return false end -- alive again some other way
+  local why = AU.reviveBlock()
+  if why then
+    if r.why ~= why then Core().log("info", "auto: revive together waits (" .. why .. ")") end
+    r.why = why
+    if now() >= r.untilT then
+      AU.revive = nil
+      Core().print((C().baseName(C().playerName()) or "This character") .. " can't revive yet, walk to your corpse.")
+      Core().log("info", "auto: revive together - gave up after " .. AU.REVIVE_WAIT .. " s (" .. why .. ")")
+      reviveDone(false, why, r.leader)
+      return false
+    end
+    local after = G.C_Timer and G.C_Timer.After
+    if after and not r.waiting then
+      r.waiting = true
+      after(AU.REVIVE_EVERY, function() if AU.revive == r then r.waiting = false; AU.reviveTry() end end)
+    end
+    return false
+  end
+  r.tried = now()
+  AU.reviving = true
+  local ok = call(G.RetrieveCorpse)
+  AU.reviving = false
+  if not ok then AU.reviveFailed("error"); return false end
+  local after = G.C_Timer and G.C_Timer.After
+  if after then after(AU.VERIFY, function() AU.reviveCheck() end) else AU.reviveCheck() end
+  return true
+end
+--- About 1 s after RetrieveCorpse (or early, from PLAYER_ALIVE / PLAYER_UNGHOST): alive again?
+function AU.reviveCheck(early)
+  local r = AU.revive
+  if not (r and r.tried) then return false end
+  if not dead() then
+    AU.revive = nil
+    local text = "Revived with " .. r.leader .. "."
+    Core().print(text)
+    Core().log("info", "auto: " .. text)
+    AU.last = text
+    reviveDone(true, r.why, r.leader)
+    return true
+  end
+  if early then return false end
+  AU.reviveFailed(r.blocked and ("blocked: " .. tostring(r.blocked)) or "unknown")
+  return false
+end
+--- RetrieveCorpse did not take: show this character's own Resurrect box (one click there still works), one line.
+function AU.reviveFailed(why)
+  local r = AU.revive
+  if not r then return end
+  AU.revive = nil
+  local shown = false
+  if G.StaticPopup_Visible then for _, n in ipairs(AU.REVIVE_POPUPS) do if G.StaticPopup_Visible(n) then shown = true end end end
+  if not shown and G.StaticPopup_Show then pcall(G.StaticPopup_Show, "RECOVER_CORPSE") end
+  Core().print("Click Resurrect: WoWBoxer could not revive you with " .. r.leader .. " (" .. why .. ").")
+  Core().log("info", "auto: revive together - RetrieveCorpse did not take (" .. why .. ")")
+  reviveDone(false, why, r.leader)
+end
+
 -- ------------------------------------------------------------------ 5. merchant
 AU.RESTOCK = {
   priest = { { "Holy Candle", 20 }, { "Sacred Candle", 20 } }, paladin = { { "Symbol of Divinity", 5 }, { "Symbol of Kings", 40 } },
@@ -1267,7 +1434,7 @@ local EVENTS = { "CHAT_MSG_ADDON", "PARTY_INVITE_REQUEST", "QUEST_DETAIL", "QUES
   "QUEST_COMPLETE", "QUEST_FINISHED", "QUEST_GREETING", "GOSSIP_SHOW", "GOSSIP_CLOSED", "TAXIMAP_OPENED", "TAXIMAP_CLOSED", "RESURRECT_REQUEST",
   "CONFIRM_SUMMON", "LFG_ROLE_CHECK_SHOW", "MERCHANT_SHOW", "GROUP_ROSTER_UPDATE", "QUEST_REMOVED", "QUEST_TURNED_IN",
   "PLAYER_ALIVE", "PLAYER_UNGHOST", "PLAYER_REGEN_ENABLED", "CANCEL_SUMMON", "ADDON_ACTION_BLOCKED", "ADDON_ACTION_FORBIDDEN",
-  "LFG_ROLE_CHECK_ROLE_CHOSEN", "LFG_ROLE_CHECK_HIDE" }
+  "LFG_ROLE_CHECK_ROLE_CHOSEN", "LFG_ROLE_CHECK_HIDE", "CORPSE_IN_RANGE", "CORPSE_OUT_OF_RANGE" }
 function AU.Init()
   local CI = G.C_ChatInfo
   local regp = (CI and CI.RegisterAddonMessagePrefix) or G.RegisterAddonMessagePrefix
@@ -1286,6 +1453,12 @@ function AU.Init()
     elseif G.SelectGossipActiveQuest then pcall(hook, "SelectGossipActiveQuest", function(i) AU.leaderChose("c", i, tostring(i)) end) end
     if G.TakeTaxiNode then pcall(hook, "TakeTaxiNode", function(i) if not AU.applying then AU.leaderFlew(i); AU.leaderChose("t", i, G.TaxiNodeName and G.TaxiNodeName(i)) end end) end
     if G.GetQuestReward then pcall(hook, "GetQuestReward", function(i) AU.leaderPicked(i) end) end
+    -- revive together: the leader's Resurrect at the corpse (the call, and the box's Accept in case it calls another way)
+    local rh = {}
+    if G.RetrieveCorpse then rh.RetrieveCorpse = (pcall(hook, "RetrieveCorpse", function() pcall(AU.leaderRevived) end)) end
+    local SD = type(G.StaticPopupDialogs) == "table" and G.StaticPopupDialogs.RECOVER_CORPSE
+    if type(SD) == "table" and type(SD.OnAccept) == "function" then rh.RECOVER_CORPSE = (pcall(hook, SD, "OnAccept", function() pcall(AU.leaderRevived) end)) end
+    AU.reviveInfo.hooks = rh
     -- abandon: Forever's quest log uses C_QuestLog, Era the globals; the quest is captured on SetAbandonQuest
     local QL, hk = G.C_QuestLog, AU.abandonHooks
     local function setA() pcall(AU.leaderSetAbandon) end
@@ -1312,8 +1485,12 @@ f:SetScript("OnEvent", function(_, event, a, b, c, d)
       local q = AU.pending.quest
       if q and q.tried and now() - q.tried <= 3 then q.done = true; AU.verify("quest", true) end
       AU.onQuestAccepted(a, b)
-    elseif event == "PLAYER_ALIVE" or event == "PLAYER_UNGHOST" then AU.verify("res", true)
-    elseif event == "PLAYER_REGEN_ENABLED" then AU.attempt("summon")
+    elseif event == "PLAYER_ALIVE" or event == "PLAYER_UNGHOST" then
+      AU.verify("res", true); AU.reviveCheck(true)
+      if event == "PLAYER_UNGHOST" then AU.corpseInRange = false end
+    elseif event == "CORPSE_IN_RANGE" then AU.corpseInRange = true; AU.reviveTry()
+    elseif event == "CORPSE_OUT_OF_RANGE" then AU.corpseInRange = false
+    elseif event == "PLAYER_REGEN_ENABLED" then AU.attempt("summon"); AU.reviveTry()
     elseif event == "CANCEL_SUMMON" then if AU.pending.summon and not AU.pending.summon.tried then AU.pending.summon = nil; Core().log("info", "auto: the summon was cancelled") end
     elseif event == "ADDON_ACTION_BLOCKED" or event == "ADDON_ACTION_FORBIDDEN" then AU.onBlocked(a, b)
     elseif event == "LFG_ROLE_CHECK_ROLE_CHOSEN" or event == "LFG_ROLE_CHECK_HIDE" then

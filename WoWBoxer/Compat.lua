@@ -770,11 +770,23 @@ function C.corpseDelay()
   local ok, d = pcall(G.GetCorpseRecoveryDelay)
   return ok and tonumber(C.safe(d)) or 0
 end
+--- Modern frames that may show an accept besides Blizzard's StaticPopup boxes, closed after a checked accept.
+--- [AFKLAR: Forever – which frame shows a party invite; diag.auto.api.accept.frames says which ones exist]
+C.ACCEPT_FRAMES = { invite = { "LFGInvitePopup", "PartyInviteFrame", "PartyInvitePopup" }, role = { "LFDRoleCheckPopup", "RolePollPopup" } }
+C.ACCEPT_POPUPS = { "PARTY_INVITE", "PARTY_INVITE_XREALM", "RESURRECT", "RESURRECT_NO_SICKNESS", "RESURRECT_NO_TIMER", "CONFIRM_SUMMON",
+  "QUEST_ACCEPT", "QUEST_ACCEPT_LOG_FULL", "RECOVER_CORPSE" }
 --- What this client offers for the checked accepts (read-only, for the diagnose).
 function C.acceptProbe()
   local SI = G.C_SummonInfo
   local function fn(f) return type(f) == "function" end
+  local frames, dialogs = {}, {}
+  for _, list in pairs(C.ACCEPT_FRAMES) do for _, n in ipairs(list) do frames[n] = type(G[n]) == "table" end end
+  local SD = type(G.StaticPopupDialogs) == "table" and G.StaticPopupDialogs or {}
+  for _, n in ipairs(C.ACCEPT_POPUPS) do dialogs[n] = type(SD[n]) == "table" end
   return {
+    StaticPopup_Hide = fn(G.StaticPopup_Hide), frames = frames, dialogs = dialogs,
+    RetrieveCorpse = fn(G.RetrieveCorpse), UnitIsGhost = fn(G.UnitIsGhost),
+    reviveAfklar = "Forever: RetrieveCorpse from an addon message, without a key press – diag.auto.revive",
     GetCorpseRecoveryDelay = fn(G.GetCorpseRecoveryDelay), corpseDelay = C.corpseDelay(),
     ResurrectHasTimer = fn(G.ResurrectHasTimer), ResurrectHasSickness = fn(G.ResurrectHasSickness),
     summonTimeLeft = fn(SI and SI.GetSummonConfirmTimeLeft) or fn(G.GetSummonConfirmTimeLeft),

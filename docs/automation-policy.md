@@ -124,6 +124,23 @@ the boring parts (invites, quests, dialogs, vendor, loot) with WoW's own addon A
      the reason in the log and `diag.auto.accepts`: delay, combat, blocked (`ADDON_ACTION_BLOCKED`), expired or
      unknown. Party invites, started quests and role checks are checked the same way.
      [AFKLAR: Forever – whether `AcceptResurrect` / `ConfirmSummon` work from an addon at all.]
+   - **Closing the box after a checked accept** (owner, 2 Dec 2026): an accept through the API left Blizzard's box on
+     screen (the party invite showed Accept and Decline, and clicking did nothing). Once the check says it worked
+     (in a group with the inviter, alive again, the summon gone, the quest in the log, the role chosen), WoWBoxer
+     closes that box itself: `StaticPopup_Hide` for the matching dialog (PARTY_INVITE and PARTY_INVITE_XREALM,
+     RESURRECT and its variants, CONFIRM_SUMMON, QUEST_ACCEPT) and the modern frames probed in `Compat.ACCEPT_FRAMES`
+     (invite: LFGInvitePopup, PartyInviteFrame, PartyInvitePopup; role check: LFDRoleCheckPopup, RolePollPopup). The
+     invite box is marked accepted first, so its OnHide never declines. A failed accept keeps the box, as before.
+     `diag.auto.api.accept.frames` / `.dialogs` say which exist on this client; `diag.auto.accepts[].hid` what was closed.
+   - **Revive together** (option, off by default, not in a preset; owner, 2 Dec 2026): a Revive button inside the
+     Accept resurrection card. When the squad leader, a ghost at its corpse, clicks Resurrect (`RetrieveCorpse` hook,
+     and the RECOVER_CORPSE box's Accept), a data-only `RV` message goes to the party. A follower with the option on
+     that is a ghost and can retrieve its corpse now (near it: `CORPSE_IN_RANGE` or its Resurrect box is up; corpse
+     recovery delay over; out of combat) calls `RetrieveCorpse` and writes one line ("Revived with X."). One that
+     can't yet retries every second for about 30 s, then says "X can't revive yet, walk to your corpse." It never
+     releases the spirit, never takes the spirit healer, and only reacts to the squad leader in the party (rules 1, 2
+     and 5); Shift skips. If the call does not take (blocked or ignored), the follower's own Resurrect box is shown so
+     one click there still works. [AFKLAR: Forever – `RetrieveCorpse` without a key press; `diag.auto.revive`.]
 5. **Merchant:**
    - Sell grey items plus a shared sell list.
    - Auto-repair (option, with a gold floor).

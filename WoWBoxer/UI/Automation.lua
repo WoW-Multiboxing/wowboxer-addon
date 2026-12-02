@@ -135,8 +135,12 @@ function tab.build(p)
       -- a small on/off button for the sub-option (Warning sound inside Follow warning)
       local names = sub[7] or { "Sound on", "Sound off" }
       c.sub = W.button(p, names[1], 72, 18, function()
-        local v = not AU().on(sub[1]); AU().set(sub[1], v)
-        ns.Core.log("info", "automation " .. sub[1] .. (v and " on" or " off")); UI.Refresh()
+        -- a setting like the ticks: waits for Save (Draft.lua)
+        ns.Draft.wrap(function()
+          local v = not AU().on(sub[1]); AU().set(sub[1], v)
+          ns.Core.log("info", "automation " .. sub[1] .. (v and " on" or " off"))
+        end)
+        UI.Refresh()
       end, { sub[2], sub[3] })
       c.sub.key, c.sub.names = sub[1], names
       if themed then c.sub:SetPoint("RIGHT", c.card, "RIGHT", -44, 0)
@@ -207,9 +211,20 @@ function tab.refresh(p)
     if c.line.SetTextColor then if warnLine then c.line:SetTextColor(1, 0.45, 0.2) else c.line:SetTextColor(W.MUTED[1], W.MUTED[2], W.MUTED[3]) end end
     if c.own then c.own:SetShown(adv and true or false); c.own.Refresh() end
     if c.sub then W.setLabel(c.sub, AU().on(c.sub.key) and c.sub.names[1] or c.sub.names[2]) end
+    local both = c.sub and c.own and adv
+    if c.sub and c.card then
+      -- Advanced: the row's own Accept from sits at the right, the sub-button left of it
+      c.sub:ClearAllPoints()
+      if both then c.sub:SetPoint("RIGHT", c.own, "LEFT", -4, 0) else c.sub:SetPoint("RIGHT", c.card, "RIGHT", -44, 0) end
+    end
     local narrow = (c.own and adv) or c.sub
     if c.card then
       local wdt = c.gear and 80 or (narrow and 132 or 222)
+      -- a sub-button wider than the usual 72 (Revive off), or beside the row's own Accept from: the text ends before it
+      if c.sub and not c.gear then
+        local right = 44 + (c.sub:GetWidth() or 72) + (both and ((c.own:GetWidth() or 84) + 4 - 6) or 0)
+        wdt = math.min(wdt, 328 - right - 66 - 6)
+      end
       c.line:SetWidth(wdt); c.label:SetWidth(wdt)
     else c.line:SetWidth(narrow and 170 or 306) end
   end

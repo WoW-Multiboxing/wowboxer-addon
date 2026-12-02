@@ -1217,7 +1217,7 @@ function Core.selftest(quiet)
     r.auto = { api = okA and aprobe or { error = tostring(aprobe) }, on = on, last = ns.Auto.last,
       abandonMode = ns.Auto.abandonMode(), abandonHooks = ns.Auto.abandonHooks, -- which abandon functions were hooked
       questGivers = ns.Auto.questGiverMode(), questTag = ns.Auto.lastTag, notice = ns.Auto.lastNotice,
-      accepts = ns.Auto.accepts,
+      accepts = ns.Auto.accepts, revive = ns.Auto.reviveInfo, -- revive together: hooks, tries, worked, last [AFKLAR: Forever]
       flight = { takeTaxi = okA and aprobe and aprobe.TakeTaxiNode, last = ns.Auto.flyLast } } -- [AFKLAR: TakeTaxiNode on Forever] -- the last checked accepts: kind, who, ok, why (delay, combat, blocked, unknown)
   end
   -- the 12 main buttons and their keybinds at login: slot, content, key ("button 3 missing" is visible in the files)
@@ -1543,6 +1543,8 @@ function Core.onEvent(event, ...)
     -- Gather sharing: what this session saw (the login diag only knows the first seconds)
     local dg = Core.db and Core.db.diag and Core.db.diag[Core.charKey or "?"]
     if dg and ns.Gather then local okG, gd = pcall(ns.Gather.diag); if okG then dg.gather = gd end end
+    -- the checked accepts and Revive together of this session (the login diag only knows the first seconds)
+    if dg and type(dg.auto) == "table" and ns.Auto then dg.auto.accepts, dg.auto.revive = ns.Auto.accepts, ns.Auto.reviveInfo end
     if dg and ns.GearJudge then local okF, fd = pcall(ns.GearJudge.diag); if okF then dg.equip = { flb = fd } end end
     if ns.BarFit then ns.BarFit.update("logout") end
     -- unsaved changes on a settings page are a draft: put back what was saved before SavedVariables are written
