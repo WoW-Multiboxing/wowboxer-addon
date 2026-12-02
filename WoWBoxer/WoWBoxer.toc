@@ -67,6 +67,7 @@ Binds.lua
 Share.lua
 Checklist.lua
 Core.lua
+Persist.lua
 Report.lua
 Team.lua
 Squad.lua

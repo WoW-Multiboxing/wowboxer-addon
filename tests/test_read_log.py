@@ -111,5 +111,15 @@ with contextlib.redirect_stdout(buf):
 out = buf.getvalue()
 ok('vzzzzz (WoWBoxer knows vgakgd): Mind Flay has 5 points, max 1' in out and out.count('-- Wowhead links') == 1, 'wowheadSeen printed: ' + out)
 
+# diag.persistDiff (Persist.lua): choices that changed between logout and login without a click
+buf = io.StringIO()
+with contextlib.redirect_stdout(buf):
+    read_log.print_persist({'persist': {'snap': {'a': '1', 'b': '2'}}, 'persistDiff': {'levelThen': 20, 'levelNow': 21, 'changed': [
+        ['keyLines.WBX K2.wand', 'false', '-']]}})
+    read_log.print_persist({'persist': {'snap': {'a': '1'}}, 'persistDiff': {'levelThen': 20, 'levelNow': 20, 'changed': []}})
+out = buf.getvalue()
+ok('PERSIST: 1 choice(s) changed since logout' in out and 'keyLines.WBX K2.wand: false -> -' in out
+   and 'every choice as at logout (1 checked' in out, 'persistDiff printed: ' + out)
+
 print('%d failed' % fails if fails else 'all passed')
 sys.exit(1 if fails else 0)

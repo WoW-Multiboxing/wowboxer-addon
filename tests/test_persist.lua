@@ -89,4 +89,145 @@ do
   H.eq(mN and mN.seq, "simple", "A: and takes the leader's choices for it")
 end
 
+-- ------------------------------------------------------------------ B: every choice survives
+--- Log out and in again with the same SavedVariables, macros, action bars, key bindings and spells (a relog or /reload).
+local function relog(W, name, party, level)
+  for _ = 1, 3 do W.flush() end
+  W.fire("PLAYER_LOGOUT")
+  local W2, ns2 = client(name, party, { db = W.env.WoWBoxerDB, cdb = W.env.WoWBoxerCharDB, level = level })
+  W2.char, W2.acc, W2.actions, W2.bindings = W.char, W.acc, W.actions, W.bindings
+  for k, v in pairs(W.known) do W2.known[k] = v end
+  W2.player.level = W.player.level
+  ns2.Core.scanBars()
+  for _ = 1, 3 do W2.flush() end -- the login timers: offer, selftest (persist compared), login checks
+  return W2, ns2
+end
+local function macroIds(W)
+  local t = {}
+  for _, m in ipairs(W.char) do if m.name:sub(1, 3) == "WBX" then t[m.name] = m.seq end end
+  for _, m in ipairs(W.acc) do if m.name:sub(1, 3) == "WBX" then t[m.name] = m.seq end end
+  return t
+end
+--- every path of snapshot a is in b with the same value (b may have more: new macros after a level-up)
+local function kept(a, b, label, allow)
+  local bad = {}
+  for k, v in pairs(a) do
+    if b[k] ~= v and not (allow and allow(k)) then bad[#bad + 1] = k .. " " .. tostring(v) .. " -> " .. tostring(b[k]) end
+  end
+  table.sort(bad)
+  H.eq(table.concat(bad, "; "), "", label)
+end
+
+do
+  local W, ns = client("Rup", { "Belli", "Rap" })
+  squad(ns, { rupSeq = "simple" })
+  local Core, P = ns.Core, ns.Persist
+  local _, me = Core.me()
+  me.customSeq = ns.State.cleanCustom(OWN)
+  for _, c in ipairs(me.customSeq) do Core.cdb.placedOnce["WBX C" .. (c.slot or 1)] = true end
+  Core.sync({})
+  for _ = 1, 3 do W.flush() end
+  -- the choices: wand off in one macro, Take the leader's target off, own targeting, a squad macro ticked, a key kept
+  -- off the bars, a key bound
+  local wandKey
+  for _, d in ipairs(Core.compute().desired) do
+    for _, x in ipairs(ns.Macros.linesOf(d, Core.cdb.keyLines)) do if x.key == "wand" and not wandKey then wandKey = d.name end end
+  end
+  H.ok(wandKey ~= nil, "B: a macro with the wand line: " .. tostring(wandKey))
+  Core.toggleKeyLine(wandKey, "wand")
+  Core.setLine("assist", false)
+  Core.setOverride("WBX K3", { targets = { { who = "member", name = "Belli" } } })
+  Core.cdb.squadKeys = { Target = true }
+  Core.setKeptOff("WBX K5", true)
+  Core.sync({})
+  for _ = 1, 3 do W.flush() end
+  Core.bindKey(wandKey, "H")
+  for _ = 1, 3 do W.flush() end
+  local S0 = P.snapshot()
+  H.eq(S0["keyLines." .. wandKey .. ".wand"], "false", "B: the wand is off in " .. wandKey)
+  H.ok(S0["slot.1"] ~= nil, "B: WBX macros on the bars: slot 1 = " .. tostring(S0["slot.1"]))
+  local bound
+  for k, v in pairs(S0) do if k:match("^keys%.") and v:find("H") then bound = k end end
+  H.ok(bound ~= nil, "B: the bound key is in the snapshot")
+  H.ok(S0.own:find("Dots", 1, true) ~= nil, "B: own macros in the snapshot")
+  local ids0 = macroIds(W)
+
+  -- /reload or relog
+  local W2, ns2 = relog(W, "Rup", { "Belli", "Rap" })
+  kept(S0, ns2.Persist.snapshot(), "B relog: every choice, macro, button and key as before")
+  local dg = ns2.Core.db.diag["Rup-Realm"]
+  H.ok(dg and dg.persist and dg.persist.snap, "B relog: diag.persist kept from the logout")
+  H.eq(dg and dg.persistDiff and #dg.persistDiff.changed, 0, "B relog: diag.persistDiff: nothing changed without a click")
+  H.eq(errors(ns2), "", "B relog: no errors")
+
+  -- a level-up and the update (the player clicks Update macros): same macros, same buttons, same keys
+  W2.calls = {}
+  W2.player.level = 40
+  for _, sp in ipairs(ns2.Data.spells.priest) do if sp.level <= 40 and sp.gate ~= "talent" then W2.known[sp.name] = true end end
+  W2.fire("PLAYER_LEVEL_UP", 40); W2.fire("SPELLS_CHANGED")
+  for _ = 1, 3 do W2.flush() end
+  ns2.Core.sync({})
+  for _ = 1, 3 do W2.flush() end
+  local S1 = ns2.Persist.snapshot()
+  H.ok((W2.calls.EditMacro or 0) > 0, "B level-up update: the update really changed macro bodies")
+  -- a sequence's icon may follow its new first spell; name, button and key stay
+  kept(S0, S1, "B level-up update: every choice, macro, button and key as before", function(k) return k:match("^macro%.") end)
+  for k in pairs(S0) do if k:match("^macro%.") then H.ok(S1[k] ~= nil, "B level-up update: " .. k:sub(7) .. " still there") end end
+  H.eq(W2.calls.DeleteMacro, nil, "B level-up update: no macro deleted")
+  local wbody, other
+  for _, m in ipairs(W2.char) do
+    if m.name == wandKey then wbody = m.body elseif m.body:find("!Shoot", 1, true) then other = m.name end
+  end
+  H.ok(wbody and not wbody:find("Shoot", 1, true), "B level-up update: no wand line in " .. wandKey .. ": " .. tostring(wbody))
+  H.ok(other ~= nil, "B level-up update: other damage macros keep the wand line (" .. tostring(other) .. ")")
+  local ids1, moved = macroIds(W2), {}
+  for name, id in pairs(ids0) do if ids1[name] ~= id then moved[#moved + 1] = name end end
+  H.eq(table.concat(moved, ", "), "", "B level-up update: no WBX macro renamed or recreated (same macro, same button, same key)")
+
+  -- the party order changes: party slots are re-pointed in the same macros (1.3.0-beta)
+  W2.calls = {}
+  W2.party, W2.partyInfo = { party1 = "Rap", party2 = "Belli" }, { party1 = INFO.Rap, party2 = INFO.Belli }
+  W2.fire("GROUP_ROSTER_UPDATE")
+  for _ = 1, 3 do W2.flush() end
+  H.ok((W2.calls.EditMacro or 0) > 0, "B re-point: the party units were edited")
+  kept(S1, ns2.Persist.snapshot(), "B re-point: every choice, macro, button and key as before")
+  H.eq(W2.calls.DeleteMacro, nil, "B re-point: no macro deleted")
+  H.eq(W2.calls.CreateMacro, nil, "B re-point: no macro created")
+
+  -- Copy settings from the leader (Use them): only the settings it names change; the same extra lines change nothing
+  local ST = ns2.Settings
+  local text = ST.encode()
+  ST.apply(ST.decode(text), "Belli")
+  kept(S1, ns2.Persist.snapshot(), "B Copy settings (same values): nothing changes")
+  ST.apply(ST.decode(text:gsub("ln=[^;]*", "ln=")), "Belli") -- the leader's extra lines are all on
+  local S2 = ns2.Persist.snapshot()
+  kept(S1, S2, "B Copy settings: per-macro choices, own macros, buttons and keys stay", function(k) return k:match("^line%.") end)
+  H.eq(S2["keyLines." .. wandKey .. ".wand"], "false", "B Copy settings: the wand stays off in " .. wandKey)
+  ns2.Core.setLine("assist", false)
+  S2 = ns2.Persist.snapshot()
+
+  -- Import from the leader, whose copy of Rup is stale
+  local WL, nsL = client("Belli", { "Rup", "Rap" })
+  squad(nsL)
+  ns2.Core.applyImport(ns2.Core.importString(nsL.Core.exportString()))
+  kept(S2, ns2.Persist.snapshot(), "B Import: every choice, macro, button and key as before")
+
+  -- and once more over a relog: the login compares with the logout
+  local W3, ns3 = relog(W2, "Rup", { "Rap", "Belli" }, 40)
+  kept(S2, ns3.Persist.snapshot(), "B second relog: as before")
+  local dg3 = ns3.Core.db.diag["Rup-Realm"]
+  H.eq(dg3 and dg3.persistDiff and #dg3.persistDiff.changed, 0, "B second relog: nothing changed without a click")
+  -- a change between logout and login (not by WoWBoxer) is reported
+  for _ = 1, 3 do W3.flush() end
+  W3.fire("PLAYER_LOGOUT")
+  W3.env.WoWBoxerCharDB.keyLines = nil
+  local W4, ns4 = client("Rup", { "Rap", "Belli" }, { db = W3.env.WoWBoxerDB, cdb = W3.env.WoWBoxerCharDB, level = 40 })
+  W4.char, W4.acc, W4.actions, W4.bindings = W3.char, W3.acc, W3.actions, W3.bindings
+  for _ = 1, 3 do W4.flush() end
+  local d4 = ns4.Core.db.diag["Rup-Realm"].persistDiff
+  local hit = false
+  for _, x in ipairs(d4 and d4.changed or {}) do if x[1] == "keyLines." .. wandKey .. ".wand" then hit = true end end
+  H.ok(hit, "B: a choice lost between logout and login is reported in diag.persistDiff")
+end
+
 H.report("persist")

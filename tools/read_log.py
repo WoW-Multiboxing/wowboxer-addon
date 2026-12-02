@@ -146,6 +146,33 @@ def probe_summary(log):
     return out
 
 
+def print_persist(d):
+    """diag.persistDiff (Persist.lua): this character's choices at the last logout compared at this login. Any line is a
+    choice (extra lines, own macros, targeting, kept-off-bars, a WBX macro's button or key) that changed without a click."""
+    pd = d.get("persistDiff")
+    snap = (d.get("persist") or {}).get("snap") if isinstance(d.get("persist"), dict) else None
+    if not isinstance(pd, dict):
+        if isinstance(snap, dict):
+            print(f"   persist: {len(snap)} choice(s) kept at logout; compared at the next login")
+        return
+    if pd.get("error"):
+        print(f"   persist: error {pd.get('error')}")
+        return
+    ch = pd.get("changed") or []
+    if isinstance(ch, dict):
+        ch = [ch[k] for k in sorted(ch)]
+    lv = f"level {pd.get('levelThen')} -> {pd.get('levelNow')}"
+    if not ch:
+        print(f"   persist: every choice as at logout ({len(snap or {})} checked, {lv})")
+        return
+    print(f"   PERSIST: {len(ch)} choice(s) changed since logout without a click ({lv}):")
+    for x in ch[:40]:
+        if isinstance(x, dict):
+            x = [x[k] for k in sorted(x)]
+        if isinstance(x, (list, tuple)) and len(x) >= 3:
+            print(f"     {x[0]}: {x[1]} -> {x[2]}")
+
+
 def print_party_map(d):
     """diag.partyMap (ns.PartySlots, Squad.lua): who party1-4 are and where each WBX squad macro points; every mismatch."""
     pm = d.get("partyMap")
@@ -231,6 +258,7 @@ def main():
             print(f"   cvars { {k: (v.get('cur'), v.get('want'), v.get('status')) for k, v in (d.get('cvars') or {}).items()} }")
             print(f"   addons {d.get('addons')}  party {d.get('party')} focus {d.get('focus')}")
             print_party_map(d)
+            print_persist(d)
             if d.get("strip"):
                 print(f"   strip {d.get('strip')}")
             if d.get("team"):

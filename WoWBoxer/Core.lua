@@ -1272,6 +1272,14 @@ function Core.selftest(quiet)
   local old = db.diag[Core.charKey or "?"]
   r.partyHist = type(old) == "table" and old.partyHist or nil
   if ns.PartySlots then local okPS, pm = pcall(ns.PartySlots.diag); r.partyMap = okPS and pm or { error = tostring(pm) } end
+  -- what the player chose, as at the last logout, compared once per login (Persist.lua; read_log.py prints changes)
+  if ns.Persist then
+    if not Core.persistChecked then
+      Core.persistChecked = true
+      local okP, prev, pd = pcall(ns.Persist.atLogin, old)
+      if okP then r.persist, r.persistDiff = prev, pd else r.persistDiff = { error = tostring(prev) } end
+    elseif type(old) == "table" then r.persist, r.persistDiff = old.persist, old.persistDiff end
+  end
   db.diag[Core.charKey or "?"] = r
   Core.log("info", "selftest written to WoWBoxerDB.diag[" .. tostring(Core.charKey) .. "]")
   if ns.Squad and ns.Team then
@@ -1535,6 +1543,9 @@ function Core.onEvent(event, ...)
     if dg and ns.Gather then local okG, gd = pcall(ns.Gather.diag); if okG then dg.gather = gd end end
     if dg and ns.GearJudge then local okF, fd = pcall(ns.GearJudge.diag); if okF then dg.equip = { flb = fd } end end
     if ns.BarFit then ns.BarFit.update("logout") end
+    -- unsaved changes on a settings page are a draft: put back what was saved before SavedVariables are written
+    if ns.Draft then pcall(ns.Draft.atLogout) end
+    if ns.Persist then local okP, err = pcall(ns.Persist.atLogout); if not okP then Core.log("error", "persist: " .. tostring(err)) end end
   elseif event == "UI_SCALE_CHANGED" or event == "DISPLAY_SIZE_CHANGED" then
     -- the window app (Auto-fit) or the player changed the window or the UI scale: measure again once it settles
     if C_Timer and C_Timer.After and ns.BarFit then C_Timer.After(1, function() ns.BarFit.update(event); ns.BarFit.request(event) end) end
