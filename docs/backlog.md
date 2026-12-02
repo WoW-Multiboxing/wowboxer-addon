@@ -1,5 +1,11 @@
 # WoWBoxer addon – backlog
 
+## The owner: TEST BUILD 1.3.1-test.2 – Save and Cancel; your wand choice stays (/reload all three)
+1. Rup: My macros → click the wand icon on one macro (gold frame) → **Save** (bottom right) → that macro has no `!Shoot`.
+2. Rup: log out and in (or /reload) → the wand on that macro is still off.
+3. BELLI: Squad → **Send to my other characters**; Rup: Review → **Import** → wand still off, the 3 own macros still there.
+4. Rup: level up (or press Update macros) → still off, same button and keybind; /reload all three. If OK, say **ship it**.
+
 ## The owner: TEST BUILD 1.3.1-test.1 – "no signal" says why, same names, squad mismatch (/reload all three)
 1. Grouped as usual: the team box shows all three with no "no signal"; `/wbx team status` lists everyone as ok.
 2. On Rap: Squad page → remove Rip from the squad → the team box shows "Rip … not in squad"; hover it for the sentence.

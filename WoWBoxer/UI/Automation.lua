@@ -17,7 +17,9 @@ local function settings() return ns.Core.db.settings end
 function AP.setFrom(v)
   if v == "everyone" then
     UI.Popup("Anyone can then invite you, share quests or summon you.", {
-      { "Use Everyone", function() settings().acceptFrom = "everyone"; ns.Core.log("info", "automation: accept from everyone"); UI.Refresh() end,
+      { "Use Everyone", function()
+          ns.Draft.wrap(function() settings().acceptFrom = "everyone" end)
+          ns.Core.log("info", "automation: accept from everyone"); UI.Refresh() end,
         "Every automation that accepts something does it for anyone." },
       { "Cancel", function() UI.Refresh() end, "Keeps your choice." } })
     return

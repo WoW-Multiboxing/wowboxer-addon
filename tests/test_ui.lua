@@ -123,7 +123,8 @@ for _, scenario in ipairs({
     H.eq(table.concat(noTip, ", "), "", tag .. "squad " .. def.key .. ": every button has a tooltip")
   end
   ns.SquadPages.select(panel, "main")
-  -- share: export then import back
+  -- share: export then import back (Save first: the settings changed above are a draft, owner 2 Dec 2026)
+  if ns.Draft.dirty() then UI.footer.save:Click() end
   UI.Select("share")
   local share = UI.panels.share
   local str = share.exportText

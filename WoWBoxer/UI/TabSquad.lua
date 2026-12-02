@@ -1,7 +1,7 @@
 --[[ WoWBoxer – the Squad bookmark (docs/squad-v2-simple.md §2): ONE screen with one job – who plays together.
   Rows (crown = leader, role, follows, remove, click = small inline editor), "Add character" by name for characters not
   in the party, "Add my party", a party suggestion, the squad keys, and ONE explicit action: Send to my other
-  characters. Changes save at once ("Saved" flashes); nothing here switches the active squad except the squad
+  characters. Ticks and choices are a draft until Save at the bottom right (Draft.lua); the buttons (add, remove, crown, presets) act at once; nothing here switches the active squad except the squad
   dropdown itself (New squad… / Delete squad…). Readiness, Key map, Plan and Leader presets sit under More
   (UI/SquadPages.lua). Only WoWBoxer's own setup changes here; macros change when the player presses Place all /
   Update keys, and other clients only ever get offers they must click (Sync.lua). ]]
@@ -307,7 +307,13 @@ local function buildRow(f, parent)
     hl:SetAllPoints()
     hl:SetColorTexture(1, 1, 1, 0.05)
   end
-  r:SetScript("OnClick", function() if r.m then SP.editing = (SP.editing ~= r.m.id) and r.m.id or nil; UI.Refresh() end end)
+  -- switching to another character's settings with unsaved changes asks first (Draft.lua)
+  r:SetScript("OnClick", function()
+    if not r.m then return end
+    local id = r.m.id
+    local function go() SP.editing = (SP.editing ~= id) and id or nil; UI.Refresh() end
+    if ns.Draft and SP.editing and SP.editing ~= id then ns.Draft.onKeep = nil; ns.Draft.guard(go, "switch character") else go() end
+  end)
   W.tip(r, function() return r.m and r.m.name or "" end, "Click to edit name, class, race, how it follows and sequence macros.")
   r.crown = CreateFrame("Button", nil, r)
   r.crown:SetSize(20, 20)
@@ -714,7 +720,7 @@ SP.register({ key = "presets", label = "Leader presets", more = true, tip = "Who
   build = function(f)
     f.preset = W.dropdown(f, { width = 190, placeholder = "No preset saved",
       values = function() return SP.presetValues(squad()) end,
-      get = function() local s = squad(); return s and s.activePreset end,
+      get = function() local s = squad(); return s and s.activePreset end, draft = false, -- choosing a preset acts at once
       set = function(v) SP.choosePreset(v) end })
     local pl = W.labelled(f, "Leader preset", f.preset)
     pl:SetPoint("TOPLEFT", 0, -6)
@@ -793,7 +799,12 @@ local function buildTop(p)
       return v
     end,
     get = function() return Core().db.active end,
+    draft = false, -- a squad switch acts at once (asks first when something is unsaved)
     set = function(v)
+      if ns.Draft and ns.Draft.dirty() and v ~= Core().db.active then
+        ns.Draft.onKeep = nil
+        return ns.Draft.guard(function() p.squadPick.select(v) end, "switch squad")
+      end
       if v == NEW then SP.newSquad()
       elseif v == DEL then p.confirm:Show(); UI.Refresh()
       elseif v ~= Core().db.active then
@@ -825,7 +836,7 @@ local function buildTop(p)
   p.undo = W.button(t, "Undo", 56, 20, function() local fl = SP.flash; SP.flash = nil; if fl and fl.undo then fl.undo() end end,
     "Puts the removed character back.")
   p.undo:SetPoint("LEFT", p.saved, "RIGHT", 4, 0)
-  p.more = W.dropdown(t, { width = 96, placeholder = "More",
+  p.more = W.dropdown(t, { width = 96, placeholder = "More", draft = false,
     values = function() return SP.moreValues() end, get = function() return nil end, set = function(v) SP.select(p, v) end })
   p.more:SetPoint("TOPRIGHT", 0, 0)
   W.ddTip(p.more, "More", "Readiness, key map, levelling plan and leader presets.")

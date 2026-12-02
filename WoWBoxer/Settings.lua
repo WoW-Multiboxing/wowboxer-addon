@@ -182,6 +182,7 @@ function ST.diff(t)
 end
 --- Use these settings here (the player clicked Use them). Returns how many changed.
 function ST.apply(t, from)
+  if ns.Draft then ns.Draft.settle("settings from " .. tostring(from)) end
   local n = 0
   for _, it in ipairs(ST.ITEMS) do
     local v = t[it[1]]
@@ -239,6 +240,7 @@ ST.base = nil    -- my settings when they were last offered, taken or loaded
 --- settle. Only in a party with a squad of two or more (else there is nobody to send them to).
 function ST.check()
   if not (Core().db and Core().cdb) then return end
+  if ns.Draft and ns.Draft.dirty() then return end -- a draft is offered after Save (Draft.lua)
   local ok, sig = pcall(ST.encode)
   if not ok then return end
   if ST.base == nil then ST.base = sig; return end

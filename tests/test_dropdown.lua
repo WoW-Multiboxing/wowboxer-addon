@@ -60,6 +60,7 @@ do
   p.playsAs.select("party2")
   local _, m = ns.Core.me()
   H.ok(not m.leader and m.unit == "party2", "plays as Follower (party2)")
+  UI.footer.save:Click() -- the role choice above is a draft until Save (owner, 2 Dec 2026)
   -- no cycle buttons anywhere
   for _, t in ipairs(UI.tabs) do
     UI.Select(t.key)

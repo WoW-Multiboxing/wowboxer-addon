@@ -908,6 +908,7 @@ end
 --- Do the reset (out of combat, after the player typed RESET). Only WoWBoxer's own data, WBX macros and the CVars it
 --- changed (restored first, then the backup is forgotten). Returns the summary line.
 function Core.resetToDefault(ch)
+  if ns.Draft then ns.Draft.settle("reset") end
   if C.inCombat() then return "Not in combat." end
   local summary = Core.resetSummary(ch)
   local report = { restored = {}, failed = {} }
@@ -1276,8 +1277,8 @@ function Core.selftest(quiet)
   if ns.Persist then
     if not Core.persistChecked then
       Core.persistChecked = true
-      local okP, prev, pd = pcall(ns.Persist.atLogin, old)
-      if okP then r.persist, r.persistDiff = prev, pd else r.persistDiff = { error = tostring(prev) } end
+      local okPe, prev, pd = pcall(ns.Persist.atLogin, old)
+      if okPe then r.persist, r.persistDiff = prev, pd else r.persistDiff = { error = tostring(prev) } end
     elseif type(old) == "table" then r.persist, r.persistDiff = old.persist, old.persistDiff end
   end
   db.diag[Core.charKey or "?"] = r
@@ -1489,6 +1490,7 @@ function Core.onEvent(event, ...)
         chat("Own macros " .. table.concat(moved, ", ") .. ": Shoot now runs after the sequence (as a step or filler it stopped the wand). Press Update macros.")
       end
     end
+    if ns.Draft then ns.Draft.atLogin() end -- the last session ended with unsaved changes: one line
     if not Core.cdb.welcomed then
       Core.cdb.welcomed = true
       chat("loaded. Type |cffffd100/wbx|r or click the minimap button to set up this character's macros.")

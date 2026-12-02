@@ -277,6 +277,9 @@ do
   local on = 0
   for _, m in ipairs(s.members) do if m.seq == "medium" then on = on + 1 end end
   H.eq(on, 3, "everyone's sequence keys (paladin + two warlocks)")
+  H.ok(ns.Draft.dirty() and ns.UI.footer.save:IsEnabled(), "a draft until Save (owner, 2 Dec 2026)")
+  ns.UI.footer.save:Click()
+  H.ok(not ns.Draft.dirty(), "Saved")
   p.back:Click()
   H.ok(p.frames.main:IsShown(), "Back to the squad")
   H.eq(Core.db.active, active, "no squad switch as a side effect")

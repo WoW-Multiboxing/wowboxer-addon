@@ -14,8 +14,10 @@ local W = ns.Widgets
 local T = ns.Theme
 
 UI.HEADER_H, UI.RAIL_W = 52, 172
--- the body keeps the page size of the old book window (672 x 428), so no page needed new coordinates
-UI.WIDTH, UI.HEIGHT = 889, 517
+-- the body keeps the page size of the old book window (672 x 428), so no page needed new coordinates; the footer
+-- (Save and Cancel, owner 2 Dec 2026) is a strip of its own under the pages
+UI.FOOTER_H = 30
+UI.WIDTH, UI.HEIGHT = 889, 517 + UI.FOOTER_H
 UI.tabs = {}
 UI.current = "keys"
 --- Order of the rail (§3); a tab without a place goes last.
@@ -26,7 +28,7 @@ function UI.RegisterTab(tab) UI.tabs[#UI.tabs + 1] = tab end
 local function D() return ns.Data end
 
 --- Area of the pages (right of the rail, under the header): tabs put their panel here.
-local PAGE_L, PAGE_T, PAGE_R, PAGE_B = UI.RAIL_W + 13, -(UI.HEADER_H + 9), -12, 12
+local PAGE_L, PAGE_T, PAGE_R, PAGE_B = UI.RAIL_W + 13, -(UI.HEADER_H + 9), -12, 12 + UI.FOOTER_H
 
 local function saveSpot(f)
   f:StopMovingOrSizing()
@@ -243,7 +245,11 @@ function UI.Build()
   f:Hide()
   table.insert(UISpecialFrames, "WoWBoxerMainFrame")
   f:SetScript("OnShow", function() UI.Refresh() end)
-  f:SetScript("OnHide", function() W.closeMenus() end)
+  f:SetScript("OnHide", function()
+    W.closeMenus()
+    -- closing with unsaved changes asks: Save, Discard, Keep editing (Keep editing opens the window again)
+    if ns.Draft and ns.Draft.dirty() then ns.Draft.onKeep = function() f:Show() end; ns.Draft.guard(function() end, "close WoWBoxer") end
+  end)
   buildHeader(f)
   buildRail(f)
   if ns.Community then ns.Community.attachRail(UI.rail, UI.meter) end
@@ -257,13 +263,7 @@ function UI.Build()
   UI.spine:SetPoint("TOP", 0, -8)
   UI.spine:SetPoint("BOTTOM", 0, 8)
   UI.spine:SetWidth(1)
-  UI.errText = W.line(f, "GameFontHighlightSmall", nil, W.RED, "RIGHT")
-  UI.errText:SetPoint("BOTTOMRIGHT", -14, 3)
-  UI.errText:SetWidth(260)
-  -- "Saved" for two seconds after a setting changed (owner 30 Nov 2026: every click saves at once; this shows it)
-  UI.savedText = W.line(f, "GameFontHighlightSmall", nil, { 0.35, 0.9, 0.35 }, "RIGHT")
-  UI.savedText:SetPoint("BOTTOMRIGHT", -14, 3)
-  UI.savedText:SetWidth(260)
+  UI.BuildFooter(f)
 
   -- rail rows in the order of §3, one panel per tab
   local order = {}
@@ -305,6 +305,11 @@ function UI.PanelSize()
 end
 
 function UI.Select(key)
+  -- leaving a page with unsaved changes asks first (Draft.lua): Save, Discard, Keep editing
+  if ns.Draft and UI.panels and key ~= UI.current and ns.Draft.dirty() then
+    ns.Draft.onKeep = nil
+    return ns.Draft.guard(function() UI.Select(key) end, "leave this page")
+  end
   W.closeMenus()
   if not (UI.panels and UI.panels[key]) then key = "keys" end
   UI.current = key
@@ -319,7 +324,54 @@ function UI.Select(key)
   UI.Refresh()
 end
 
---- Re-render the visible tab with fresh data.
+-- ------------------------------------------------------------------ the footer: Cancel and Save (Draft.lua)
+--- Pages with settings show Cancel and Save at the bottom right; other pages only while something is unsaved (a quick
+--- toggle on a macro card). Left of the buttons: "2 unsaved changes", "Saved" for a moment, or an error line.
+UI.SETTINGS_PAGES = { setup = true, automation = true, gather = true, squad = true, talents = true, gear = true }
+function UI.BuildFooter(f)
+  local ft = CreateFrame("Frame", nil, f)
+  ft:SetPoint("BOTTOMLEFT", PAGE_L, 8)
+  ft:SetPoint("BOTTOMRIGHT", PAGE_R, 8)
+  ft:SetHeight(UI.FOOTER_H - 4)
+  UI.footer = ft
+  ft.line = T.line(ft, "lineSoft")
+  ft.line:SetPoint("TOPLEFT", 0, 2)
+  ft.line:SetPoint("TOPRIGHT", 0, 2)
+  ft.line:SetHeight(1)
+  ft.save = W.button(ft, "Save", 90, 22, function() if ns.Draft then ns.Draft.save() end end,
+    { "Save", "Keeps your changes on this character. Macros they change are updated (out of combat; same macros, buttons and keybinds). Then WoWBoxer offers to send the settings to your other characters." })
+  W.primary(ft.save)
+  ft.save:SetPoint("RIGHT", ft, "RIGHT", -2, 0)
+  ft.cancel = W.button(ft, "Cancel", 90, 22, function() if ns.Draft then ns.Draft.cancel() end end,
+    { "Cancel", "Puts back what was saved. Buttons that act at once (Place all, Apply, Update macros) are not undone." })
+  ft.cancel:SetPoint("RIGHT", ft.save, "LEFT", -8, 0)
+  ft.state = W.line(ft, "GameFontHighlightSmall", nil, W.GOLD, "RIGHT")
+  ft.state:SetPoint("RIGHT", ft.cancel, "LEFT", -12, 0)
+  ft.state:SetWidth(260)
+  ft.state.wbxCopy = "status"
+  UI.errText = W.line(ft, "GameFontHighlightSmall", nil, W.RED, "RIGHT")
+  UI.errText:SetPoint("RIGHT", ft.cancel, "LEFT", -12, 0)
+  UI.errText:SetWidth(260)
+  -- "Saved" for two seconds after Save
+  UI.savedText = W.line(ft, "GameFontHighlightSmall", nil, { 0.35, 0.9, 0.35 }, "RIGHT")
+  UI.savedText:SetPoint("RIGHT", ft.cancel, "LEFT", -12, 0)
+  UI.savedText:SetWidth(260)
+end
+function UI.RefreshFooter()
+  local ft = UI.footer
+  if not ft then return end
+  local n = ns.Draft and ns.Draft.count() or 0
+  local show = UI.SETTINGS_PAGES[UI.current] or n > 0
+  ft.save:SetShown(show and true or false)
+  ft.cancel:SetShown(show and true or false)
+  ft.save:SetEnabled(n > 0)
+  ft.cancel:SetEnabled(n > 0)
+  -- unsaved changes win over a "Saved" from before; an error line wins over both
+  if n > 0 then UI.savedText:SetText("") end
+  local err = (UI.errText:GetText() or "") ~= ""
+  ft.state:SetText((n > 0 and not err) and (n .. " unsaved change" .. (n == 1 and "" or "s")) or "")
+end
+
 --- Show "Saved" at the bottom right for a moment (not over an error line).
 function UI.FlashSaved()
   local t = UI.savedText
@@ -327,9 +379,10 @@ function UI.FlashSaved()
   if UI.errText and (UI.errText:GetText() or "") ~= "" then return end
   t:SetText("Saved")
   t:Show()
+  UI.RefreshFooter()
   UI.savedSeq = (UI.savedSeq or 0) + 1
   local seq = UI.savedSeq
-  if C_Timer and C_Timer.After then C_Timer.After(2, function() if UI.savedSeq == seq then t:SetText("") end end) end
+  if C_Timer and C_Timer.After then C_Timer.After(2, function() if UI.savedSeq == seq then t:SetText(""); UI.RefreshFooter() end end) end
 end
 function UI.Refresh()
   local f = UI.frame
@@ -377,6 +430,7 @@ function UI.RefreshNow()
     end
   end
   UI.RefreshMeter()
+  UI.RefreshFooter()
   for _, tab in ipairs(UI.tabs) do
     if tab.key == UI.current and tab.refresh then
       local ok, err = pcall(tab.refresh, UI.panels[tab.key], ctx)

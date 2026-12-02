@@ -184,6 +184,9 @@ function GA.setAll(v)
   Core().log("info", "gather: Gather sharing " .. (v and "on" or "off"))
   touch()
   offer()
+  -- the game settings of nearby detection change after Save (Draft.lua), out of combat
+  if ns.Draft and ns.Draft.defer("gatherNear", g.near and true or false, v and true or false, function()
+    if wsettings().share then GA.applyCVars() elseif wsettings().near then GA.restoreCVars() end end, "Nearby detection") then return true end
   if v then return GA.applyCVars() end
   if g.near then return GA.restoreCVars() end
   return true

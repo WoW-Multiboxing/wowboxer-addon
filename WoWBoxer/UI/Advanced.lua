@@ -843,6 +843,7 @@ end
 function A.saveLines(f)
   for k, on in pairs(f.lines or {}) do
     if f.linesOrig[k] ~= on then Core().setKeyLine(f.name, k, on) end
+    if ns.Draft then ns.Draft.forgetKey(f.name) end -- the editor's own Save keeps it: not part of the draft
   end
 end
 --- Save: an own macro saves its spells first (and its preset), then the targeting when it was changed here.
@@ -966,8 +967,8 @@ function A.menuItems(p, c)
   if c.name and c.d and c.d.rebuild then
     for _, x in ipairs(ns.Macros.linesOf(c.d, Core().cdb.keyLines)) do
       local key = x.key
-      items[#items + 1] = { (x.on and "Turn off " or "Turn on ") .. x.short .. " in this macro", function() Core().toggleKeyLine(c.name, key) end,
-        ns.Macros.LINE_BY[key].about .. " Only this macro; the switch for all macros is on the Squad page and in Setup. Press Update macros afterwards." }
+      items[#items + 1] = { (x.on and "Turn off " or "Turn on ") .. x.short .. " in this macro", function() ns.Draft.wrap(function() Core().toggleKeyLine(c.name, key) end); ns.UI.Refresh() end,
+        ns.Macros.LINE_BY[key].about .. " Only this macro; the switch for all macros is on the Squad page and in Setup. Then Save at the bottom right." }
     end
   end
   if c.name and (Core().cdb.overrides[c.name] or (Core().cdb.keyLines or {})[c.name]) then

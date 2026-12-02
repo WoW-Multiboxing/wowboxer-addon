@@ -43,11 +43,11 @@ Help.PAGES = {
   talents = { tip = { "The talent order of your guide.", "Take the point shown under Next." },
     callouts = function() local p = UI.panels.talents
       return { { p.guide, "Pick a talent guide" }, { p.nb, "Your next talent" }, { p.sf, "The whole point order" }, { p.readback, "Points spent in game" } } end },
-  setup = { tip = { "Where your macros go and game settings.", "Fix buttons change WoWBoxer only.", "Automation…: invites, quests, dialogs, vendor – for your squad." },
+  setup = { tip = { "Where your macros go and game settings.", "Ticks wait for Save at the bottom right; Cancel puts them back.", "Automation…: invites, quests, dialogs, vendor – for your squad." },
     callouts = function() local p = UI.panels.setup
       return { { p.bar1, "Where your macros go" }, { p.replace, "May replace other buttons" }, { p.checkSf, "Multibox checklist" },
         { p.applyCv, "Apply recommended settings" }, { p.restore, "Undo game settings" } } end },
-  ["squad:main"] = { tip = { "Who plays together, who leads; changes save at once.", "Follow (line): each follows the one before – easier on narrow paths.",
+  ["squad:main"] = { tip = { "Who plays together, who leads; Save or Cancel at the bottom right.", "Follow (line): each follows the one before – easier on narrow paths.",
     "Follow leader: everyone stays close to the leader." },
     callouts = function() local f, p = sq("main"), UI.panels.squad
       local r = firstRow(f.pool)

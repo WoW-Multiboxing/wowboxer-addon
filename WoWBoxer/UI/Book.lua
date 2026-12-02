@@ -860,10 +860,16 @@ local function makeCell(p, parent, small)
       lb:SetPoint("TOPRIGHT", b, "TOPRIGHT", -3 - (i - 1) * (Book.LINE_ICON + 2), -3)
       lb.tex = lb:CreateTexture(nil, "ARTWORK")
       lb.tex:SetAllPoints()
+      lb.mark = lb:CreateTexture(nil, "BACKGROUND")
+      lb.mark:SetPoint("TOPLEFT", -2, 2)
+      lb.mark:SetPoint("BOTTOMRIGHT", 2, -2)
+      lb.mark:SetColorTexture(1, 0.82, 0, 0.9)
+      lb.mark:Hide()
       lb:SetScript("OnClick", function(self)
         local c = b.cell
         if not (c and c.name and self.key) then return end
-        Core().toggleKeyLine(c.name, self.key)
+        -- a draft until Save, like every setting (Draft.lua); the icon is marked as changed
+        ns.Draft.wrap(function() Core().toggleKeyLine(c.name, self.key) end)
         UI.Refresh()
       end)
       W.tooltip(lb, function(GT, self)
@@ -871,7 +877,8 @@ local function makeCell(p, parent, small)
         if not def then return false end
         GT:AddLine(def.short .. ": " .. (self.on and "on" or "off") .. " in this macro", 1, 0.82, 0)
         GT:AddLine(def.about, 1, 1, 1, true)
-        GT:AddLine("Click: " .. (self.on and "leave it out of" or "put it back in") .. " this macro. All macros: Squad page or Setup. Then Update macros.", 0.66, 0.6, 0.49, true)
+        if self.changed then GT:AddLine("Changed, not saved yet: Save or Cancel at the bottom right.", 1, 0.82, 0, true) end
+        GT:AddLine("Click: " .. (self.on and "leave it out of" or "put it back in") .. " this macro, then Save. All macros: Squad page or Setup.", 0.66, 0.6, 0.49, true)
       end)
       lb:Hide()
       b.lineBtns[i] = lb
@@ -913,8 +920,10 @@ function Book.paintLines(p, b, c)
       W.setIcon(lb.tex, ns.Macros.LINE_BY[x.key].icon)
       if lb.tex.SetDesaturated then lb.tex:SetDesaturated(not x.on) end
       lb.tex:SetAlpha(x.on and 1 or 0.45)
+      lb.changed = ns.Draft and c.name and ns.Draft.keyChanged(c.name, x.key) or false
+      if lb.mark then lb.mark:SetShown(lb.changed and true or false) end
       lb:Show()
-    else lb:Hide() end
+    else lb.changed = false; if lb.mark then lb.mark:Hide() end; lb:Hide() end
   end
   local n = math.min(#list, #b.lineBtns)
   local S = b.iconSize or 35
@@ -1449,14 +1458,16 @@ function Book.buildGuide(p)
       (g.occupied and g.occupied > 0 and (" " .. g.occupied .. (g.occupied == 1 and " of those buttons holds" or " of those buttons hold") .. " something else now.") or "")
   end)
   -- navigation
-  g.next = W.button(g, "Next", 90, 26, function() g.step = g.step + 1; Core().cdb.guideStep = g.step; UI.Refresh() end, "Goes to the next step.")
+  -- the guide is a wizard: Next, Place all and Drag myself keep what was picked in the step (Draft.settle, no question)
+  g.next = W.button(g, "Next", 90, 26, function() ns.Draft.settle("guide"); g.step = g.step + 1; Core().cdb.guideStep = g.step; UI.Refresh() end, "Keeps your choices and goes to the next step.")
   g.next:SetPoint("BOTTOMRIGHT", -16, 16)
   g.place = W.button(g, "Place all", 100, 26, function()
+    ns.Draft.settle("guide")
     Core().sync({})
     g.step = 3; Core().cdb.guideStep = 3; UI.Refresh()
   end, "Creates your WoWBoxer macros and puts them on the action buttons shown above.")
   g.place:SetPoint("BOTTOMRIGHT", -16, 16)
-  g.drag = W.button(g, "Drag myself", 110, 26, function() g.step = 3; Core().cdb.guideStep = 3; UI.Refresh() end,
+  g.drag = W.button(g, "Drag myself", 110, 26, function() ns.Draft.settle("guide"); g.step = 3; Core().cdb.guideStep = 3; UI.Refresh() end,
     "Closes this step. Drag each macro from the book onto any action button.")
   g.drag:SetPoint("RIGHT", g.place, "LEFT", -8, 0)
   g.back = W.button(g, "Back", 70, 26, function() g.step = math.max(1, g.step - 1); Core().cdb.guideStep = g.step; UI.Refresh() end, "Goes back one step.")
@@ -1546,7 +1557,7 @@ function Book.refreshGuide(p, ctx)
     g.autoPreset:Show(); g.autoChoose:Show(); g.next:Show()
   else
     g.title:SetText("Step 4 of 4 – Done")
-    g.text:SetText("WoWBoxer tells you when a level-up changes a macro.")
+    g.text:SetText("Changes wait for Save at the bottom right, and WoWBoxer tells you when a level-up changes a macro.")
     g.done:Show()
   end
 end

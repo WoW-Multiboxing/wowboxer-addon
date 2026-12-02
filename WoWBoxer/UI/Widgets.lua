@@ -343,7 +343,12 @@ function W.check(parent, label, onClick)
   t:SetPoint("LEFT", c, "RIGHT", 2, 0)
   t:SetText(label)
   c.label = t
-  if onClick then c:SetScript("OnClick", function(self) onClick(self, self:GetChecked() and true or false); if self.wbxPaint then self.wbxPaint(self) end end) end
+  -- a tick on a setting is a draft until Save (Draft.lua); c.wbxNoDraft = acts at once
+  if onClick then c:SetScript("OnClick", function(self)
+    local v = self:GetChecked() and true or false
+    if ns.Draft and not self.wbxNoDraft then ns.Draft.wrap(onClick, self, v) else onClick(self, v) end
+    if self.wbxPaint then self.wbxPaint(self) end
+  end) end
   -- the label is part of the click area: click the words, not only the box
   if c.wbxSkinned and c.SetHitRectInsets then c:SetHitRectInsets(0, -math.ceil((t:GetStringWidth() or 0) + 4), 0, 0) end
   return c
@@ -390,7 +395,12 @@ function W.toggle(parent, label, onClick)
   c.wbxPaint = paint
   local set = c.SetChecked
   c.SetChecked = function(self, v) set(self, v); paint(self) end
-  c:SetScript("OnClick", function(self) paint(self); if onClick then onClick(self, self:GetChecked() and true or false) end end)
+  c:SetScript("OnClick", function(self)
+    paint(self)
+    if not onClick then return end
+    local v = self:GetChecked() and true or false
+    if ns.Draft and not self.wbxNoDraft then ns.Draft.wrap(onClick, self, v) else onClick(self, v) end
+  end)
   paint(c)
   return c
 end

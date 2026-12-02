@@ -53,3 +53,24 @@ match it. In game the window is ~640–680 × 460–500 px. Match the look, not 
 ## Level-up toast
 - Small dark-green box near the top of the screen: "WoWBoxer – level N: X key(s) changed (…). Same buttons, new
   macros." Buttons: Later · Show · **Update keys**.
+
+## Save and Cancel (owner, 2 Dec 2026; `WoWBoxer/UI/Draft.lua`)
+- The window has a 30-unit footer strip under the pages (the pages keep their size). Bottom right: **Cancel** (plain)
+  and **Save** (primary, right-most). Left of them: "N unsaved changes" (gold), "Saved" (green, 2 s) or an error line.
+- Pages with settings always show the two buttons: Setup, Automation, Gathering, Auto-equip, Squad (member settings,
+  squad macros, everyone's sequence) and Talents (guide, plan ahead). Greyed out while nothing changed. Other pages show
+  them only while something is unsaved (a quick toggle on a macro card).
+- Every tick box, switch and dropdown on a setting is a **draft**: the page shows it at once, nothing is kept until Save.
+  The extra-line icons on a My macros card (wand, start attack, …) and the card menu's "Turn off X in this macro" are
+  drafts too; a changed icon gets a gold frame and its tooltip says "Changed, not saved yet".
+- **Save**: keeps the draft; effects outside WoWBoxer's data (Fit action bars, Keep party slots, nearby detection's
+  game settings) and the WBX macros the draft changed are written out of combat (EditMacro only: same macro, name,
+  button and keybind). Then "Saved", then the usual offer "Send these settings to your other characters?".
+- **Cancel**: puts back exactly what each click changed. Buttons that act at once are never undone: Place all, Update
+  macros, Apply / Restore, presets, add / remove / crown, Use my party, Import, and the Macro editor's own Save and Cancel
+  (unchanged).
+- Leaving the page, closing the window (also Esc) or switching character (another member's settings on the Squad page,
+  another squad) with unsaved changes asks: **Save** · **Discard** · **Keep editing**.
+- Ticked and unticked again is no change. Logout or /reload with unsaved changes keeps the saved values; the next login
+  says "1 unsaved change was not kept when you logged out" once.
+- The first-run guide is a wizard: its Next, Place all and Drag myself keep what was picked in the step.

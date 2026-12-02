@@ -304,8 +304,11 @@ PS.HIST_MAX = 12
 -- ------------------------------------------------------------------ the option
 function PS.on() local cdb = Core().cdb; return not (cdb and cdb.keepUnits == false) end
 function PS.set(v)
+  local was = Core().cdb.keepUnits ~= false
   if v then Core().cdb.keepUnits = nil else Core().cdb.keepUnits = false end
   Core().log("info", "keep party slots " .. (v and "on" or "off"))
+  -- a tick in Setup is a draft: the check runs after Save (Draft.lua)
+  if ns.Draft and ns.Draft.defer("keepUnits", was, v and true or false, function() if PS.on() then PS.check("option on") end end, "Keep party slots") then return end
   if v then PS.check("option on") end
 end
 

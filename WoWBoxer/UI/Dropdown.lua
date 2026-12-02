@@ -190,7 +190,8 @@ function W.dropdown(parent, opts)
   end
   --- Choose a value: what a click on a row does.
   function dd.select(value)
-    opts.set(value)
+    -- a choice of a setting is a draft until Save (Draft.lua); opts.draft = false: the choice acts at once
+    if ns.Draft and opts.draft ~= false then ns.Draft.wrap(opts.set, value) else opts.set(value) end
     dd.Refresh()
   end
   --- Next / previous value (tests).

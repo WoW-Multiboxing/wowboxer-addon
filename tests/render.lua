@@ -110,3 +110,16 @@ dump("hover-dropdown", { UI.frame, L }); L:Hide()
 A.confirm(); dump("dialog-advanced-off", { UI.frame })
 A.confirmFrame.tick:Click(); dump("dialog-advanced-on", { UI.frame }); A.confirmFrame:Hide()
 ns.Auto.set("invite", true); ns.Auto.set("quests", true); UI.Select("automation"); dump("page-automation-on", { UI.frame })
+-- Save and Cancel (owner, 2 Dec 2026): a page with an unsaved change, and a marked wand icon on a My macros card
+UI.Select("setup"); UI.panels.setup.anim:Click(); dump("page-setup-unsaved", { UI.frame }); ns.Draft.cancel()
+do
+  UI.Select("keys")
+  local kp = UI.panels.keys
+  for _, b in ipairs(kp.cells) do
+    local done = false
+    for _, lb in ipairs(b.lineBtns or {}) do if b:IsShown() and lb:IsShown() then lb:Click(); done = true; break end end
+    if done then break end
+  end
+  dump("page-keys-unsaved", { UI.frame })
+  ns.Draft.cancel()
+end

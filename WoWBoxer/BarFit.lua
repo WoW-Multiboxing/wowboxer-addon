@@ -828,7 +828,10 @@ end
 --- The setting (Setup, /wbx barfit on|off): off puts the default layout back at once (or after combat).
 function BF.setFit(on)
   local c = Core()
+  local was = c.cdb.barFit ~= false
   if on then c.cdb.barFit = nil else c.cdb.barFit = false end
+  -- a tick in Setup is a draft: the bars change after Save (Draft.lua), out of combat
+  if ns.Draft and ns.Draft.defer("barFit", was, on and true or false, function() BF.setFit(c.cdb.barFit ~= false) end, "Fit action bars") then return end
   if on then
     BF.gaveUp, BF.fights = nil, 0
     if ns.BarLayout then ns.BarLayout.setPaused(false); ns.BarLayout.lastInputs = nil end
