@@ -675,19 +675,54 @@ function Core.importString(str)
   return res, nil, warn
 end
 --- Apply a validated import: replaces a squad with the same id, else adds it. Settings are not applied here.
+--- The fields of a member that are this character's own choices: an import from another character (whose copy of
+--- this member is often stale) never overwrites them (owner, 2 Dec 2026: BELLI's copy of Rup had no own macros).
+Core.OWN_FIELDS = { "lines", "assist", "customSeq", "seq", "seqTier", "seqTarget" }
+local function deep(v)
+  if type(v) ~= "table" then return v end
+  local o = {}
+  for k, x in pairs(v) do o[k] = deep(x) end
+  return o
+end
+Core.deepCopy = deep
+local function same(a, b)
+  if type(a) ~= "table" or type(b) ~= "table" then return a == b end
+  for k, v in pairs(a) do if not same(v, b[k]) then return false end end
+  for k in pairs(b) do if a[k] == nil then return false end end
+  return true
+end
+Core.same = same
+--- The member of squad `s` this character would be (the same rules as State.findMe), or nil.
+local function meIn(s)
+  local name = C.playerName()
+  if not (s and name) then return nil end
+  for want = 2, 1, -1 do
+    local hits = {}
+    for _, mm in ipairs(s.members or {}) do if C.nameScore(mm.name, name) == want then hits[#hits + 1] = mm end end
+    if #hits > 1 then return S.pickMe(hits, name) or hits[1] end
+    if hits[1] then return hits[1] end
+  end
+  return nil
+end
 function Core.applyImport(res)
   local db = Core.db
   local replaced = false
-  -- this character's own leader unit and follow-line slot are its own view of the party: an import from another
-  -- character (whose party numbers differ) must not overwrite them (bug 7, #help 10 Nov)
+  if ns.Draft then ns.Draft.settle("import") end
+  -- this character's own member keeps its own choices: extra lines (the wand), Take the leader's target, own macros
+  -- and sequence choice. Its leader unit and follow-line slot are its own view of the party: an import from another
+  -- character (whose party numbers differ) must not overwrite them either (bug 7, #help 10 Nov).
   local _, old = Core.me()
-  local keep = old and not old.leader and { name = old.name, unit = old.unit, lineUnit = old.lineUnit } or nil
-  for i, s in ipairs(db.squads) do if s.id == res.squad.id then db.squads[i] = res.squad; replaced = true end end
-  if keep then
-    for _, x in ipairs(res.squad.members or {}) do
-      if not x.leader and C.sameName(x.name, keep.name) then x.unit, x.lineUnit = keep.unit, keep.lineUnit end
+  local new = old and meIn(res.squad)
+  if new then
+    local kept = {}
+    for _, k in ipairs(Core.OWN_FIELDS) do
+      if not same(new[k], old[k]) then kept[#kept + 1] = k end
+      new[k] = deep(old[k])
     end
+    if not old.leader and not new.leader then new.unit, new.lineUnit = old.unit, old.lineUnit end
+    if #kept > 0 then Core.log("info", "import: kept this character's own " .. table.concat(kept, ", ") .. " (the sender's copy differed)") end
   end
+  for i, s in ipairs(db.squads) do if s.id == res.squad.id then db.squads[i] = res.squad; replaced = true end end
   if not replaced then db.squads[#db.squads + 1] = res.squad end
   db.active = res.squad.id
   if next(res.cvars) then Core.cdb.importCVars = res.cvars end
