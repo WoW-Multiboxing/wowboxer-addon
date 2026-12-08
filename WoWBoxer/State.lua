@@ -500,7 +500,24 @@ function S.member(s, id) for _, m in ipairs(s and s.members or {}) do if m.id ==
 function S.findMe(db, cdb, playerName)
   local s = S.squad(db, cdb.squadId)
   local m = s and S.member(s, cdb.memberId)
-  if m then return s, m end
+  if m then
+    -- Yast, #help 8 Dec: 1.3.0 cached the first "Yast" (the leader) on every follower. When the cached member has a
+    -- twin of the same name, check again who this character is; switch only when that is certain (S.pickMe).
+    local C = ns.Compat
+    local k = C.nameKey(m.name)
+    local twins = {}
+    for _, mm in ipairs(s.members or {}) do if C.nameKey(mm.name) == k then twins[#twins + 1] = mm end end
+    if #twins > 1 and playerName then
+      local p = S.pickMe(twins, playerName)
+      if p and p ~= m then
+        if ns.Core and ns.Core.log then ns.Core.log("warn", "same name: this character is the " .. tostring(p.cls) .. " " .. tostring(p.name) ..
+          (p.realm and (" (" .. p.realm .. ")") or "") .. ", not the cached " .. tostring(m.cls) .. " – switched") end
+        cdb.memberId = p.id
+        m = p
+      end
+    end
+    return s, m
+  end
   if not playerName then return nil end
   local order = { S.activeSquad(db) }
   for _, x in ipairs(db.squads) do if x ~= order[1] then order[#order + 1] = x end end
