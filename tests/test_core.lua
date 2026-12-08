@@ -229,6 +229,18 @@ do
   H.ok(W.cvars.nameplateShowFriends == "1" and W.cvars.showVKeyCastbar == "1" and W.cvars.nameplateShowSelf == nil, "applied through the allow-list")
   Core.restoreCVars()
   H.ok(W.cvars.nameplateShowFriends == "0" and W.cvars.showVKeyCastbar == "0", "and restored")
+  -- Typicalitalian, #help 8 Dec: the personal nameplate is the player's own choice; Apply settings never turns it on
+  W.cvars.nameplateShowSelf = "0"
+  local pl = {}
+  for _, c in ipairs(Core.cvarPlan()) do pl[c.name] = c end
+  H.eq(pl.nameplateShowSelf.status, "leave", "personal nameplate: left as it is (not counted as a change)")
+  Core.applyCVars()
+  H.eq(W.cvars.nameplateShowSelf, "0", "Apply settings keeps the player's personal nameplate off")
+  -- an older version's backup still restores it
+  Core.cdb.cvarBackup.nameplateShowSelf = "1"
+  Core.restoreCVars()
+  H.eq(W.cvars.nameplateShowSelf, "1", "Restore still puts back a value an older WoWBoxer changed")
+  W.cvars.nameplateShowSelf = nil
 end
 
 -- ------------------------------------------------------------------ era client, classic spellbook, secrets

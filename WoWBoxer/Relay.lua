@@ -111,17 +111,19 @@ function RL.followBroke(from)
   if why then Core().log("info", "relay: " .. from.name .. " stopped following (" .. why .. " here) – no warning"); return false end
   if now() - (RL.warnedAt[from.name] or -1e9) < RL.WARN_EVERY then return false end
   RL.warnedAt[from.name] = now()
-  RL.warn(from.name .. " stopped following!")
+  -- Fugbob, #general 8 Dec: "how do I turn this off?" – the chat line says where (the big warning stays short)
+  RL.warn(from.name .. " stopped following!", "Turn off: /wbx, Automation, Follow warning.")
   RL.sound()
   Core().log("info", "relay: follow warning for " .. from.name)
   return true
 end
 
 -- ------------------------------------------------------------------ display helpers
-function RL.warn(text)
+--- The big raid warning on screen plus a chat line; `hint` (optional) only goes into the chat line.
+function RL.warn(text, hint)
   local rw, info = G.RaidWarningFrame, G.ChatTypeInfo and G.ChatTypeInfo.RAID_WARNING
   if G.RaidNotice_AddMessage and rw then pcall(G.RaidNotice_AddMessage, rw, text, info or { r = 1, g = 0.3, b = 0.1 }) end
-  Core().print("|cffff6020" .. text .. "|r")
+  Core().print("|cffff6020" .. text .. "|r" .. (hint and (" |cffa89a7e" .. hint .. "|r") or ""))
   RL.lastWarn = text
 end
 function RL.sound()

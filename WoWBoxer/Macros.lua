@@ -111,7 +111,8 @@ M.LINES = {
     about = "Adds /startattack to melee macros, so auto attack starts with the ability.",
     applies = function(m) return not E.WAND_CLASSES[m.cls] end },
   { key = "petattack", label = "Pet attack", short = "Pet attack", icon = "Ability_Hunter_BeastTaming",
-    about = "Adds /petattack to damage macros, so your pet attacks the same target.",
+    -- masterfastsystem, #help 8 Dec: a new player did not expect the pet to run in on every press
+    about = "Adds /petattack to damage macros: every time you press such a macro, your pet attacks its target. On a follower that is the leader's target. Off: these macros leave your pet alone.",
     applies = function(m) return m.cls == "hunter" or m.cls == "warlock" end },
   { key = "assist", label = "Take the leader's target", short = "Leader's target", icon = "Ability_Hunter_SniperShot",
     about = "Starts a follower's damage macros with /assist <leader>, so it really targets the leader's target.",

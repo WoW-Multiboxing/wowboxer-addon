@@ -76,7 +76,10 @@ R.CVARS = {
   { name = "autoClearAFK", leader = "1", follower = "1", label = "Clear AFK automatically", why = "Moving or acting clears AFK." },
   { name = "nameplateShowEnemies", leader = "1", follower = "1", label = "Enemy nameplates", why = "Health bars over enemies: see what the squad is fighting." },
   { name = "nameplateShowFriends", leader = "1", follower = "1", label = "Friendly nameplates", why = "Health bars over your squad and other friends: easier healing and mouseover." },
-  { name = "nameplateShowSelf", leader = "1", follower = "1", label = "Personal nameplate", why = "Your own health and mana under your character (modern clients only)." },
+  -- left as it is (Typicalitalian, #help 8 Dec: the extra bar under the character came back after every Apply
+  -- settings; /console nameplateShowSelf 0 lasted only until the next click). Kept in the list so Restore/Reset still
+  -- put back a value an older version changed.
+  { name = "nameplateShowSelf", label = "Personal nameplate", why = "Your own health and mana bar under your character (modern clients only). WoWBoxer leaves it as you set it." },
 }
 -- Cast bars on friendly nameplates / party frames: the names differ per client and are not verified
 -- [AFKLAR: real CVar names on Forever and Era – the diagnose lists every CVar with "cast" in its name (cvarProbe)].

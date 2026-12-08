@@ -122,6 +122,8 @@ do
   ns.Relay.zonedAt = -1e9
   deliver(W, "Anna", "F|1")
   H.ok(#W.warnings == 1 and W.warnings[1]:find("Anna stopped following") and #W.sounds == 1, "the leader gets a warning and a sound")
+  H.ok(W.chatHas("Anna stopped following!.*Turn off: /wbx, Automation, Follow warning%."), "the chat line says where to turn it off")
+  H.ok(not W.warnings[1]:find("Turn off", 1, true), "the big warning stays short")
   deliver(W, "Anna", "F|1")
   H.eq(#W.warnings, 1, "not again within a few seconds")
   W.now = (W.now or 0) + 100
