@@ -1,5 +1,11 @@
 # WoWBoxer addon – backlog
 
+## The owner: TEST BUILD 1.3.1-test.4 – #help 8 Dec (Yast, nameplate, pet, follow warning) on top of test.3 (/reload all three)
+1. Do the test.3 checklist below (Revive together, invite box) – test.4 contains it unchanged.
+2. Rup: `/wbx team on` → the chat line ends with the reason ("Shown while your squad is grouped.") and the team box shows.
+3. Rup: `/console nameplateShowSelf 0`, then Setup → **Apply settings** → the bar under Rup stays off.
+4. Rup: `/follow` BELLI, then step aside → BELLI's chat line ends "Turn off: /wbx, Automation, Follow warning." Then **ship it**.
+
 ## The owner: TEST BUILD 1.3.1-test.3 – the invite box closes; Revive together (/reload all three)
 1. Rup and Rap: Automation → *Accept resurrection* card → click **Revive off** (now Revive on) → **Save**.
 2. BELLI: leave the party and invite Rup and Rap again → both join, and no invite box is left on their screens.
