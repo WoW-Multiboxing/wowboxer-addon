@@ -730,6 +730,33 @@ function C.questIsEscort(id)
   if tonumber(tag) == C.ESCORT_TAG then return true end
   return type(name) == "string" and name:lower():find("escort", 1, true) ~= nil
 end
+--- The title of quest id (C_QuestLog.GetTitleForQuestID; Era: the quest log line logIndex, or a scan by id), or nil.
+function C.questTitleFor(id, logIndex)
+  id = tonumber(id)
+  local QL = G.C_QuestLog
+  if id and QL and QL.GetTitleForQuestID then
+    local ok, t = pcall(QL.GetTitleForQuestID, id)
+    if ok and type(C.safe(t)) == "string" and t ~= "" then return t end
+  end
+  if G.GetQuestLogTitle then
+    local function at(i)
+      local r = { pcall(G.GetQuestLogTitle, i) }
+      if r[1] and not r[5] and type(r[2]) == "string" and (not id or r[9] == id) then return r[2] end
+    end
+    if tonumber(logIndex) then local t = at(tonumber(logIndex)); if t then return t end end
+    local ok, n = pcall(G.GetNumQuestLogEntries or function() return 0 end)
+    if id then for i = 1, (ok and tonumber(n) or 0) do local t = at(i); if t then return t end end end
+  end
+  return nil
+end
+--- Diagnose: which escort / event probes this client has [AFKLAR: Forever + Era – whether any of them answers for a
+--- quest still in the quest giver's window; the third source is QUEST_ACCEPT_CONFIRM after an accept (Auto 2a')].
+function C.escortProbe()
+  local QL = G.C_QuestLog
+  return { GetQuestTagInfo = G.GetQuestTagInfo ~= nil, ["C_QuestLog.GetQuestTagInfo"] = (QL and QL.GetQuestTagInfo) ~= nil,
+    ["C_QuestLog.GetQuestType"] = (QL and QL.GetQuestType) ~= nil, ["C_QuestLog.GetTitleForQuestID"] = (QL and QL.GetTitleForQuestID) ~= nil,
+    QUEST_ACCEPT_CONFIRM = true, escortTag = C.ESCORT_TAG }
+end
 --- Is quest id (or a quest titled `title`) in this character's quest log?
 function C.questInLog(id, title)
   id = tonumber(id)

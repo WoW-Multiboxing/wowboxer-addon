@@ -330,7 +330,9 @@ function AU.receive(prefix, text, _, sender)
   elseif kind == "QR" and m.leader then
     local q, i = tonumber(f[2]), tonumber(f[3])
     if q and i then AU.leaderReward[q] = i; AU.chooseReward() end
-  elseif kind == "QT" and AU.isLeader() then AU.turnedIn(tonumber(f[2]), m.name)
+  elseif kind == "QT" then AU.turnedIn(tonumber(f[2]), m.name) -- every character records every squad member's turn-in
+  elseif kind == "QX" then AU.learnEscort(tonumber(f[2]), "from " .. m.name)
+  elseif kind == "QE" and m.leader then AU.onLeaderEscort(tonumber(f[2]), tonumber(f[3]), f[4], f[5], m.name)
   elseif kind == "QA" and m.leader then AU.abandonHere(tonumber(f[2]), f[3], m.name)
   elseif kind == "D" and m.leader then AU.applyDialog(f[2], f[3], tonumber(f[4]), f[5], m)
   elseif kind == "FL" and m.leader then AU.leaderFlewTo(f[2], f[3], tonumber(f[4]), m)
@@ -642,23 +644,41 @@ end
 -- ------------------------------------------------------------------ 2a. chain quests wait for the squad
 -- Turning in a quest makes the NPC offer the next one of the chain at once. When that one is an escort or an event
 -- (The Missing Diplomat, Rup's log 23 Nov 2026) the leader started it before the followers had turned in, so they
--- could not get it or join it. Now a quest offered right after the leader's turn-in waits until every squad member in
--- the party has turned in the same quest (followers send "QT|id"), at most CHAIN_WAIT seconds.
+-- could not get it or join it. Owner 14 Dec 2026: the followers wait too – follower 1 must not take the next quest
+-- while follower 2 has not turned in yet.
+-- - Every character (leader and followers) sends "QT|id" on its own turn-in and records the turn-ins of every squad
+--   member in the party.
+-- - A quest offered within CHAIN_WINDOW after this character's own turn-in waits until every squad member in the
+--   party has turned in that quest, at most CHAIN_WAIT seconds ("Waiting for Rap to turn in." on screen).
+-- - Escorts and events (the Compat probe, or a quest id remembered because it started a QUEST_ACCEPT_CONFIRM): no one
+--   accepts them by itself. When every squad member has turned in, the leader gets "Everyone has turned in, accept X
+--   now." with a sound and clicks Accept; the followers join through QUEST_ACCEPT_CONFIRM (Shared quests). A follower
+--   that still has the previous quest when the leader starts it gets "Turn in X first, then ask the leader to restart
+--   or share." ("QE" from the leader).
 AU.CHAIN_WINDOW = 5   -- a quest window this soon after a turn-in is the next quest of that chain
-AU.CHAIN_WAIT = 20    -- the longest the leader waits for the followers' turn-ins
-AU.TURNIN_KEEP = 300  -- a follower's turn-in counts this long
-AU.turnIns = {}       -- questID -> {name -> time}: followers' turn-ins (from "QT")
+AU.CHAIN_WAIT = 20    -- the longest a character waits for the others' turn-ins
+AU.TURNIN_KEEP = 300  -- a turn-in counts this long
+AU.CONFIRM_KEEP = 60  -- a QUEST_ACCEPT_CONFIRM is matched to a QUEST_ACCEPTED this long
+AU.turnIns = {}       -- questID -> {name -> time}: the squad's turn-ins ("QT", and this character's own)
+AU.turnInTitle = {}   -- questID -> title of a quest this character turned in (for the lines)
 AU.lastTurnIn = nil   -- {id, at}: this character's last turn-in
-AU.waiting = nil      -- {id, prev, untilT}: the leader waits with quest id open
---- This character turned in quest id (the reward click, QUEST_TURNED_IN): remember it; a follower tells the leader.
+AU.waiting = nil      -- {id, prev, untilT}: this character waits with quest id open
+AU.escortOffer = nil  -- leader: {id, prev, at, ready}: the escort / event of the chain the leader is to accept
+AU.confirmSeen = nil  -- {title, from, at}: the last QUEST_ACCEPT_CONFIRM (to learn its quest id)
+AU.escortLearned = {} -- diag: {id, why} remembered this session
+local function myName() local _, me = Core().me(); return me and me.name or short(C().playerName()) end
+--- This character turned in quest id (the reward click, QUEST_TURNED_IN): remember it and tell the squad.
 function AU.noteTurnIn(id)
   id = tonumber(id)
   if not id or id <= 0 then return end
   if AU.lastTurnIn and AU.lastTurnIn.id == id and now() - AU.lastTurnIn.at <= AU.CHAIN_WINDOW then return end
   AU.lastTurnIn = { id = id, at = now() }
-  if not AU.isLeader() then AU.send("QT", id) end
+  if AU.completeId == id and AU.completeTitle then AU.turnInTitle[id] = AU.completeTitle end
+  local me = myName()
+  if me then AU.turnIns[id] = AU.turnIns[id] or {}; AU.turnIns[id][me] = now() end
+  AU.send("QT", id)
 end
---- Leader: the squad members in the party who have not turned in quest prev yet.
+--- The squad members in the party (not this character) who have not turned in quest prev yet.
 function AU.notTurnedIn(prev)
   local s, me = Core().me()
   local got, out = AU.turnIns[prev] or {}, {}
@@ -667,29 +687,33 @@ function AU.notTurnedIn(prev)
   end
   return out
 end
---- Leader, quest id open: wait for the squad? True while waiting (the quest is not accepted now).
-function AU.chainWait(id)
+local function waitLine(names) AU.notice("Waiting for " .. table.concat(names, ", ") .. " to turn in.") end
+--- Quest id is open: is it the chain offer after this character's turn-in, and has the squad turned in?
+--- Returns nil (not a chain offer), "wait" (not accepted now; a line on screen), "done" or "timeout"; then prev, names.
+function AU.chainState(id)
   local w = AU.waiting
   if w and w.id == id then
     local names = AU.notTurnedIn(w.prev)
-    if #names == 0 then AU.waiting = nil; return false end
+    if #names == 0 then AU.waiting = nil; return "done", w.prev end
     if now() >= w.untilT then
       AU.waiting = nil
       Core().log("info", "auto: stopped waiting for " .. table.concat(names, ", ") .. " (" .. AU.CHAIN_WAIT .. " s)")
-      return false
+      return "timeout", w.prev, names
     end
-    AU.notice("Waiting for " .. table.concat(names, ", ") .. " to turn in.")
-    return true
+    waitLine(names)
+    return "wait", w.prev, names
   end
   local T = AU.lastTurnIn
-  if not T or T.id == id or now() - T.at > AU.CHAIN_WINDOW then return false end
+  if not T or T.id == id or now() - T.at > AU.CHAIN_WINDOW then return nil end
   local names = AU.notTurnedIn(T.id)
-  if #names == 0 then return false end
+  if #names == 0 then return "done", T.id end
   AU.waiting = { id = id, prev = T.id, untilT = now() + AU.CHAIN_WAIT - 0.1 }
-  AU.notice("Waiting for " .. table.concat(names, ", ") .. " to turn in.")
+  waitLine(names)
   AU.chainTimer(AU.CHAIN_WAIT)
-  return true
+  return "wait", T.id, names
 end
+--- True while waiting (the quest is not accepted now).
+function AU.chainWait(id) return AU.chainState(id) == "wait" end
 --- The timeout: check when the wait ends (again later if it is not over yet).
 function AU.chainTimer(sec)
   local after = G.C_Timer and G.C_Timer.After
@@ -700,26 +724,114 @@ function AU.chainTimer(sec)
     if AU.waiting and AU.waiting == w then AU.chainTimer(math.max(0.5, w.untilT - now() + 0.1)) end
   end)
 end
---- A follower's turn-in arrived or the wait timed out: accept the waiting quest when its window is still open.
+--- A turn-in arrived or the wait timed out: go on with the waiting quest when its window is still open.
 function AU.chainCheck()
   local w = AU.waiting
   if not w then return false end
-  if AU.detailOpen ~= w.id then AU.waiting = nil; return false end -- the leader closed the window
-  if AU.chainWait(w.id) then return false end
+  if AU.detailOpen ~= w.id then AU.waiting = nil; return false end -- the window was closed
   return AU.onQuestDetail()
 end
---- Leader: a follower turned in quest id ("QT").
+--- A squad member in the party turned in quest id ("QT").
 function AU.turnedIn(id, name)
-  if not id then return end
+  if not id or not name then return end
   AU.turnIns[id] = AU.turnIns[id] or {}
   AU.turnIns[id][name] = now()
   if AU.waiting and AU.waiting.prev == id then AU.chainCheck() end
 end
 
+-- ------------------------------------------------------------------ 2a'. escorts and events
+--- Remembered escort / event quests (account-wide, this game's SavedVariables): quest id -> true.
+local function knownEscorts() return Core().db and Core().db.escortQuests end
+function AU.knownEscort(id)
+  local k = knownEscorts()
+  return (id and k and k[tonumber(id)]) and true or false
+end
+--- Quest id started a QUEST_ACCEPT_CONFIRM (or a squad member says so, "QX"): it counts as an escort from now on.
+function AU.learnEscort(id, why, tell)
+  id = tonumber(id)
+  if not id or id <= 0 or not Core().db then return false end
+  if tell then AU.send("QX", id) end
+  if AU.knownEscort(id) then return false end
+  Core().db.escortQuests = Core().db.escortQuests or {}
+  Core().db.escortQuests[id] = true
+  AU.escortLearned[#AU.escortLearned + 1] = { id = id, why = why }
+  Core().log("info", "auto: quest " .. id .. " remembered as an escort or event (" .. tostring(why) .. ")")
+  return true
+end
+--- Escort or event: the Compat probe or a remembered quest id.
+function AU.isEscort(id) return C().questIsEscort(id) or AU.knownEscort(id) end
+--- One clear line (raid warning + chat) with the warning sound.
+function AU.alert(text, sound)
+  local RL = ns.Relay
+  if RL and RL.warn then RL.warn(text) else AU.notice(text) end
+  if sound and RL and RL.sound then RL.sound() end
+  Core().log("info", "auto: " .. text)
+  AU.lastNotice = text
+end
+--- Leader, an escort or event is open: never accepted by WoWBoxer; tell the leader when the squad is ready.
+function AU.leaderEscort(id)
+  local title = questTitle(id)
+  local st, prev, names = AU.chainState(id)
+  if st == "wait" then AU.escortOffer = { id = id, prev = prev, at = now() }; return false end
+  if st == "done" then
+    local o = AU.escortOffer
+    AU.escortOffer = { id = id, prev = prev, at = now(), ready = true }
+    if not (o and o.id == id and o.ready) then AU.alert("Everyone has turned in, accept " .. title .. " now.", true) end
+    return false
+  end
+  if st == "timeout" then
+    AU.escortOffer = { id = id, prev = prev, at = now(), ready = true }
+    AU.alert("Stopped waiting for " .. table.concat(names, ", ") .. " – accept " .. title .. " when the squad is ready.")
+    return false
+  end
+  local o = AU.escortOffer
+  if not (o and o.id == id) then AU.escortOffer = nil end
+  AU.notice(title .. " is an escort or event – accept it when the squad is ready.")
+  return false
+end
+--- Leader accepted quest id (QUEST_ACCEPTED): an escort of a chain → "QE" so a follower that has not turned in the
+--- previous quest is told.
+function AU.leaderStarted(id)
+  local o = AU.escortOffer
+  if not (o and o.id == id and o.prev) then return end
+  AU.escortOffer = nil
+  AU.send("QE", id, o.prev, AU.turnInTitle[o.prev] or "", questTitle(id))
+end
+--- Follower: the leader started escort id after quest prev ("QE"). Still have prev? Then this character missed it.
+function AU.onLeaderEscort(id, prev, prevTitle, title, from)
+  if not id then return end
+  AU.learnEscort(id, "started by " .. tostring(from))
+  if not prev or not C().questInLog(prev) then return end
+  local x = C().questTitleFor(prev) or ((prevTitle and prevTitle ~= "") and prevTitle) or ("#" .. prev) -- own log first
+  AU.alert("Turn in " .. x .. " first, then ask the leader to restart or share" ..
+    ((title and title ~= "") and (" " .. title) or "") .. ".")
+end
+--- QUEST_ACCEPTED on any character: a quest accepted right after a QUEST_ACCEPT_CONFIRM for it is an escort / event.
+--- confirmed = this accept is WoWBoxer's ConfirmAcceptQuest (pending.quest); else the titles must match.
+function AU.learnFromAccept(id, confirmed, logIndex)
+  local c = AU.confirmSeen
+  id = tonumber(id)
+  if not (c and id and now() - c.at <= AU.CONFIRM_KEEP) then return false end
+  local t = C().questTitleFor(id, logIndex)
+  if not confirmed and not (t and c.title and t:lower() == tostring(c.title):lower()) then return false end
+  AU.confirmSeen = nil
+  return AU.learnEscort(id, "QUEST_ACCEPT_CONFIRM from " .. tostring(c.from), true)
+end
+--- Diagnose: the escort probe and the remembered quests [AFKLAR: Forever + Era, until the owner's test].
+function AU.escortDiag()
+  local known = {}
+  for id in pairs(knownEscorts() or {}) do known[#known + 1] = id end
+  table.sort(known)
+  return { afklar = "escort/event detection: quest tag, C_QuestLog tag/type, QUEST_ACCEPT_CONFIRM after an accept – check after the owner's escort test",
+    api = C().escortProbe(), last = AU.lastTag, known = known, learned = AU.escortLearned, confirm = AU.confirmSeen,
+    offer = AU.escortOffer, waiting = AU.waiting }
+end
+
 -- ------------------------------------------------------------------ 2b. accept
 --- QUEST_DETAIL. A quest shared by a player: Shared quests, squad members in the party only. A quest giver's quest:
 --- Quest givers (Leader and followers · Followers only · Off). Never a quest already in the log; never an escort or
---- event quest on the leader, and a follower takes one only through QUEST_ACCEPT_CONFIRM.
+--- event quest by itself (the leader clicks; a follower joins through QUEST_ACCEPT_CONFIRM). A chain offer waits for
+--- the squad's turn-ins on every character (2a).
 function AU.onQuestDetail()
   local id = questId()
   AU.detailOpen = id
@@ -737,12 +849,14 @@ function AU.onQuestDetail()
   local mode = AU.questGiverMode()
   if mode == "off" then return false end
   if inLog(id) then Core().log("info", "auto: quest " .. questTitle(id) .. " is already in your quest log"); return false end
-  local escort = C().questIsEscort(id)
+  local probeEscort = C().questIsEscort(id)
+  local remembered = AU.knownEscort(id)
+  local escort = probeEscort or remembered
   local tag, tagName = C().questTag(id)
-  AU.lastTag = { id = id, tag = tag, name = tagName, escort = escort } -- diag: the escort probe [AFKLAR]
+  AU.lastTag = { id = id, tag = tag, name = tagName, escort = escort, probe = probeEscort, remembered = remembered } -- diag [AFKLAR]
   if AU.isLeader() then
+    if escort then return AU.leaderEscort(id) end
     if mode ~= "all" then return false end -- Followers only: the leader picks quests himself
-    if escort then AU.notice(questTitle(id) .. " is an escort or event – accept it when the squad is ready."); return false end
     if AU.chainWait(id) then return false end
     return accept(id)
   end
@@ -750,6 +864,7 @@ function AU.onQuestDetail()
     Core().log("info", "auto: " .. questTitle(id) .. " is an escort or event – joined when the leader starts it")
     return false
   end
+  if AU.chainWait(id) then return false end
   if not (AU.on("questAny") or (id and AU.leaderQuests[id])) then
     -- maybe the leader's list was lost on the way: ask once (the answer accepts it while this window is open)
     local t = now()
@@ -762,6 +877,7 @@ function AU.onQuestDetail()
 end
 --- QUEST_ACCEPT_CONFIRM: a squad member in the party started an escort / event, or a shared start (Shared quests).
 function AU.onQuestConfirm(name, title)
+  AU.confirmSeen = { title = title, from = short(name), at = now() } -- its quest id is learned on QUEST_ACCEPTED (2a')
   if not AU.on("questShared") then return false end
   local m = AU.member(name, true)
   if not m then Core().log("info", "auto: the quest " .. tostring(short(name)) .. " started was not joined (not a squad member in your party)"); return false end
@@ -771,7 +887,7 @@ function AU.onQuestConfirm(name, title)
 end
 --- Leader: share a quest it just accepted (QUEST_ACCEPTED: retail = questID, Classic = questLogIndex, questID).
 function AU.onQuestAccepted(a, b)
-  if AU.isLeader() then AU.sendQuestList() end
+  if AU.isLeader() then AU.sendQuestList(); AU.leaderStarted(tonumber(b or a)) end
   if not (AU.on("share") and AU.isLeader() and C().inParty()) or skipShift("share") then return end
   local id = b or a
   local QL = G.C_QuestLog
@@ -812,7 +928,9 @@ function AU.chooseReward()
     AU.did("Took reward " .. i .. " for quest " .. tostring(AU.completeId or questId()) .. ".")
   end
 end
-function AU.onQuestComplete() AU.completeId = questId(); AU.completeOpen = true; AU.chooseReward() end
+function AU.onQuestComplete()
+  AU.completeId = questId(); AU.completeTitle = questTitle(AU.completeId); AU.completeOpen = true; AU.chooseReward()
+end
 --- The reward was clicked (hooked on GetQuestReward): the leader tells the followers which one; every character
 --- notes the turn-in (before the NPC offers the next quest of a chain).
 function AU.leaderPicked(i)
@@ -1483,7 +1601,9 @@ f:SetScript("OnEvent", function(_, event, a, b, c, d)
     elseif event == "QUEST_TURNED_IN" then AU.noteTurnIn(a)
     elseif event == "QUEST_ACCEPTED" then
       local q = AU.pending.quest
-      if q and q.tried and now() - q.tried <= 3 then q.done = true; AU.verify("quest", true) end
+      local mine = q and q.tried and now() - q.tried <= 3
+      if mine then q.done = true; AU.verify("quest", true) end
+      AU.learnFromAccept(b or a, mine, b and a or nil)
       AU.onQuestAccepted(a, b)
     elseif event == "PLAYER_ALIVE" or event == "PLAYER_UNGHOST" then
       AU.verify("res", true); AU.reviveCheck(true)

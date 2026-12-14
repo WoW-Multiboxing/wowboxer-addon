@@ -425,21 +425,24 @@ do
   F.sent = {}
   F.fire("QUEST_TURNED_IN", 1300, 0, 0)
   H.ok(sent(F, "QT|1300"), "a turn-in by hand (QUEST_TURNED_IN): sent too")
-  -- the chain on a follower: the next quest waits for the leader's list, then it is accepted
+  -- the chain on a follower: it waits for the squad's turn-ins (14 Dec 2026), then for the leader's list
   F.did = {}
-  H.eq(detail(F, 1250), false, "follower: the next quest waits until the leader has it")
+  H.eq(detail(F, 1250), false, "follower: the next quest waits for the squad's turn-ins")
+  H.eq(AU.lastNotice, "Waiting for Dorin, Bo to turn in.", "follower: the same wait line as the leader")
+  msg(F, "Dorin", "QT|1300"); msg(F, "Bo", "QT|1300")
+  H.eq(did(F, "AcceptQuest"), nil, "everyone turned in, but the leader does not have it yet")
   msg(F, "Dorin", "QL|1250")
   H.ok(did(F, "AcceptQuest"), "the leader took it (QL): accepted")
   close(F)
-  -- the leader never sends QT; a follower ignores QT
+  -- 14 Dec 2026: the leader sends QT too, and a follower records it
   local L, nsL = boot("Dorin")
   nsL.Auto.setQuestGivers("all"); nsL.Auto.set("turnin", true)
   L.env.GetNumQuestChoices = function() return 0 end
   L.sent = {}
   L.qid = 1246; L.fire("QUEST_COMPLETE")
-  H.ok(not sent(L, "QT|1246"), "the leader does not send QT")
+  H.ok(sent(L, "QT|1246"), "the leader sends QT")
   msg(F, "Bo", "QT|1246")
-  H.eq(next(AU.turnIns), nil, "a follower does not collect turn-ins")
+  H.ok(AU.turnIns[1246] and AU.turnIns[1246].Bo, "a follower records the other squad members' turn-ins")
 end
 
 -- ------------------------------------------------------------------ Forever quests with GetQuestID() 0 (owner's log 29 Nov)

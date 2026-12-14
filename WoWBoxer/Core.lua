@@ -1216,7 +1216,7 @@ function Core.selftest(quiet)
     for _, o in ipairs(ns.Auto.OPTIONS) do on[o[1]] = ns.Auto.on(o[1]) end
     r.auto = { api = okA and aprobe or { error = tostring(aprobe) }, on = on, last = ns.Auto.last,
       abandonMode = ns.Auto.abandonMode(), abandonHooks = ns.Auto.abandonHooks, -- which abandon functions were hooked
-      questGivers = ns.Auto.questGiverMode(), questTag = ns.Auto.lastTag, notice = ns.Auto.lastNotice,
+      questGivers = ns.Auto.questGiverMode(), questTag = ns.Auto.lastTag, notice = ns.Auto.lastNotice, escort = select(2, pcall(ns.Auto.escortDiag)), -- [AFKLAR: escort probe]
       accepts = ns.Auto.accepts, revive = ns.Auto.reviveInfo, -- revive together: hooks, tries, worked, last [AFKLAR: Forever]
       flight = { takeTaxi = okA and aprobe and aprobe.TakeTaxiNode, last = ns.Auto.flyLast } } -- [AFKLAR: TakeTaxiNode on Forever] -- the last checked accepts: kind, who, ok, why (delay, combat, blocked, unknown)
   end

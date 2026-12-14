@@ -84,15 +84,20 @@ the boring parts (invites, quests, dialogs, vendor, loot) with WoW's own addon A
      - Defaults keep the old behaviour: nothing stored = Off + Shared off; the old tick on reads as Leader and
        followers + Shared on, off as Off + Shared off (read until either option is first set). Share strings and the
        settings list carry the choice (`qg`) and still read the old `quests` key.
-   - **Chain quests wait for the squad:** a quest the NPC offers right after the leader's turn-in (within 5 s) is not
-     accepted until every squad member in the party has turned in the same quest. Followers report each turn-in with
-     the data-only message `QT|questID`. At most about 20 s, with a line on screen: "Waiting for Rup, Rap to turn in."
-     (Rup's log 23 Nov 2026: the leader started The Missing Diplomat before the followers had turned in.)
-   - **Escorts and events** (quest tag 84 through a `Compat` probe, plus quest IDs of known scripted events, e.g. 1447
-     The Missing Diplomat) are never accepted on the leader by itself – the leader accepts when the squad is ready. A
-     follower never takes one from the NPC; it joins through `QUEST_ACCEPT_CONFIRM` when the leader starts it.
-     [AFKLAR: whether Forever and Era know the tag while the quest is still in the quest giver's window –
-     `diag.auto.questTag`.]
+   - **Chain quests wait for the squad** (leader and followers alike; owner, 14 Dec 2026): every character sends the
+     data-only message `QT|questID` on its own turn-in and records the turn-ins of every squad member in the party.
+     A quest the NPC offers right after this character's turn-in (within 5 s) is not accepted until every squad
+     member in the party has turned in the same quest, at most about 20 s, with a line on screen: "Waiting for Rup,
+     Rap to turn in." (Rup's log 23 Nov 2026: the leader started The Missing Diplomat before the followers had
+     turned in; 14 Dec 2026: follower 1 did the same to follower 2.)
+   - **Escorts and events** are accepted by no one by itself, the leader included. Detected by a `Compat` probe
+     (quest tag 84, `C_QuestLog` tag/type, known event IDs such as 1447 The Missing Diplomat) or because the quest ID
+     once started a `QUEST_ACCEPT_CONFIRM` (remembered account-wide in `escortQuests`, shared with the squad as
+     `QX|questID`). When every squad member has turned in, the leader gets "Everyone has turned in, accept X now."
+     with the warning sound and clicks Accept; the followers join through `QUEST_ACCEPT_CONFIRM` (Shared quests).
+     A follower that still has the previous quest when the leader starts it (`QE`) gets "Turn in X first, then ask
+     the leader to restart or share." [AFKLAR: which probe answers on Forever and Era while the quest is still in
+     the quest giver's window – `diag.auto.escort`, `diag.auto.questTag`.]
    - Never a quest that is already in the quest log.
    - Auto-share quests the leader accepts (`QuestLogPushQuest`).
    - Auto-turn-in and complete (`CompleteQuest`, `GetQuestReward`). If there is a choice of reward, pick by rule:
