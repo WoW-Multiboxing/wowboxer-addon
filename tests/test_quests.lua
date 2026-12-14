@@ -1,6 +1,6 @@
 -- Quest givers + Shared quests (owner, 25 Nov 2026; docs/automation-policy.md): every mode × leader or follower × a
 -- quest giver's quest or a share × a squad member or a stranger; QUEST_ACCEPT_CONFIRM; the migration of the old
--- Accept quests tick; chain quests that wait for the squad's turn-ins (QT); escorts and events; never a quest that is
+-- Accept quests tick; chain quests accepted at once; escorts and events wait for the squad (QT, GO); never a quest that is
 -- already in the log; Shift skips.
 local dir = (arg[0]:match("^(.*)/[^/]+$") or ".")
 local H = dofile(dir .. "/harness.lua")
@@ -53,7 +53,8 @@ end
 local function close(W) W.fire("QUEST_FINISHED") end
 local function fresh(ns)
   local AU = ns.Auto
-  AU.leaderQuests, AU.turnIns, AU.lastTurnIn, AU.waiting, AU.asked, AU.lastNotice = {}, {}, nil, nil, {}, nil
+  AU.leaderQuests, AU.turnIns, AU.lastTurnIn, AU.escort, AU.asked, AU.lastNotice = {}, {}, nil, nil, {}, nil
+  AU.opened, AU.lastGo = {}, nil
 end
 
 -- ------------------------------------------------------------------ the options and the migration
@@ -278,20 +279,20 @@ do
   end
   for _, form in ipairs({ "classic", "modern", "type" }) do
     tagged(L, 5000, form); fresh(nsL)
-    H.eq(detail(L, 5000), false, "leader: an escort (" .. form .. " tag) is never accepted by itself")
-    H.ok(L.onScreen[#L.onScreen] and L.onScreen[#L.onScreen]:find("escort or event", 1, true), "leader: a line on screen: " .. tostring(L.onScreen[#L.onScreen]))
+    H.eq(detail(L, 5000), false, "leader: an escort (" .. form .. " tag) waits for the squad")
+    H.ok(L.onScreen[#L.onScreen] and L.onScreen[#L.onScreen]:find("Waiting for", 1, true), "leader: a line on screen: " .. tostring(L.onScreen[#L.onScreen]))
     close(L)
     tagged(F, 5000, form); fresh(nsF)
     msg(F, "Dorin", "QL|5000")
-    H.eq(detail(F, 5000), false, "follower: an escort from the NPC is never accepted, even when the leader has it (" .. form .. ")")
+    H.eq(detail(F, 5000), false, "follower: an escort from the NPC waits for the leader's GO, even when the leader has it (" .. form .. ")")
     close(F)
   end
   tagged(L, 0, "none"); tagged(F, 0, "none")
   fresh(nsL)
-  H.eq(detail(L, 1447), false, "The Missing Diplomat (1447, an event) is never accepted on the leader by itself")
+  H.eq(detail(L, 1447), false, "The Missing Diplomat (1447, an event) waits for the squad on the leader")
   close(L)
   fresh(nsF); msg(F, "Dorin", "QL|1447")
-  H.eq(detail(F, 1447), false, "… nor from the NPC on a follower")
+  H.eq(detail(F, 1447), false, "… and on a follower")
   close(F)
   F.did = {}; F.fire("QUEST_ACCEPT_CONFIRM", "Dorin", "The Missing Diplomat")
   H.ok(did(F, "ConfirmAcceptQuest"), "the follower joins when the leader starts it (QUEST_ACCEPT_CONFIRM)")
@@ -301,7 +302,9 @@ do
   H.ok(d.auto.questTag and d.auto.questTag.id == 5001, "diagnose: the last quest's tag probe [AFKLAR]")
 end
 
--- ------------------------------------------------------------------ chain quests wait for the squad's turn-ins
+-- ------------------------------------------------------------------ chain quests: accepted at once (14 Dec 2026)
+-- The wait for the squad is only for escorts and events (tests/test_chain_dec14.lua); a normal chain quest is taken
+-- at once, as before the chain wait came in.
 do
   local L, ns = boot("Dorin")
   local AU = ns.Auto
@@ -314,96 +317,39 @@ do
     H.ok(did(L, "GetQuestReward"), "leader turns in " .. id)
     close(L)
   end
-  -- the leader turns in 1246; the NPC offers the next quest at once
   fresh(ns); L.now = 1000
   turnIn(1246)
   L.now = 1001
-  H.eq(detail(L, 1250), false, "the next quest right after a turn-in waits")
-  H.eq(AU.lastNotice, "Waiting for Anna, Bo to turn in.", "a short line on screen")
-  H.eq(L.onScreen[#L.onScreen], "Waiting for Anna, Bo to turn in.", "shown in the error frame")
-  L.did = {}
-  msg(L, "Stranger", "QT|1246")
-  H.eq(did(L, "AcceptQuest"), nil, "a stranger's turn-in does not count")
-  msg(L, "Anna", "QT|999")
-  H.eq(did(L, "AcceptQuest"), nil, "a turn-in of another quest does not count")
-  msg(L, "Anna", "QT|1246")
-  H.eq(did(L, "AcceptQuest"), nil, "one follower turned in: still waiting")
-  H.eq(AU.lastNotice, "Waiting for Bo to turn in.", "the line names who is left")
-  L.now = 1005
-  msg(L, "Bo", "QT|1246")
-  H.ok(did(L, "AcceptQuest"), "every squad member in the party turned in: accepted")
-  H.eq(AU.waiting, nil, "not waiting any more")
+  H.eq(detail(L, 1250), true, "the next quest right after a turn-in: accepted at once")
+  H.eq(AU.lastNotice, nil, "no wait line")
   close(L)
-  -- the timeout: about 20 s, then the quest is accepted
+  -- Shift held: skipped
   fresh(ns); L.now = 2000
-  turnIn(1300)
-  L.now = 2002
-  H.eq(detail(L, 1301), false, "waits")
-  L.did = {}; L.now = 2010; L.flush()
-  L.now = 2010
-  AU.chainCheck()
-  H.eq(did(L, "AcceptQuest"), nil, "after 8 s: still waiting")
-  L.now = 2023; L.flush()
-  H.ok(did(L, "AcceptQuest"), "after 20 s: accepted")
-  close(L)
-  -- the leader closed the window while waiting: nothing is accepted later
-  fresh(ns); L.now = 3000
-  turnIn(1400)
-  L.now = 3001
-  H.eq(detail(L, 1401), false, "waits")
-  close(L)
-  L.did = {}; msg(L, "Anna", "QT|1400"); msg(L, "Bo", "QT|1400"); L.now = 3030; L.flush()
-  H.eq(did(L, "AcceptQuest"), nil, "window closed: nothing accepted later")
-  -- the followers turned in first: accepted at once
-  fresh(ns); L.now = 4000
-  msg(L, "Anna", "QT|1500"); msg(L, "Bo", "QT|1500")
-  turnIn(1500)
-  L.now = 4001
-  H.eq(detail(L, 1501), true, "the followers turned in before the leader: accepted at once")
-  close(L)
-  -- not right after a turn-in: accepted at once
-  fresh(ns); L.now = 5000
-  turnIn(1600)
-  L.now = 5030
-  H.eq(detail(L, 1601), true, "a quest opened later (not the chain offer): accepted at once")
-  close(L)
-  -- only squad members in the party are waited for
-  fresh(ns); L.now = 6000
-  L.party.party2 = nil
-  turnIn(1700)
-  L.now = 6001
-  H.eq(detail(L, 1701), false, "waits")
-  H.eq(AU.lastNotice, "Waiting for Anna to turn in.", "Bo is not in the party: not waited for")
-  msg(L, "Anna", "QT|1700")
-  H.ok(did(L, "AcceptQuest"), "Anna turned in: accepted")
-  close(L)
-  L.party.party2 = "Bo"
-  -- Shift held when the last turn-in arrives: skipped
-  fresh(ns); L.now = 7000
   turnIn(1800)
-  L.now = 7001
-  H.eq(detail(L, 1801), false, "waits")
-  msg(L, "Anna", "QT|1800")
-  L.mods.shift = true; L.did = {}
-  msg(L, "Bo", "QT|1800")
+  L.now = 2001; L.mods.shift = true
+  H.eq(detail(L, 1801), false, "Shift held: skipped")
   L.mods.shift = false
-  H.eq(did(L, "AcceptQuest"), nil, "Shift held: skipped")
   close(L)
-  -- an escort right after a turn-in: never accepted, also after everyone turned in
+  -- an event right after a turn-in waits for the followers' turn-ins, then starts on GO
   fresh(ns); L.now = 8000
   turnIn(1246)
   L.now = 8001
-  H.eq(detail(L, 1447), false, "The Missing Diplomat after 1246: not accepted")
-  msg(L, "Anna", "QT|1246"); msg(L, "Bo", "QT|1246")
-  H.eq(did(L, "AcceptQuest"), nil, "… also not after the followers turned in (the leader starts it)")
+  L.sent = {}
+  H.eq(detail(L, 1447), false, "The Missing Diplomat after 1246: waits")
+  H.eq(AU.lastNotice, "Waiting for Anna, Bo to turn in.", "the wait line")
+  msg(L, "Stranger", "QT|1246")
+  msg(L, "Anna", "QT|1246")
+  H.eq(did(L, "AcceptQuest"), nil, "Anna turned in: still waiting for Bo")
+  msg(L, "Bo", "QT|1246")
+  H.ok(did(L, "AcceptQuest"), "Bo turned in: the leader starts it")
+  H.ok(sent(L, "GO|1447"), "… and sends GO")
   close(L)
-  -- Followers only / Off: the leader takes nothing, so there is nothing to wait for
+  -- Followers only: the leader takes no normal quest
   AU.setQuestGivers("followers")
   fresh(ns); L.now = 9000
   turnIn(1900)
   L.now = 9001
   H.eq(detail(L, 1901), false, "Followers only: the leader does not take the next quest")
-  H.eq(AU.waiting, nil, "and does not wait")
   close(L)
 end
 
@@ -425,14 +371,11 @@ do
   F.sent = {}
   F.fire("QUEST_TURNED_IN", 1300, 0, 0)
   H.ok(sent(F, "QT|1300"), "a turn-in by hand (QUEST_TURNED_IN): sent too")
-  -- the chain on a follower: it waits for the squad's turn-ins (14 Dec 2026), then for the leader's list
+  -- the chain on a follower: no wait for the squad (a normal quest), only for the leader's list
   F.did = {}
-  H.eq(detail(F, 1250), false, "follower: the next quest waits for the squad's turn-ins")
-  H.eq(AU.lastNotice, "Waiting for Dorin, Bo to turn in.", "follower: the same wait line as the leader")
-  msg(F, "Dorin", "QT|1300"); msg(F, "Bo", "QT|1300")
-  H.eq(did(F, "AcceptQuest"), nil, "everyone turned in, but the leader does not have it yet")
+  H.eq(detail(F, 1250), false, "follower: the leader does not have the next quest yet")
   msg(F, "Dorin", "QL|1250")
-  H.ok(did(F, "AcceptQuest"), "the leader took it (QL): accepted")
+  H.ok(did(F, "AcceptQuest"), "the leader took it (QL): accepted at once")
   close(F)
   -- 14 Dec 2026: the leader sends QT too, and a follower records it
   local L, nsL = boot("Dorin")

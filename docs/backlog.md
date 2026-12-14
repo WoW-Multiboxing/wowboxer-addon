@@ -1,11 +1,13 @@
 # WoWBoxer addon – backlog
 
-## The owner: TEST BUILD 1.3.1-test.5 – chain quests wait on followers too; escorts (Forever, Rip/Rup/Rap)
-1. Riverglades II, Bolder'ok cave: do Dunston Willis's chain on all three up to *An Ogre's Captive* (Gronok's Key).
-2. Turn it in at Dunston a few seconds apart: Rup, then Rip, Rap last → Rup and Rip say "Waiting for Rap to turn in."
-3. After Rap: Rip gets "Everyone has turned in, accept Dunston Checks Out now." + sound → Rip clicks Accept → Rup and
-   Rap join by themselves. (If all three took it by themselves instead, the escort probe missed it – that's the test.)
+## The owner: TEST BUILD 1.3.1-test.6 – escorts start together; chain quests at once (Forever, Rip/Rup/Rap, /reload all three)
+1. Riverglades II, Bolder'ok cave: do Dunston Willis's chain on all three up to *An Ogre's Captive* (Gronok's Key) –
+   every quest on the way is taken at once, as before.
+2. Turn it in at Dunston a few seconds apart, Rap last → Rip and Rup show "Waiting for Rap to turn in." and wait.
+3. Rap turns in → all three accept *Dunston Checks Out* at the same moment, without a click.
 4. /reload all three → I read diag.auto.escort. If OK, say **ship it**.
+
+(test.5 – chain quests waited on followers too – was replaced by test.6 on the owner's corrections of 14 Dec 10:53/10:54.)
 
 ## The owner: TEST BUILD 1.3.1-test.4 – #help 8 Dec (Yast, nameplate, pet, follow warning) on top of test.3 (/reload all three)
 1. Do the test.3 checklist below (Revive together, invite box) – test.4 contains it unchanged.

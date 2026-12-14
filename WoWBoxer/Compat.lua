@@ -696,14 +696,18 @@ function C.openOptions(name)
 end
 
 -- ------------------------------------------------------------------ quests (Auto: escorts, the quest log)
---- Escort / event quests WoWBoxer never accepts on the leader by itself and a follower never takes from the NPC
---- (it joins through QUEST_ACCEPT_CONFIRM when the leader starts it). Quest type / tag 84 = Escort
+--- Escort / event quests: WoWBoxer accepts them only on the leader's GO, when the whole squad is ready (Auto 2a).
+--- Sources: this list, QuestieDB's quest flags (read in game when installed), the quest tag. Quest type / tag 84 = Escort
 --- (GetQuestTagInfo, C_QuestLog.GetQuestTagInfo, C_QuestLog.GetQuestType). Scripted events without a tag are listed
 --- by quest ID: 1447 The Missing Diplomat (Dashel Stonefist starts the fight on accept; Rup's log 23 Nov 2026).
 --- [AFKLAR: Forever + Era – whether the tag is known for a quest still in the quest giver's window, check
 --- diag.auto.questTag after the owner opens an escort quest]
 C.ESCORT_TAG = 84
-C.EVENT_QUESTS = { [1447] = true }
+--- Forever's own zones have no flags in QuestieDB: escorts named in the RXP guides' Forever steps (14 Dec 2026) –
+--- 93585 This Light of Mine, 94861 Helping Hands, 94927 Dunston Checks Out, 94963 Biting the Hand, 94992 Rescue
+--- Roundup, 96983 Yashiro's Windwalk, 97331 Zimmix's Great Escape. Quest ids only. Others are learned in play (Auto 2a').
+C.EVENT_QUESTS = { [1447] = true,
+  [93585] = true, [94861] = true, [94927] = true, [94963] = true, [94992] = true, [96983] = true, [97331] = true }
 function C.questTag(id)
   id = tonumber(id)
   if not id or id <= 0 then return nil end
@@ -722,14 +726,37 @@ function C.questTag(id)
   end
   return nil
 end
-function C.questIsEscort(id)
-  id = tonumber(id)
-  if not id then return false end
-  if C.EVENT_QUESTS[id] then return true end
-  local tag, name = C.questTag(id)
-  if tonumber(tag) == C.ESCORT_TAG then return true end
-  return type(name) == "string" and name:lower():find("escort", 1, true) ~= nil
+--- QuestieDB (optional addon, GPL-3; nothing of it is copied: read in game through its public _G.LibQuestieDB) keeps
+--- each quest's cmangos flags. Bit 0x2 QUEST_FLAGS_PARTY_ACCEPT = "all party members get a confirmation": the quests
+--- that raise QUEST_ACCEPT_CONFIRM for the group (escorts and events). Class and repeatable quests are left out: a
+--- class quest is never offered to the whole squad. True / false, or nil when QuestieDB is not there.
+function C.questieEscort(id)
+  local L = G.LibQuestieDB
+  local Q = type(L) == "table" and L.Quest
+  if type(Q) ~= "table" or type(Q.questFlags) ~= "function" then return nil end
+  local ok, flags = pcall(Q.questFlags, id)
+  if not ok then return nil end
+  flags = tonumber(flags) or 0
+  if flags % 4 < 2 then return false end
+  local okC, classes = pcall(Q.requiredClasses or function() return 0 end, id)
+  if okC and (tonumber(classes) or 0) ~= 0 then return false end
+  local okS, special = pcall(Q.specialFlags or function() return 0 end, id)
+  if okS and (tonumber(special) or 0) % 2 == 1 then return false end
+  return true
 end
+--- Why quest id counts as an escort / event: "list" (C.EVENT_QUESTS), "questie" (QuestieDB's party-accept flag),
+--- "tag" (the client's quest tag), or nil.
+function C.escortSource(id)
+  id = tonumber(id)
+  if not id then return nil end
+  if C.EVENT_QUESTS[id] then return "list" end
+  if C.questieEscort(id) then return "questie" end
+  local tag, name = C.questTag(id)
+  if tonumber(tag) == C.ESCORT_TAG then return "tag" end
+  if type(name) == "string" and name:lower():find("escort", 1, true) ~= nil then return "tag" end
+  return nil
+end
+function C.questIsEscort(id) return C.escortSource(id) ~= nil end
 --- The title of quest id (C_QuestLog.GetTitleForQuestID; Era: the quest log line logIndex, or a scan by id), or nil.
 function C.questTitleFor(id, logIndex)
   id = tonumber(id)
@@ -755,7 +782,8 @@ function C.escortProbe()
   local QL = G.C_QuestLog
   return { GetQuestTagInfo = G.GetQuestTagInfo ~= nil, ["C_QuestLog.GetQuestTagInfo"] = (QL and QL.GetQuestTagInfo) ~= nil,
     ["C_QuestLog.GetQuestType"] = (QL and QL.GetQuestType) ~= nil, ["C_QuestLog.GetTitleForQuestID"] = (QL and QL.GetTitleForQuestID) ~= nil,
-    QUEST_ACCEPT_CONFIRM = true, escortTag = C.ESCORT_TAG }
+    QUEST_ACCEPT_CONFIRM = true, escortTag = C.ESCORT_TAG,
+    QuestieDB = C.questieEscort(1447) ~= nil }
 end
 --- Is quest id (or a quest titled `title`) in this character's quest log?
 function C.questInLog(id, title)

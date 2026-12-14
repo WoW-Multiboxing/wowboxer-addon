@@ -305,7 +305,6 @@ for _, sender in ipairs({ "Rip And", "Rip-And", "Rip" }) do
   W.fire("QUEST_FINISHED")
   -- the quest window opens before the leader has the quest: not yet (logged why), then accepted when the leader takes it
   W.env.GetQuestID = function() return 602 end
-  W.now = (W.now or W.env.GetTime()) + 30 -- later than the chain window (14 Dec 2026: a quest right after a turn-in waits for the squad)
   W.did = {}; W.fire("QUEST_DETAIL")
   H.eq(did("AcceptQuest"), nil, tag .. "quest the leader does not have yet: waits")
   H.ok(logHas(ns, "not accepted yet %– the leader does not have it"), tag .. "the reason is logged")

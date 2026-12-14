@@ -1,13 +1,13 @@
--- Chain quests wait on every character (owner, 14 Dec 2026). The leader already waited until everybody had turned in
--- the first quest; a follower that turned in accepted the next quest at once, so when it started an escort or event
--- the followers who had not turned in yet missed it. Now:
--- 1. every character sends QT on its own turn-in and records every squad member's turn-in;
--- 2. a quest offered right after this character's turn-in waits on leader and followers alike until every squad
---    member in the party has turned in (at most CHAIN_WAIT), with the same "Waiting for ... to turn in." line;
--- 3. escorts and events (probe or remembered from QUEST_ACCEPT_CONFIRM) are accepted by no one; the leader gets
---    "Everyone has turned in, accept X now." with a sound, the followers join through QUEST_ACCEPT_CONFIRM;
--- 4. a follower that still has the previous quest when the leader starts the escort gets "Turn in X first, ...".
--- Squads of three and five, every turn-in order, a late one and the timeout, a closed window, Shift, a stranger.
+-- Chain quests, escorts and events (owner, 14 Dec 2026, 09:05 with the corrections of 10:53 and 10:54):
+-- 1. normal quests, chain quests included, are accepted at once on every character (no wait);
+-- 2. every character sends QT on its own turn-in and records every squad member's turn-in;
+-- 3. an escort or event (probe, QuestieDB seed, or remembered) waits on every character until every squad member in
+--    the party has turned in the quest before it (or has its window open, first quest of a chain); "Waiting for ...";
+--    then the leader sends GO and everyone with the window open accepts at once, the leader too; no timeout accept,
+--    after CHAIN_WAIT one line names who is missing;
+-- 4. a quest that raised QUEST_ACCEPT_CONFIRM is remembered (account data) with one line;
+-- 5. a follower that still has the quest before it when the leader starts the event by hand gets "Turn in X first ...".
+-- Squads of three and five, every turn-in order, a late one, a closed window, Shift, a stranger, non-member messages.
 local dir = (arg[0]:match("^(.*)/[^/]+$") or ".")
 local H = dofile(dir .. "/harness.lua")
 local Mock = dofile(dir .. "/wowmock.lua")
@@ -83,7 +83,8 @@ local function reset(S)
   for _, W in ipairs(S.chars) do
     local AU = W.AU
     AU.leaderQuests, AU.turnIns, AU.lastTurnIn, AU.waiting, AU.asked, AU.lastNotice = {}, {}, nil, nil, {}, nil
-    AU.escortOffer, AU.confirmSeen, AU.detailOpen, AU.pending = nil, nil, nil, {}
+    AU.escort, AU.opened, AU.lastGo, AU.chainOffer, AU.leaderStart = nil, {}, nil, nil, nil
+    AU.confirmSeen, AU.detailOpen, AU.pending = nil, nil, {}
     W.did, W.onScreen, W.sounds, W.chat = {}, {}, 0, {}
     W.qid = nil; W.timers = {}
     W.mods.shift = false
@@ -103,6 +104,7 @@ local function turnInAndOffer(S, W, prev, next)
   W.fire("QUEST_DETAIL")
   deliver(S)
 end
+local function gos(W, id) local n = 0; for _, m in ipairs(W.sent) do if m.msg == "GO|" .. id then n = n + 1 end end return n end
 local function onScreen(W, text) for _, t in ipairs(W.onScreen) do if t == text then return true end end return false end
 local function chatHas(W, text) for _, t in ipairs(W.chat) do if tostring(t):find(text, 1, true) then return true end end return false end
 local function perms(a)
@@ -121,27 +123,49 @@ local function perms(a)
   return out
 end
 
--- ------------------------------------------------------------------ every turn-in order, three and five members
+-- ------------------------------------------------------------------ a normal chain quest: accepted at once
+for _, names in ipairs({ { "Dorin", "Anna", "Bo" }, { "Rip", "Rup", "Rap", "Rep", "Rop" } }) do
+  local S = squad(names)
+  for _, order in ipairs({ names, { names[2], names[1], names[3] }, { names[3], names[2], names[1] } }) do
+    reset(S)
+    local quested = false
+    for _, n in ipairs(order) do
+      local W = S.by[n]
+      turnInAndOffer(S, W, 1000, 1001)
+      if W == S.L then
+        H.ok(accepted(S.L, 1001), #names .. ": the leader accepts the next chain quest at once")
+        leaderList(S, 1001); quested = true
+        for _, X in ipairs(S.chars) do
+          if X ~= S.L and X.AU.detailOpen == 1001 then H.ok(accepted(X, 1001), X.me .. ": window open, the leader took it: accepted") end
+        end
+      elseif quested then
+        H.ok(accepted(W, 1001), #names .. ": " .. W.me .. " accepts at once (the leader has it), no wait")
+      end
+      H.ok(not onScreen(W, "Waiting for"), W.me .. ": no wait line for a normal chain quest")
+      tick(S, 1)
+    end
+    for i = 4, #names do turnInAndOffer(S, S.chars[i], 1000, 1001) end
+    for _, X in ipairs(S.chars) do H.ok(accepted(X, 1001), #names .. ", order " .. table.concat(order, ">") .. ": " .. X.me .. " has it") end
+    H.eq(gos(S.L, 1001), 0, "no GO for a normal quest")
+  end
+end
+
+-- ------------------------------------------------------------------ an event in every turn-in order, three and five
 local function everyOrder(names)
   local S = squad(names)
-  local base = 20000
+  S.escortTag = {}
   local nOk = 0
   for pi, order in ipairs(perms(names)) do
     reset(S)
-    local prev, next = base + pi * 2, base + pi * 2 + 1
+    local prev, next = 20000 + pi * 2, 20000 + pi * 2 + 1
+    S.escortTag[next] = true
     for _, W in ipairs(S.chars) do W.inLog[prev] = "Quest " .. prev end
-    local turned = 0
-    local early = nil
+    local bad = nil
     for k, name in ipairs(order) do
       local W = S.by[name]
       turnInAndOffer(S, W, prev, next)
-      turned = turned + 1
-      if accepted(S.L, next) and not S.L.quested then S.L.quested = true; leaderList(S, next) end
-      for _, X in ipairs(S.chars) do
-        if turned < #names and accepted(X, next) then early = early or (X.me .. " after " .. k .. " turn-ins") end
-      end
       if k < #names then
-        -- the one who just turned in waits and names who is left
+        for _, X in ipairs(S.chars) do if accepted(X, next) then bad = bad or (X.me .. " accepted after " .. k .. " turn-ins") end end
         local left = {}
         for _, n in ipairs(names) do
           local done = false
@@ -149,71 +173,87 @@ local function everyOrder(names)
           if not done then left[#left + 1] = n end
         end
         if not onScreen(W, "Waiting for " .. table.concat(left, ", ") .. " to turn in.") then
-          early = early or (name .. " showed no wait line for " .. table.concat(left, ", ") .. " (" .. tostring(W.onScreen[#W.onScreen]) .. ")")
+          bad = bad or (name .. " showed no wait line for " .. table.concat(left, ", ") .. " (" .. tostring(W.onScreen[#W.onScreen]) .. ")")
         end
       end
       tick(S, 1)
     end
-    S.L.quested = nil
-    local all = true
-    for _, X in ipairs(S.chars) do if not accepted(X, next) then all = false; early = early or (X.me .. " never accepted " .. next) end end
-    if not early and all then nOk = nOk + 1 else H.ok(false, #names .. " members, order " .. table.concat(order, ">") .. ": " .. tostring(early)) end
+    for _, X in ipairs(S.chars) do if not accepted(X, next) then bad = bad or (X.me .. " did not accept on GO") end end
+    if gos(S.L, next) ~= 1 then bad = bad or ("the leader sent GO " .. gos(S.L, next) .. " times") end
+    for i = 2, #names do if gos(S.chars[i], next) > 0 then bad = bad or (S.chars[i].me .. " (a follower) sent GO") end end
+    if not bad then nOk = nOk + 1 else H.ok(false, #names .. " members, order " .. table.concat(order, ">") .. ": " .. bad) end
   end
-  H.eq(nOk, #perms(names), #names .. " members: every turn-in order – no one accepts before all turned in, then everyone does")
-  return S
+  H.eq(nOk, #perms(names), #names .. " members, every turn-in order: no one accepts the event before all turned in, then all on one GO")
 end
 everyOrder({ "Dorin", "Anna", "Bo" })
-local S5 = everyOrder({ "Rip", "Rup", "Rap", "Rep", "Rop" })
+everyOrder({ "Rip", "Rup", "Rap", "Rep", "Rop" })
 
--- ------------------------------------------------------------------ the last one is late: the timeout
+-- ------------------------------------------------------------------ a late member: a line after 20 s, no timeout accept
 do
   local S = squad({ "Dorin", "Anna", "Bo" })
+  S.escortTag = { [3001] = true }
   reset(S)
   local L, A, B = S.by.Dorin, S.by.Anna, S.by.Bo
   B.inLog[3000] = "Quest 3000"
   turnInAndOffer(S, L, 3000, 3001); tick(S, 1)
   turnInAndOffer(S, A, 3000, 3001)
-  H.ok(onScreen(A, "Waiting for Bo to turn in."), "follower: Waiting for Bo to turn in.")
-  H.ok(not accepted(L, 3001) and not accepted(A, 3001), "Bo is late: nobody accepts yet")
+  H.ok(onScreen(A, "Waiting for Bo to turn in.") and onScreen(L, "Waiting for Bo to turn in."), "leader and follower: Waiting for Bo to turn in.")
   tick(S, 10); L.flush(); A.flush()
   H.ok(not accepted(L, 3001) and not accepted(A, 3001), "after 10 s: still waiting")
-  tick(S, 11); L.flush()
-  H.ok(accepted(L, 3001), "leader: after CHAIN_WAIT it accepts")
-  leaderList(S, 3001)
-  A.flush()
-  H.ok(accepted(A, 3001), "follower: its own wait timed out too and the leader has it: accepted")
-  H.ok(not accepted(B, 3001), "Bo never turned in: nothing on Bo")
+  tick(S, 11); L.flush(); A.flush()
+  local slow = "Bo hasn't turned in Quest 3000 yet – Quest 3001 starts when everyone has."
+  H.eq(L.AU.lastNotice, slow, "after 20 s the leader names who is missing")
+  H.ok(onScreen(A, slow), "… and the follower too")
+  H.ok(not accepted(L, 3001) and not accepted(A, 3001), "no timeout accept: still waiting")
+  tick(S, 60); L.flush(); A.flush()
+  H.ok(not accepted(L, 3001) and not accepted(A, 3001), "a minute later: still waiting while the windows are open")
+  turnInAndOffer(S, B, 3000, 3001)
+  H.ok(accepted(L, 3001) and accepted(A, 3001) and accepted(B, 3001), "Bo turned in: everyone accepts at once")
 end
 
--- ------------------------------------------------------------------ an escort: no one accepts; the leader clicks
-for _, names in ipairs({ { "Dorin", "Anna", "Bo" }, { "Rip", "Rup", "Rap", "Rep", "Rop" } }) do
-  local S = squad(names)
-  S.escortTag = { [4001] = true }
-  for _, order in ipairs({ { 1, 2, 3 }, { 3, 2, 1 }, { 2, 1, 3 } }) do
-    reset(S)
-    for _, i in ipairs(order) do turnInAndOffer(S, S.chars[i], 4000, 4001); tick(S, 1) end
-    for i = 4, #names do turnInAndOffer(S, S.chars[i], 4000, 4001); tick(S, 1) end
-    for _, X in ipairs(S.chars) do H.ok(not accepted(X, 4001), #names .. ": " .. X.me .. " never accepts the escort by itself") end
-    local line = "Everyone has turned in, accept Quest 4001 now."
-    H.eq(S.L.AU.lastNotice, line, #names .. ", order " .. table.concat(order, ",") .. ": the leader's ready line")
-    H.ok(chatHas(S.L, line), "… in the leader's chat")
-    H.eq(S.L.sounds, 1, "… with one sound")
-    for i = 2, #names do H.ok(not chatHas(S.chars[i], "Everyone has turned in"), "no ready line on a follower") end
-    -- the window fires again (the leader's list arrives): no second line or sound
-    S.L.fire("QUEST_DETAIL"); deliver(S)
-    H.eq(S.L.sounds, 1, "a second QUEST_DETAIL: no second sound")
-    -- the leader clicks Accept; the followers join through QUEST_ACCEPT_CONFIRM
-    S.L.fire("QUEST_ACCEPTED", 4001); deliver(S)
-    for i = 2, #names do
-      local F = S.chars[i]
-      F.fire("QUEST_ACCEPT_CONFIRM", S.L.me, "Quest 4001")
-      H.ok(confirmed(F), F.me .. " joins through QUEST_ACCEPT_CONFIRM")
-      H.ok(not chatHas(F, "Turn in"), F.me .. " turned in: no 'Turn in first' line")
-    end
-  end
+-- ------------------------------------------------------------------ the first quest of a chain: every window open
+do
+  local S = squad({ "Dorin", "Anna", "Bo" })
+  S.escortTag = { [8001] = true }
+  reset(S)
+  local L, A, B = S.by.Dorin, S.by.Anna, S.by.Bo
+  local function open(W) W.qid = 8001; W.fire("QUEST_DETAIL"); deliver(S) end
+  open(A)
+  H.ok(onScreen(A, "Waiting for Dorin, Bo to open Quest 8001."), "no turn-in before it: waiting for the others to open it")
+  open(L)
+  H.ok(onScreen(L, "Waiting for Bo to open Quest 8001."), "leader: waiting for Bo")
+  H.ok(not accepted(L, 8001) and not accepted(A, 8001), "not yet")
+  open(B)
+  H.ok(accepted(L, 8001) and accepted(A, 8001) and accepted(B, 8001), "all three opened it: accepted together on GO")
 end
 
--- ------------------------------------------------------------------ the leader starts the escort before Bo turned in
+-- ------------------------------------------------------------------ one window closed: that one joins by the confirm
+do
+  local S = squad({ "Dorin", "Anna", "Bo" })
+  S.escortTag = { [6001] = true }
+  reset(S)
+  local L, A, B = S.by.Dorin, S.by.Anna, S.by.Bo
+  turnInAndOffer(S, A, 6000, 6001); tick(S, 1)
+  A.fire("QUEST_FINISHED") -- Anna closes the window
+  turnInAndOffer(S, L, 6000, 6001); tick(S, 1)
+  turnInAndOffer(S, B, 6000, 6001)
+  H.ok(accepted(L, 6001) and accepted(B, 6001), "Anna turned in (closed window): the others start on GO")
+  H.ok(not accepted(A, 6001), "Anna's window is closed: nothing accepted there")
+  A.did = {}; A.fire("QUEST_ACCEPT_CONFIRM", "Dorin", "Quest 6001")
+  H.ok(confirmed(A), "Anna joins through QUEST_ACCEPT_CONFIRM (Shared quests)")
+  -- Shift held on a follower when GO arrives: skipped there
+  S.escortTag[6101] = true
+  reset(S)
+  turnInAndOffer(S, L, 6100, 6101); tick(S, 1)
+  turnInAndOffer(S, A, 6100, 6101); tick(S, 1)
+  A.mods.shift = true
+  turnInAndOffer(S, B, 6100, 6101)
+  A.mods.shift = false
+  H.ok(accepted(L, 6101) and accepted(B, 6101), "GO: Dorin and Bo accept")
+  H.ok(not accepted(A, 6101), "Shift held on Anna: skipped")
+end
+
+-- ------------------------------------------------------------------ the leader starts the event by hand before Bo
 do
   local S = squad({ "Dorin", "Anna", "Bo" })
   S.escortTag = { [4101] = true }
@@ -222,102 +262,89 @@ do
   B.inLog[4100] = "The Missing Notes"
   turnInAndOffer(S, A, 4100, 4101); tick(S, 1)
   turnInAndOffer(S, L, 4100, 4101)
-  H.ok(onScreen(L, "Waiting for Bo to turn in."), "leader: waiting for Bo (escort)")
-  tick(S, 21); L.flush(); deliver(S)
-  H.ok(L.AU.lastNotice:find("^Stopped waiting for Bo"), "timeout: the leader is told: " .. tostring(L.AU.lastNotice))
-  H.ok(not accepted(L, 4101), "… and still does not accept it")
-  L.fire("QUEST_ACCEPTED", 4101); deliver(S) -- the leader clicks Accept anyway
+  H.ok(not accepted(L, 4101), "the leader waits for Bo")
+  L.fire("QUEST_ACCEPTED", 4101); deliver(S) -- the leader clicks Accept by hand
   H.ok(chatHas(B, "Turn in The Missing Notes first, then ask the leader to restart or share"), "Bo: Turn in X first, then ask the leader to restart or share")
   H.ok(not chatHas(A, "Turn in"), "Anna turned in: no line")
-  H.ok(B.AU.knownEscort(4101), "Bo remembers 4101 as an escort")
 end
 
--- ------------------------------------------------------------------ remembered escorts: QUEST_ACCEPT_CONFIRM after an accept
+-- ------------------------------------------------------------------ remembered events (QUEST_ACCEPT_CONFIRM), the seed
 do
   local S = squad({ "Dorin", "Anna", "Bo" })
   reset(S)
   local L, A, B = S.by.Dorin, S.by.Anna, S.by.Bo
-  -- 5101 has no tag: a normal chain quest, everyone accepts it once all turned in
-  for _, W in ipairs({ L, A, B }) do turnInAndOffer(S, W, 5100, 5101); tick(S, 1) end
-  H.ok(accepted(L, 5101), "an untagged chain quest: the leader accepts it once all turned in")
-  -- the game starts it as an event: the followers get QUEST_ACCEPT_CONFIRM, join, and learn its id
-  for _, F in ipairs({ A, B }) do
-    F.did = {}
-    F.fire("QUEST_ACCEPT_CONFIRM", "Dorin", "Quest 5101")
-    H.ok(confirmed(F), F.me .. " joins")
-    F.inLog[5101] = "Quest 5101"
-    F.fire("QUEST_ACCEPTED", 5101); deliver(S)
-    H.ok(F.AU.knownEscort(5101), F.me .. " remembers 5101 as an escort/event")
-  end
-  H.ok(L.AU.knownEscort(5101), "the leader learns it from QX")
-  H.ok(L.ns.Core.db.escortQuests and L.ns.Core.db.escortQuests[5101], "saved account-wide (SavedVariables)")
-  -- next time 5101 is offered after its chain: nobody accepts it, the leader gets the ready line
+  B.inLog[5100] = "Quest 5100"
+  -- 5101 is not known: a normal quest, accepted at once by those who turned in
+  turnInAndOffer(S, L, 5100, 5101)
+  H.ok(accepted(L, 5101), "an unknown quest: the leader accepts it at once")
+  L.fire("QUEST_ACCEPTED", 5101); leaderList(S, 5101); deliver(S)
+  -- the game starts it as an event: Anna gets QUEST_ACCEPT_CONFIRM, joins, and learns its id
+  A.did = {}
+  A.fire("QUEST_ACCEPT_CONFIRM", "Dorin", "Quest 5101")
+  H.ok(confirmed(A), "Anna joins")
+  A.inLog[5101] = "Quest 5101"
+  A.fire("QUEST_ACCEPTED", 5101); deliver(S)
+  H.ok(A.AU.knownEscort(5101), "Anna remembers 5101 as an event")
+  H.ok(chatHas(A, "Quest 5101 starts an event, WoWBoxer will wait for the squad next time."), "one line says so")
+  H.ok(L.AU.knownEscort(5101) and B.AU.knownEscort(5101), "the others learn it from QX")
+  H.ok(L.ns.Core.db.escortQuests and L.ns.Core.db.escortQuests[5101], "saved in account data (SavedVariables)")
+  H.ok(chatHas(B, "Turn in Quest 5100 first, then ask the leader to restart or share"), "Bo still has 5100: told once it is known as an event")
+  -- next time 5101 waits for the squad and starts on GO
   reset(S)
   for _, W in ipairs({ L, A, B }) do W.inLog[5101] = nil end
-  for _, W in ipairs({ B, A, L }) do turnInAndOffer(S, W, 5100, 5101); tick(S, 1) end
-  for _, W in ipairs({ L, A, B }) do H.ok(not accepted(W, 5101), W.me .. ": a remembered escort is not accepted by itself") end
-  H.eq(L.AU.lastNotice, "Everyone has turned in, accept Quest 5101 now.", "the leader's ready line for a remembered escort")
-  -- a stranger's QX is not data we take
-  A.fire("CHAT_MSG_ADDON", "WBXA", "QX|5200", "PARTY", "Stranger")
-  H.ok(not A.AU.knownEscort(5200), "QX from a non-member: ignored")
+  turnInAndOffer(S, B, 5100, 5101); tick(S, 1)
+  turnInAndOffer(S, L, 5100, 5101); tick(S, 1)
+  H.ok(not accepted(L, 5101) and not accepted(B, 5101), "a remembered event: nobody accepts before all turned in")
+  turnInAndOffer(S, A, 5100, 5101)
+  H.ok(accepted(L, 5101) and accepted(A, 5101) and accepted(B, 5101), "… then all on GO")
+  -- QuestieDB's party-accept flag (read in game when it is installed) and The Missing Diplomat count without a tag
+  H.eq(L.ns.Compat.escortSource(219), nil, "no QuestieDB: Missing In Action (219) is not known")
+  local flags = { [219] = 2, [28] = 10, [8353] = 2, [5555] = 8 }
+  L.env.LibQuestieDB = { Quest = {
+    questFlags = function(q) return flags[q] end,
+    requiredClasses = function(q) return q == 28 and 1024 or nil end,
+    specialFlags = function(q) return q == 8353 and 1 or 2 end } }
+  H.eq(L.ns.Compat.escortSource(219), "questie", "QuestieDB installed: Missing In Action (party-accept flag) is an escort")
+  H.eq(L.ns.Compat.escortSource(28), nil, "a class quest with the flag (Trial of the Lake): not waited for")
+  H.eq(L.ns.Compat.escortSource(8353), nil, "a repeatable quest with the flag: not waited for")
+  H.eq(L.ns.Compat.escortSource(5555), nil, "other flags only: not an escort")
+  L.env.LibQuestieDB = { Quest = { questFlags = function() error("broken") end } }
+  H.eq(L.ns.Compat.escortSource(219), nil, "a QuestieDB error: ignored")
+  L.env.LibQuestieDB = nil
+  H.eq(L.ns.Compat.escortSource(1447), "list", "The Missing Diplomat: on the event list")
+  H.eq(L.ns.Compat.escortSource(94927), "list", "Dunston Checks Out (Forever, from the guides): on the event list")
   -- the diagnose carries the probe and the remembered ids [AFKLAR]
   local d = L.ns.Core.selftest(true)
   H.ok(type(d.auto.escort) == "table" and d.auto.escort.afklar and d.auto.escort.api, "diagnose: escort probe [AFKLAR]")
-  H.eq(d.auto.escort.known and d.auto.escort.known[1], 5101, "diagnose: remembered escorts")
+  H.eq(d.auto.escort.api.QuestieDB, false, "diagnose: whether QuestieDB answers")
+  H.eq(d.auto.escort.known and d.auto.escort.known[1], 5101, "diagnose: remembered events")
 end
 
--- ------------------------------------------------------------------ closed window, Shift held, a quest opened later
-do
-  local S = squad({ "Dorin", "Anna", "Bo" })
-  local L, A, B = S.by.Dorin, S.by.Anna, S.by.Bo
-  -- Anna closes the window while waiting: the last QT accepts nothing later
-  reset(S)
-  turnInAndOffer(S, L, 6000, 6001); tick(S, 1)
-  leaderList(S, 6001)
-  turnInAndOffer(S, A, 6000, 6001)
-  A.fire("QUEST_FINISHED")
-  turnInAndOffer(S, B, 6000, 6001)
-  H.ok(not accepted(A, 6001), "follower closed the window: nothing accepted later")
-  H.ok(accepted(B, 6001), "Bo (last, the leader has it): accepted")
-  -- Shift held on the follower when the last turn-in arrives
-  reset(S)
-  turnInAndOffer(S, L, 6100, 6101); leaderList(S, 6101); tick(S, 1)
-  turnInAndOffer(S, A, 6100, 6101)
-  A.mods.shift = true
-  turnInAndOffer(S, B, 6100, 6101)
-  A.mods.shift = false
-  H.ok(not accepted(A, 6101), "Shift held on the follower: skipped")
-  -- a quest opened later than CHAIN_WINDOW after the turn-in is not a chain offer
-  reset(S)
-  A.qid = 6200; A.fire("QUEST_COMPLETE"); A.fire("QUEST_FINISHED"); deliver(S)
-  tick(S, 30)
-  leaderList(S, 6201)
-  A.qid = 6201; A.fire("QUEST_DETAIL")
-  H.ok(accepted(A, 6201), "a quest opened 30 s after the turn-in: accepted at once (the leader has it)")
-end
-
--- ------------------------------------------------------------------ a stranger in the party; QT from non-members
+-- ------------------------------------------------------------------ a stranger in the party; messages from non-members
 do
   local S = squad({ "Dorin", "Anna", "Bo" }, "Zed")
+  S.escortTag = { [7001] = true }
   reset(S)
   local L, A, B = S.by.Dorin, S.by.Anna, S.by.Bo
   turnInAndOffer(S, A, 7000, 7001)
   H.ok(onScreen(A, "Waiting for Dorin, Bo to turn in."), "a stranger in the party is not waited for")
-  A.fire("CHAT_MSG_ADDON", "WBXA", "QT|7000", "PARTY", "Zed")
-  A.fire("CHAT_MSG_ADDON", "WBXA", "QT|7000", "PARTY", "Stranger")
+  for _, from in ipairs({ "Zed", "Stranger" }) do
+    A.fire("CHAT_MSG_ADDON", "WBXA", "QT|7000", "PARTY", from)
+    A.fire("CHAT_MSG_ADDON", "WBXA", "GO|7001", "PARTY", from)
+    A.fire("CHAT_MSG_ADDON", "WBXA", "QX|7200", "PARTY", from)
+  end
   H.ok(not (A.AU.turnIns[7000] and (A.AU.turnIns[7000].Zed or A.AU.turnIns[7000].Stranger)), "QT from non-members: not recorded")
-  H.ok(not accepted(A, 7001), "… and does not end the wait")
+  H.ok(not accepted(A, 7001), "GO from non-members: ignored")
+  H.ok(not A.AU.knownEscort(7200), "QX from non-members: ignored")
+  A.fire("CHAT_MSG_ADDON", "WBXA", "GO|7001", "PARTY", "Bo")
+  H.ok(not accepted(A, 7001), "GO from a follower (not the leader): ignored")
   turnInAndOffer(S, B, 7000, 7001)
   turnInAndOffer(S, L, 7000, 7001)
-  H.ok(accepted(L, 7001), "the squad turned in: the leader accepts")
-  leaderList(S, 7001)
-  H.ok(accepted(A, 7001) and accepted(B, 7001), "… and the followers with it")
-  -- every character sends QT, the leader too, and every character records it
+  H.ok(accepted(L, 7001) and accepted(A, 7001) and accepted(B, 7001), "the squad (not Zed) turned in: everyone accepts")
   H.ok(A.AU.turnIns[7000] and A.AU.turnIns[7000].Dorin and A.AU.turnIns[7000].Bo, "a follower records the leader's and the other follower's turn-ins")
   local n = 0
   for _, m in ipairs(L.sent) do if m.msg == "QT|7000" then n = n + 1 end end
   H.eq(n, 1, "the leader sends QT once")
 end
-local _ = S5
 
 os.exit(H.report("chain quests (14 Dec)") and 0 or 1)

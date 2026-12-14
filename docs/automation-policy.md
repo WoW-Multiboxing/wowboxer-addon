@@ -84,20 +84,27 @@ the boring parts (invites, quests, dialogs, vendor, loot) with WoW's own addon A
      - Defaults keep the old behaviour: nothing stored = Off + Shared off; the old tick on reads as Leader and
        followers + Shared on, off as Off + Shared off (read until either option is first set). Share strings and the
        settings list carry the choice (`qg`) and still read the old `quests` key.
-   - **Chain quests wait for the squad** (leader and followers alike; owner, 14 Dec 2026): every character sends the
-     data-only message `QT|questID` on its own turn-in and records the turn-ins of every squad member in the party.
-     A quest the NPC offers right after this character's turn-in (within 5 s) is not accepted until every squad
-     member in the party has turned in the same quest, at most about 20 s, with a line on screen: "Waiting for Rup,
-     Rap to turn in." (Rup's log 23 Nov 2026: the leader started The Missing Diplomat before the followers had
-     turned in; 14 Dec 2026: follower 1 did the same to follower 2.)
-   - **Escorts and events** are accepted by no one by itself, the leader included. Detected by a `Compat` probe
-     (quest tag 84, `C_QuestLog` tag/type, known event IDs such as 1447 The Missing Diplomat) or because the quest ID
-     once started a `QUEST_ACCEPT_CONFIRM` (remembered account-wide in `escortQuests`, shared with the squad as
-     `QX|questID`). When every squad member has turned in, the leader gets "Everyone has turned in, accept X now."
-     with the warning sound and clicks Accept; the followers join through `QUEST_ACCEPT_CONFIRM` (Shared quests).
-     A follower that still has the previous quest when the leader starts it (`QE`) gets "Turn in X first, then ask
-     the leader to restart or share." [AFKLAR: which probe answers on Forever and Era while the quest is still in
-     the quest giver's window – `diag.auto.escort`, `diag.auto.questTag`.]
+   - **Chain quests are accepted at once** like every other quest (owner, 14 Dec 2026, corrections 10:53/10:54):
+     turn in automatically, always; accept automatically and at once, always – except escorts and events.
+   - **Escorts and events start together.** Every character sends the data-only message `QT|questID` on its own
+     turn-in and records the turn-ins of every squad member in the party. An escort or event – detected by a
+     `Compat` probe (quest tag 84, `C_QuestLog` tag/type, known event IDs such as 1447 The Missing Diplomat and the Forever escorts the RXP guides name, e.g. 94927
+     Dunston Checks Out), by
+     QuestieDB's quest flags when it is installed (the cmangos flag `QUEST_FLAGS_PARTY_ACCEPT`, read in game through
+     `LibQuestieDB.Quest.questFlags`; nothing copied), or because the quest ID once raised a `QUEST_ACCEPT_CONFIRM` (remembered in account
+     data `escortQuests`, shared with the squad as `QX|questID`, with one line: "X starts an event, WoWBoxer will
+     wait for the squad next time.") – is accepted by no character until every squad member in the party has turned
+     in the quest before it, or has the new quest's window open when it is the first quest of a chain (`QO|questID`).
+     Each character shows "Waiting for Rap to turn in." Then the leader sends `GO|questID` and every character with
+     that window open accepts it at once, the leader included; one without the window open joins through
+     `QUEST_ACCEPT_CONFIRM` (Shared quests). No timeout accept: after about 20 s the line says "Rap hasn't turned in X
+     yet – Y starts when everyone has." and the wait goes on while the windows are open. GO only from the leader,
+     every message only from squad members in the party. Quest givers, Shared quests and Shift still apply.
+     (Rup's log 23 Nov 2026: the leader started The Missing Diplomat before the followers had turned in.)
+   - A follower that still has the quest before it when the leader starts an event by hand (`QE`) gets "Turn in X
+     first, then ask the leader to restart or share." [AFKLAR: which probe answers on Forever and Era while the quest
+     is still in the quest giver's window, and which QuestieDB-flagged IDs raise `QUEST_ACCEPT_CONFIRM` – `diag.auto.escort`,
+     `diag.auto.questTag`.]
    - Never a quest that is already in the quest log.
    - Auto-share quests the leader accepts (`QuestLogPushQuest`).
    - Auto-turn-in and complete (`CompleteQuest`, `GetQuestReward`). If there is a choice of reward, pick by rule:
