@@ -73,6 +73,12 @@ the boring parts (invites, quests, dialogs, vendor, loot) with WoW's own addon A
    - **Auto-invite:** the leader invites squad members who come online or are not in the group. This is an option;
      today it is a key press.
    - [AFKLAR: `C_PartyInfo.InviteUnit` without a key press on Forever.]
+   - **Loot method** (owner, 14 Dec 2026; a dropdown inside the *Invite the squad* card, off by default, *Free for all*
+     when turned on; every method can be picked): the leader, when it leads the group, sets that loot method
+     (`SetLootMethod` / `C_PartyInfo.SetLootMethod`, master looter = the leader) when the group forms or changes, when
+     the leader changes and when the choice changes. Only in a group of squad members, never in combat (right after
+     it), never on a follower; a method set by hand is not fought back until the group changes. One chat line.
+     [AFKLAR: the loot method API on Forever – `diag.auto.api.loot`.]
 2. **Quests:**
    - Two options (owner, 25 Nov 2026; before that one tick *Accept quests* did both):
      - **Quest givers** (NPCs), a dropdown: *Leader takes, squad hands in first* (the main mode and the default

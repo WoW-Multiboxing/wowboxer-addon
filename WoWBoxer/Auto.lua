@@ -24,6 +24,9 @@ local function now() return (G.GetTime and G.GetTime()) or 0 end
 AU.OPTIONS = {
   { "invite", "Accept invites", "Accepts a group invite from a squad member." },
   { "autoInvite", "Invite the squad", "Leader: invites squad members who are not in the group (now and then, while you lead)." },
+  -- owner, 14 Dec 2026: a dropdown inside the Invite the squad card; off by default, Free for all when turned on
+  { "lootMethod", "Loot method", "Leader: sets the group's loot method to your choice when the group forms or changes (squad-only groups).",
+    nil, nil, "autoInvite", modes = "loot" },
   -- Quest givers + Shared quests replace the single "Accept quests" tick (owner, 25 Nov 2026; settings.auto.quests is
   -- read until either one is first set: on = Leader and followers + Shared quests on, off = Off + Shared quests off)
   { "questGivers", "Quest givers", "Quest givers (NPCs): everyone hands in, then the leader takes and shares; or everyone accepts, followers only, or off.", modes = "questGivers" },
@@ -79,6 +82,16 @@ AU.QG_MODES = {
   { "followers", "Followers only", "You pick quests on the leader; followers accept the leader's quests." },
   { "off", "Off", "Nothing is accepted from quest givers." },
 }
+--- Loot method: {value, label, line}. Stored as settings.auto.lootMethod ("off" or nil = off).
+AU.LOOT_MODES = {
+  { "off", "Loot: off", "You set the loot method yourself." },
+  { "freeforall", "Free for all", "Anyone loots anything." },
+  { "roundrobin", "Round robin", "Everyone loots in turn." },
+  { "group", "Group loot", "Everyone rolls on items of the loot threshold and better." },
+  { "needbeforegreed", "Need before greed", "Need first, then greed, on items of the threshold and better." },
+  { "master", "Master looter", "The leader loots items of the threshold and better and hands them out." },
+}
+AU.LOOT_DEFAULT = "freeforall"
 --- Auto greed: {value, label, line}. Stored as settings.auto.greed (on/off) + settings.auto.greedUpTo.
 AU.GREED_MODES = {
   { "off", "Off", "You roll yourself." },
@@ -92,6 +105,7 @@ AU.MODES = {
   abandon = { list = AU.ABANDON_MODES, get = function() return AU.abandonMode() end, set = function(v) return AU.setAbandonMode(v) end },
   questGivers = { list = AU.QG_MODES, get = function() return AU.questGiverMode() end, set = function(v) return AU.setQuestGivers(v) end },
   greed = { list = AU.GREED_MODES, get = function() return AU.greedMode() end, set = function(v) return AU.setGreedMode(v) end },
+  loot = { list = AU.LOOT_MODES, get = function() return AU.lootMode() end, set = function(v) return AU.setLootMode(v) end },
 }
 AU.GOLD_FLOOR = 10000     -- copper kept when repairing (1 gold)
 AU.TAXI_LIMIT = 20000     -- a synced flight costs at most 2 gold
@@ -107,6 +121,7 @@ end
 function AU.on(key)
   if key == "abandon" then return AU.abandonMode() == "auto" end
   if key == "questGivers" then return AU.questGiverMode() ~= "off" end
+  if key == "lootMethod" then return AU.lootMode() ~= "off" end
   local v = opts()[key]
   if v == nil and key == "questShared" then return opts().quests == true end -- the old Accept quests tick
   if v == nil then return AU.BY_KEY[key] and AU.BY_KEY[key][4] == true or false end
@@ -177,6 +192,17 @@ function AU.setGreedMode(v)
   o.greed, o.greedUpTo = true, v
   return true
 end
+local LOOT_OK = { freeforall = true, roundrobin = true, group = true, needbeforegreed = true, master = true }
+function AU.lootMode()
+  local v = opts().lootMethod
+  return LOOT_OK[v] and v or "off"
+end
+function AU.setLootMode(v)
+  if v ~= "off" and not LOOT_OK[v] then return false end
+  opts().lootMethod = v
+  if v ~= "off" and AU.lootSoon then AU.lootSoon("setting") end
+  return true
+end
 --- The highest quality greeded without a look at the item (smart = white, 1).
 function AU.greedUpTo()
   local m = AU.greedMode()
@@ -187,6 +213,11 @@ end
 --- set("questGivers", on/off): on keeps Followers only, else Leader and followers; off = Off. set("quests") is the old
 --- tick: both quest options.
 function AU.set(key, v)
+  if key == "lootMethod" then
+    if not v then return AU.setLootMode("off") end
+    if AU.lootMode() == "off" then return AU.setLootMode(AU.LOOT_DEFAULT) end
+    return true
+  end
   if key == "abandon" then
     if v then return AU.setAbandonMode("auto") end
     if AU.abandonMode() == "auto" then AU.setAbandonMode(AU.ABANDON_DEFAULT) end
@@ -218,7 +249,7 @@ function AU.setAll(v)
   AU.setQuestGivers(v and AU.QG_DEFAULT or "off")
 end
 --- WoWBoxer's recommendation (the owner, 30 Oct 2026): everything on except these three.
-AU.RECOMMENDED_OFF = { abandon = true, questAny = true, restock = true, autoEquip = true, greed = true, flyLeader = true, reviveTogether = true }
+AU.RECOMMENDED_OFF = { abandon = true, questAny = true, restock = true, autoEquip = true, greed = true, flyLeader = true, reviveTogether = true, lootMethod = true }
 function AU.defaults()
   for _, o in ipairs(AU.OPTIONS) do AU.set(o[1], not AU.RECOMMENDED_OFF[o[1]]) end
   AU.setAbandonMode(AU.ABANDON_DEFAULT)
@@ -583,6 +614,72 @@ function AU.inviteMissing()
     end
   end
   return n
+end
+
+-- ------------------------------------------------------------------ 1b. loot method (option lootMethod, owner 14 Dec 2026)
+-- The leader, when it leads the group, sets the loot method chosen on the Automation page (Free for all when the option
+-- is turned on) – when the group forms or changes, when the leader changes and when the choice changes. Only in a
+-- group of squad members (a stranger in the group: nothing changes), never in combat (after it). It does not fight a
+-- method the leader sets by hand: it only looks again on those events. Master looter: the leader is the looter.
+-- [AFKLAR: Forever – whether GetLootMethod / SetLootMethod (or C_PartyInfo's) exist and work; diag.auto.loot.]
+AU.LOOT_ENUM = { freeforall = 0, roundrobin = 1, master = 2, group = 3, needbeforegreed = 4 }
+AU.LOOT_RETRY = 30 -- seconds before the same method is tried again when the game did not take it
+AU.lootInfo = {}   -- diagnose: {want, had, ok, why, at}
+local function lootApi()
+  local P = G.C_PartyInfo
+  return (P and P.GetLootMethod) or G.GetLootMethod, (P and P.SetLootMethod) or G.SetLootMethod, (P and P.SetLootMethod) ~= nil
+end
+--- The group's loot method now as one of AU.LOOT_ENUM's names (the modern API returns a number), or nil.
+function AU.lootNow()
+  local get = lootApi()
+  if not get then return nil end
+  local ok, v = pcall(get)
+  v = ok and C().safe(v) or nil
+  if type(v) == "number" then for k, n in pairs(AU.LOOT_ENUM) do if n == v then return k end end return "other" end
+  return type(v) == "string" and v or nil
+end
+--- Squad members only in this group (this character, and others that are squad members in the party)?
+local function squadOnlyGroup()
+  local s, me = Core().me()
+  local inGroup = 1
+  for _, m in ipairs(s and s.members or {}) do if m ~= me and ns.Squad.unitOf(m) then inGroup = inGroup + 1 end end
+  local n = G.GetNumGroupMembers and tonumber(G.GetNumGroupMembers()) or 0
+  return n > 1 and n <= inGroup
+end
+function AU.applyLoot(why)
+  AU.lootPending = nil
+  local want = AU.lootMode()
+  if want == "off" or not AU.isLeader() or not C().inParty() then return false end
+  if not (G.UnitIsGroupLeader and C().safe(G.UnitIsGroupLeader("player"))) then return false end
+  local info = AU.lootInfo
+  local function note(ok, whyNot) info.want, info.ok, info.why, info.at, info.trigger = want, ok, whyNot, now(), why end
+  if not squadOnlyGroup() then note(false, "someone outside the squad is in the group"); return false end
+  local had = AU.lootNow()
+  info.had = had
+  if had == want then note(true, "already set"); return false end
+  local _, set, modern = lootApi()
+  if not set then note(false, "no loot method API"); return false end
+  if G.InCombatLockdown and G.InCombatLockdown() then AU.lootPending = true; note(false, "combat: after it"); return false end
+  if info.tried == want and info.triedAt and now() - info.triedAt < AU.LOOT_RETRY then return false end
+  info.tried, info.triedAt = want, now()
+  local me = want == "master" and C().playerName() or nil
+  local ok = modern and pcall(set, AU.LOOT_ENUM[want], me) or pcall(set, want, me)
+  note(ok, ok and nil or "error")
+  local after = G.C_Timer and G.C_Timer.After
+  local function took() if AU.lootNow() == want then info.tried, info.triedAt = nil, nil end end -- it took: no retry pause
+  if after then after(1, took) else took() end
+  if ok then
+    for _, m in ipairs(AU.LOOT_MODES) do if m[1] == want then AU.did("Loot method set to " .. m[2] .. ".") end end
+  end
+  return ok
+end
+--- Look again in a moment (several roster events become one look).
+function AU.lootSoon(why)
+  if AU.lootMode() == "off" or AU.lootQueued then return end
+  local after = G.C_Timer and G.C_Timer.After
+  if not after then return AU.applyLoot(why) end
+  AU.lootQueued = true
+  after(1, function() AU.lootQueued = nil; pcall(AU.applyLoot, why) end)
 end
 
 -- ------------------------------------------------------------------ 2. quests
@@ -2078,6 +2175,8 @@ function AU.probe()
     "UseContainerItem", "BuyMerchantItem" }) do r[p] = has(p) end
   r.afklar = "InviteUnit / TakeTaxiNode / AcceptQuest without a key press on Forever – check in the launch test"
   r.accept = C().acceptProbe() -- corpse delay, summon time left, popups [AFKLAR: Forever]
+  local get, set, modern = lootApi()
+  r.loot = { get = get ~= nil, set = set ~= nil, modern = modern, now = AU.lootNow(), mode = AU.lootMode(), last = AU.lootInfo } -- [AFKLAR: Forever]
   return r
 end
 
@@ -2087,7 +2186,7 @@ local EVENTS = { "CHAT_MSG_ADDON", "PARTY_INVITE_REQUEST", "QUEST_DETAIL", "QUES
   "QUEST_COMPLETE", "QUEST_FINISHED", "QUEST_GREETING", "GOSSIP_SHOW", "GOSSIP_CLOSED", "TAXIMAP_OPENED", "TAXIMAP_CLOSED", "RESURRECT_REQUEST",
   "CONFIRM_SUMMON", "LFG_ROLE_CHECK_SHOW", "MERCHANT_SHOW", "GROUP_ROSTER_UPDATE", "QUEST_REMOVED", "QUEST_TURNED_IN",
   "PLAYER_ALIVE", "PLAYER_UNGHOST", "PLAYER_REGEN_ENABLED", "CANCEL_SUMMON", "ADDON_ACTION_BLOCKED", "ADDON_ACTION_FORBIDDEN",
-  "LFG_ROLE_CHECK_ROLE_CHOSEN", "LFG_ROLE_CHECK_HIDE", "CORPSE_IN_RANGE", "CORPSE_OUT_OF_RANGE" }
+  "LFG_ROLE_CHECK_ROLE_CHOSEN", "LFG_ROLE_CHECK_HIDE", "CORPSE_IN_RANGE", "CORPSE_OUT_OF_RANGE", "PARTY_LEADER_CHANGED" }
 function AU.Init()
   local okM, errM = pcall(AU.migrateQuestGivers)
   if not okM then Core().log("error", "auto: Quest givers migration: " .. tostring(errM)) end
@@ -2147,7 +2246,8 @@ f:SetScript("OnEvent", function(_, event, a, b, c, d)
       if event == "PLAYER_UNGHOST" then AU.corpseInRange = false end
     elseif event == "CORPSE_IN_RANGE" then AU.corpseInRange = true; AU.reviveTry()
     elseif event == "CORPSE_OUT_OF_RANGE" then AU.corpseInRange = false
-    elseif event == "PLAYER_REGEN_ENABLED" then AU.attempt("summon"); AU.reviveTry()
+    elseif event == "PLAYER_REGEN_ENABLED" then AU.attempt("summon"); AU.reviveTry(); if AU.lootPending then AU.applyLoot("after combat") end
+    elseif event == "PARTY_LEADER_CHANGED" then AU.lootSoon("leader changed")
     elseif event == "CANCEL_SUMMON" then if AU.pending.summon and not AU.pending.summon.tried then AU.pending.summon = nil; Core().log("info", "auto: the summon was cancelled") end
     elseif event == "ADDON_ACTION_BLOCKED" or event == "ADDON_ACTION_FORBIDDEN" then AU.onBlocked(a, b)
     elseif event == "LFG_ROLE_CHECK_ROLE_CHOSEN" or event == "LFG_ROLE_CHECK_HIDE" then
@@ -2170,7 +2270,7 @@ f:SetScript("OnEvent", function(_, event, a, b, c, d)
     elseif event == "CONFIRM_SUMMON" then AU.onSummon()
     elseif event == "LFG_ROLE_CHECK_SHOW" then AU.onRoleCheck()
     elseif event == "MERCHANT_SHOW" then AU.onMerchant()
-    elseif event == "GROUP_ROSTER_UPDATE" then AU.verify("invite", true); AU.inviteMissing(); if AU.isLeader() then AU.sendQuestList() end
+    elseif event == "GROUP_ROSTER_UPDATE" then AU.verify("invite", true); AU.inviteMissing(); if AU.isLeader() then AU.sendQuestList(); AU.lootSoon("group changed") end
     end
   end)
   if not ok then Core().log("error", "auto " .. event .. ": " .. tostring(err)) end

@@ -131,7 +131,18 @@ function tab.build(p)
     c.key, c.opt = o[1], o
     c.line.wbxCopy = "data"
     local sub = subs[o[1]]
-    if sub then
+    if sub and sub.modes then
+      -- a small dropdown for a sub-option with choices (Loot method inside Invite the squad, owner 14 Dec 2026)
+      local mode = AU().MODES[sub.modes]
+      c.sub = W.dropdown(p, { width = 104,
+        values = function() local v = {}; for _, m in ipairs(mode.list) do v[#v + 1] = { m[1], m[2], m[3] } end return v end,
+        get = function() return mode.get() end,
+        set = function(v) ns.Draft.wrap(function() if mode.set(v) then ns.Core.log("info", "automation " .. sub[1] .. " " .. v) end end); UI.Refresh() end })
+      W.ddTip(c.sub, sub[2], function() return modesTip(sub) end)
+      c.sub.key, c.sub.isMode = sub[1], true
+      if themed then c.sub:SetPoint("RIGHT", c.card, "RIGHT", -44, 0)
+      else c.sub:SetPoint("TOPLEFT", 200 + col * 336, -34 - row * pitch) end
+    elseif sub then
       -- a small on/off button for the sub-option (Warning sound inside Follow warning)
       local names = sub[7] or { "Sound on", "Sound off" }
       c.sub = W.button(p, names[1], 72, 18, function()
@@ -210,7 +221,8 @@ function tab.refresh(p)
     c.line:SetText(text)
     if c.line.SetTextColor then if warnLine then c.line:SetTextColor(1, 0.45, 0.2) else c.line:SetTextColor(W.MUTED[1], W.MUTED[2], W.MUTED[3]) end end
     if c.own then c.own:SetShown(adv and true or false); c.own.Refresh() end
-    if c.sub then W.setLabel(c.sub, AU().on(c.sub.key) and c.sub.names[1] or c.sub.names[2]) end
+    if c.sub and c.sub.isMode then c.sub.Refresh()
+    elseif c.sub then W.setLabel(c.sub, AU().on(c.sub.key) and c.sub.names[1] or c.sub.names[2]) end
     local both = c.sub and c.own and adv
     if c.sub and c.card then
       -- Advanced: the row's own Accept from sits at the right, the sub-button left of it

@@ -98,6 +98,10 @@ ST.ITEMS = {
   { "qg", "Quest givers", function() return AU().questGiverMode() end,
     function(v) return AU().setQuestGivers(v) end,
     function(v) for _, m in ipairs(AU().QG_MODES) do if m[1] == v then return m[2] end end return v end },
+  -- Loot method (after "auto", which carries on/off): the full choice
+  { "lm", "Loot method", function() return AU().lootMode() end,
+    function(v) return AU().setLootMode(v) end,
+    function(v) for _, m in ipairs(AU().LOOT_MODES) do if m[1] == v then return m[2] end end return v end },
   -- Auto greed's threshold (after "auto", which carries on/off)
   { "grd", "Auto greed", function() return AU().greedMode() end,
     function(v) return AU().setGreedMode(v) end,

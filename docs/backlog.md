@@ -1,12 +1,13 @@
 # WoWBoxer addon – backlog
 
-## The owner: TEST BUILD 1.3.1-test.7 – Leader takes, squad hands in first (Forever, Rip/Rup/Rap, /reload all three)
+## The owner: TEST BUILD 1.3.1-test.7 – Leader takes, squad hands in first + Loot method (Forever, Rip/Rup/Rap, /reload all three)
 1. Riverglades II, Bolder'ok: talk to Dunston Willis on Rip → Rip hands in *An Ogre's Captive* and shows "Waiting for
    Rup, Rap to hand in at Dunston Willis." (with *Take quests now*).
 2. Talk to Dunston on Rup, then on Rap → each hands in by itself and takes nothing from Dunston.
 3. When Rap is done, Rip takes *Dunston Checks Out* (the escort) and anything else Dunston offers; Rup and Rap join
    without a click. Chat: one "Handed in An Ogre's Captive." per character, never "0".
-4. /reload all three → I read the logs. If OK, say **ship it**.
+4. On Rip: Automation → *Invite the squad* → Loot dropdown → *Free for all* (the group switches to it), then /reload all
+   three → I read the logs. If OK, say **ship it**.
 
 (test.6 – escorts waited for a GO – was replaced by test.7 on the owner's new quest flow of 14 Dec 15:38.)
 
