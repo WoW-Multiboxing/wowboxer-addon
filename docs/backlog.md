@@ -1,5 +1,12 @@
 # WoWBoxer addon – backlog
 
+## The owner: TEST BUILD 1.3.1-test.5 – chain quests wait on followers too; escorts (Forever, Rip/Rup/Rap)
+1. Riverglades II, Bolder'ok cave: do Dunston Willis's chain on all three up to *An Ogre's Captive* (Gronok's Key).
+2. Turn it in at Dunston a few seconds apart: Rup, then Rip, Rap last → Rup and Rip say "Waiting for Rap to turn in."
+3. After Rap: Rip gets "Everyone has turned in, accept Dunston Checks Out now." + sound → Rip clicks Accept → Rup and
+   Rap join by themselves. (If all three took it by themselves instead, the escort probe missed it – that's the test.)
+4. /reload all three → I read diag.auto.escort. If OK, say **ship it**.
+
 ## The owner: TEST BUILD 1.3.1-test.4 – #help 8 Dec (Yast, nameplate, pet, follow warning) on top of test.3 (/reload all three)
 1. Do the test.3 checklist below (Revive together, invite box) – test.4 contains it unchanged.
 2. Rup: `/wbx team on` → the chat line ends with the reason ("Shown while your squad is grouped.") and the team box shows.
