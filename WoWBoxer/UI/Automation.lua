@@ -182,7 +182,7 @@ function tab.build(p)
   W.primary(p.preset)
   p.preset:SetPoint("BOTTOMLEFT", 0, 2)
   p.defaults = W.button(p, "Default", 70, 24, function() AU().defaults(); ns.Core.log("info", "automation: default"); UI.Refresh() end,
-    "WoWBoxer's recommendation: everything on except Accept any quest, Restock reagents and Auto-equip. Quest givers: leader and followers. Abandon together asks.")
+    "WoWBoxer's recommendation: everything on except Accept any quest, Restock reagents and Auto-equip. Quest givers: Leader takes, squad hands in first. Abandon together asks.")
   p.defaults:SetPoint("LEFT", p.preset, "RIGHT", 8, 0)
   p.allOn = W.button(p, "All on", 70, 24, function() AU().setAll(true); UI.Refresh() end, "Turns every automation on.")
   p.allOn:SetPoint("LEFT", p.defaults, "RIGHT", 6, 0)

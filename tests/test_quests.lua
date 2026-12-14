@@ -79,22 +79,22 @@ do
   H.ok(s.auto.questGivers == "all" and s.auto.questShared == false and s.auto.quests == nil, "setting Shared quests keeps Quest givers from the old key")
   s.auto = { quests = false }
   AU.set("questGivers", true)
-  H.ok(s.auto.questGivers == "all" and s.auto.questShared == false, "Quest givers on from Off: Leader and followers; Shared quests stays off")
+  H.ok(s.auto.questGivers == "squad" and s.auto.questShared == false, "Quest givers on from Off: the main mode (Leader takes, squad hands in first); Shared quests stays off")
   AU.setQuestGivers("followers"); AU.set("questGivers", true)
   H.eq(AU.questGiverMode(), "followers", "on keeps Followers only")
   AU.set("questGivers", false)
   H.eq(AU.questGiverMode(), "off", "off = Off")
   H.eq(AU.setQuestGivers("bogus"), false, "an unknown value is refused")
   AU.set("quests", true)
-  H.ok(AU.questGiverMode() == "all" and AU.on("questShared"), "set(quests) (old) turns both on")
+  H.ok(AU.questGiverMode() == "squad" and AU.on("questShared"), "set(quests) (old) turns both on")
   AU.setAll(false); H.ok(AU.questGiverMode() == "off" and not AU.on("questShared"), "All off: both off")
-  AU.setAll(true); H.ok(AU.questGiverMode() == "all" and AU.on("questShared"), "All on: Leader and followers + Shared")
-  AU.setAll(false); AU.preset(); H.ok(AU.questGiverMode() == "all" and AU.on("questShared"), "Levelling preset: Leader and followers + Shared")
-  AU.setAll(false); AU.defaults(); H.ok(AU.questGiverMode() == "all" and AU.on("questShared") and not AU.on("questAny"), "Default: Leader and followers + Shared, not Accept any quest")
+  AU.setAll(true); H.ok(AU.questGiverMode() == "squad" and AU.on("questShared"), "All on: the main mode + Shared")
+  AU.setAll(false); AU.preset(); H.ok(AU.questGiverMode() == "squad" and AU.on("questShared"), "Levelling preset: the main mode + Shared")
+  AU.setAll(false); AU.defaults(); H.ok(AU.questGiverMode() == "squad" and AU.on("questShared") and not AU.on("questAny"), "Default: the main mode + Shared, not Accept any quest")
   -- share strings: old ones carry "quests", new ones the choice
   AU.setAll(false)
   H.ok(AU.import({ on = { "quests", "invite" }, from = "squad" }), "an old share string imports")
-  H.ok(AU.questGiverMode() == "all" and AU.on("questShared") and AU.on("invite"), "old string with quests: Leader and followers + Shared")
+  H.ok(AU.questGiverMode() == "squad" and AU.on("questShared") and AU.on("invite"), "old string with quests: the main mode + Shared")
   AU.import({ on = { "invite" }, from = "squad" })
   H.ok(AU.questGiverMode() == "off" and not AU.on("questShared"), "old string without quests: Off + Shared off")
   AU.setAll(false); AU.setQuestGivers("followers"); AU.set("questShared", true)
@@ -118,7 +118,7 @@ do
   for _, k in ipairs({ "auto", "qg" }) do ST.BY_KEY[k][4](t[k]) end
   H.ok(AU.questGiverMode() == "followers" and AU.on("questShared"), "settings text applied: Followers only + Shared")
   ST.BY_KEY.auto[4]("invite,quests")
-  H.ok(AU.questGiverMode() == "all" and AU.on("questShared"), "an old settings text with quests: Leader and followers + Shared")
+  H.ok(AU.questGiverMode() == "squad" and AU.on("questShared"), "an old settings text with quests: the main mode + Shared")
   H.eq(ST.BY_KEY.qg[4]("off") and AU.questGiverMode(), "off", "qg=off")
   -- the Automation page: Quest givers is a dropdown card, Shared quests a tick
   AU.setQuestGivers("all")
@@ -128,7 +128,7 @@ do
   if H.ok(card and card.dd, "Automation page: Quest givers is a dropdown") then
     H.eq(card.label:GetText(), "Quest givers", "its name")
     local vals = card.dd.opts.values()
-    H.eq(vals[1][2] .. "|" .. vals[2][2] .. "|" .. vals[3][2], "Leader and followers|Followers only|Off", "the three choices")
+    H.eq(vals[1][2] .. "|" .. vals[2][2] .. "|" .. vals[3][2] .. "|" .. vals[4][2], "Leader takes, squad hands in first|Leader and followers|Followers only|Off", "the four choices, the main mode first")
     H.eq(card.line:GetText(), "The leader takes every quest; followers accept the leader's quests.", "the line for Leader and followers")
     card.dd.select("followers")
     H.ok(AU.questGiverMode() == "followers" and card.line:GetText():find("You pick quests on the leader", 1, true), "choosing Followers only")
@@ -362,15 +362,15 @@ do
   F.sent = {}
   F.qid, F.questnpc = 1246, nil
   F.fire("QUEST_COMPLETE")
-  H.ok(sent(F, "QT|1246"), "follower: the turn-in is sent to the leader (QT|1246)")
+  H.ok(sent(F, "QT|1246|Quest 1246"), "follower: the turn-in is sent to the leader (QT|id|title)")
   local n = 0
   F.fire("QUEST_TURNED_IN", 1246, 0, 0)
-  for _, m in ipairs(F.sent) do if m.msg == "QT|1246" then n = n + 1 end end
+  for _, m in ipairs(F.sent) do if m.msg:find("^QT|1246|") then n = n + 1 end end
   H.eq(n, 1, "QUEST_TURNED_IN right after: not sent twice")
   close(F)
   F.sent = {}
   F.fire("QUEST_TURNED_IN", 1300, 0, 0)
-  H.ok(sent(F, "QT|1300"), "a turn-in by hand (QUEST_TURNED_IN): sent too")
+  H.ok(sent(F, "QT|1300|"), "a turn-in by hand (QUEST_TURNED_IN): sent too (the title when the game still knows it)")
   -- the chain on a follower: no wait for the squad (a normal quest), only for the leader's list
   F.did = {}
   H.eq(detail(F, 1250), false, "follower: the leader does not have the next quest yet")
@@ -383,7 +383,7 @@ do
   L.env.GetNumQuestChoices = function() return 0 end
   L.sent = {}
   L.qid = 1246; L.fire("QUEST_COMPLETE")
-  H.ok(sent(L, "QT|1246"), "the leader sends QT")
+  H.ok(sent(L, "QT|1246|Quest 1246"), "the leader sends QT")
   msg(F, "Bo", "QT|1246")
   H.ok(AU.turnIns[1246] and AU.turnIns[1246].Bo, "a follower records the other squad members' turn-ins")
 end
@@ -396,13 +396,17 @@ do
   local title = "Partial Mystical Notes"
   L.env.GetTitleText = function() return title end
   L.env.AcceptQuest = function() L.did[#L.did + 1] = "AcceptQuest()"; title = "" end -- the window empties on accept
-  H.ok(detail(L, 0), "id 0: the leader still accepts it")
+  detail(L, 0)
+  H.eq(did(L, "AcceptQuest"), nil, "id 0: read again a moment later (Forever gives the id a frame later)")
+  L.flush()
+  H.ok(did(L, "AcceptQuest"), "id 0: the leader still accepts it")
   H.eq(AU.last, "Accepted quest Partial Mystical Notes.", "id 0: the log names the quest, not #0")
   close(L)
   title = "Partial Mystical Notes"
   L.env.GetNumQuestLogEntries = function() return 1 end
   L.env.GetQuestLogTitle = function(i) if i == 1 then return "Partial Mystical Notes", 30, nil, false, false, false, nil, 0 end end
-  H.eq(detail(L, 0), false, "id 0: a quest with that title already in the log is not accepted again")
+  detail(L, 0); L.flush()
+  H.eq(did(L, "AcceptQuest"), nil, "id 0: a quest with that title already in the log is not accepted again")
   close(L)
 end
 

@@ -282,6 +282,7 @@ for _, sender in ipairs({ "Rip And", "Rip-And", "Rip" }) do
   local AU = ns.Auto
   for _, o in ipairs(AU.OPTIONS) do AU.set(o[1], true) end
   AU.set("questAny", false)
+  AU.setQuestGivers("all") -- Leader and followers: a follower accepts the leader's quests from the NPC
   H.ok(AU.member(sender, true) ~= nil, tag .. "the sender is the squad member Rip, in the party")
   H.eq(ns.Squad.unitOf(sender), "party1", tag .. "unitOf")
   -- invite

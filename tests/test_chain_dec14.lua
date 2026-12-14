@@ -343,7 +343,7 @@ do
   H.ok(accepted(L, 7001) and accepted(A, 7001) and accepted(B, 7001), "the squad (not Zed) turned in: everyone accepts")
   H.ok(A.AU.turnIns[7000] and A.AU.turnIns[7000].Dorin and A.AU.turnIns[7000].Bo, "a follower records the leader's and the other follower's turn-ins")
   local n = 0
-  for _, m in ipairs(L.sent) do if m.msg == "QT|7000" then n = n + 1 end end
+  for _, m in ipairs(L.sent) do if m.msg:find("^QT|7000|") then n = n + 1 end end
   H.eq(n, 1, "the leader sends QT once")
 end
 

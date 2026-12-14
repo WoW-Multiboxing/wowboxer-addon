@@ -68,22 +68,52 @@ the boring parts (invites, quests, dialogs, vendor, loot) with WoW's own addon A
 ### P1 – the biggest help while levelling a squad
 
 1. **Invites:**
-   - **Auto-accept** a group invite from a squad member.
+   - **Auto-accept** a group invite from a squad member (matched by name). A refused invite is logged with the
+     sender's name and why (owner's log 14 Dec 2026: ten refusals on Rip without a name).
    - **Auto-invite:** the leader invites squad members who come online or are not in the group. This is an option;
      today it is a key press.
    - [AFKLAR: `C_PartyInfo.InviteUnit` without a key press on Forever.]
 2. **Quests:**
    - Two options (owner, 25 Nov 2026; before that one tick *Accept quests* did both):
-     - **Quest givers** (NPCs), a dropdown: *Leader and followers* (the leader takes every quest a quest giver
-       offers; followers accept the quests the leader has), *Followers only* (the leader picks quests himself;
-       followers accept the quests the leader has) or *Off* (nothing from NPCs). *Accept any quest* (followers take
-       every quest, not only the leader's) works under it.
+     - **Quest givers** (NPCs), a dropdown: *Leader takes, squad hands in first* (the main mode and the default
+       since 1.3.1, below), *Leader and followers* (the leader takes every quest a quest giver offers; followers
+       accept the quests the leader has, at once), *Followers only* (the leader picks quests himself; followers accept
+       the quests the leader has) or *Off* (nothing from NPCs). *Accept any quest* (followers take every quest, not
+       only the leader's) works under the last three.
      - **Shared quests**, a tick: accepts quests a squad member in the party shares (`QUEST_DETAIL` from a player)
        and the escorts/events a squad member starts (`QUEST_ACCEPT_CONFIRM` → `ConfirmAcceptQuest`). Squad members in
        the party only – *Accept from* does not widen it.
      - Defaults keep the old behaviour: nothing stored = Off + Shared off; the old tick on reads as Leader and
        followers + Shared on, off as Off + Shared off (read until either option is first set). Share strings and the
        settings list carry the choice (`qg`) and still read the old `quests` key.
+     - **Migration (1.3.1):** whoever has the old default (*Leader and followers*, or the old tick on) gets *Leader
+       takes, squad hands in first* once at login, with one chat line saying so and how to go back. An explicit
+       *Followers only* or *Off* stays, and nothing is written for it. A choice made after that is kept.
+   - **Leader takes, squad hands in first** (owner, 14 Dec 2026 15:38; the main mode):
+     1. *Hand in everything, every character* (Turn in quests): at a quest giver WoWBoxer opens every completable
+        active quest (`GOSSIP_SHOW` / `QUEST_GREETING`), one after the other; `QUEST_PROGRESS` → `CompleteQuest` once
+        per open window; `QUEST_COMPLETE` → the reward by the reward rule. The same on the leader and the followers.
+        One chat line per quest, "Handed in X.", from `QUEST_TURNED_IN` (it used to come from every `QUEST_PROGRESS`).
+     2. Followers never accept from the NPC in this mode.
+     3. The leader waits for the squad: after handing in at an NPC it accepts nothing there until every squad member
+        in the party has handed in the quests it just handed in – those they had. It knows from `QT|id|title` (sent and
+        recorded by everyone), `QN|id|title` (a follower that gets the leader's `QT` and has no such quest) and the
+        quest check's fresh quest log. While waiting one line with a *Take quests now* button: "Waiting for Rup, Rap to
+        hand in at <NPC>." It stays while the leader's NPC window is open; no timeout accept.
+     4. Then the leader takes every quest the NPC offers, one after the other, and shares each one (*Share quests*),
+        one chat line per quest ("Took X and shared it with the party."), and tells the squad `QS|id|title|shared`.
+        Escorts and events are accepted the same way; the followers have handed in, so they get the game's join offer
+        (`QUEST_ACCEPT_CONFIRM`) and *Shared quests* accepts it.
+     5. Followers accept the shares (*Shared quests*, squad members in the party only). A quest that can't be shared
+        (`C_QuestLog.IsPushableQuest` / `GetQuestLogPushable`), or a share that did not arrive within about 4 s, a
+        follower takes from its own NPC window when the leader has it; it sends `QM|id|title` and the leader gets one
+        line: "Rap didn't get X and takes it from the quest giver."
+     6. Shift skips, as always. All messages are data only, from squad members in the party only.
+   - **Quest ids on Forever:** `GetQuestID()` often returns 0 in quest windows. One quest key is used everywhere (the
+     leader's list, `QT`, `QS`, events, logs): the id when it is known, else the title. A window with id 0 or no title
+     is read again a moment later; the real id comes from `QUEST_ACCEPTED` and `QUEST_TURNED_IN`. The player never sees
+     "0" or "#0", only the title.
+   - In *Leader and followers*, *Followers only* and *Off* the rest of this list applies as before 1.3.1.
    - **Chain quests are accepted at once** like every other quest (owner, 14 Dec 2026, corrections 10:53/10:54):
      turn in automatically, always; accept automatically and at once, always – except escorts and events.
    - **Escorts and events start together.** Every character sends the data-only message `QT|questID` on its own
@@ -181,7 +211,7 @@ the boring parts (invites, quests, dialogs, vendor, loot) with WoW's own addon A
 **Setup → Automation:** one page with every option above.
 
 - Each option is a tick with one line explaining it, plus **All on / All off**.
-- A preset "Levelling squad" turns on invites, quests (Quest givers: Leader and followers, Shared quests), dialogs,
+- A preset "Levelling squad" turns on invites, quests (Quest givers: Leader takes, squad hands in first; Shared quests), dialogs,
   resurrections and merchant.
 - The automation never runs when the other character is not in the squad.
 

@@ -54,7 +54,7 @@ do
   reset(W); W.fire("PARTY_INVITE_REQUEST", "SECRET")
   H.eq(did(W, "AcceptGroup"), nil, "a secret name is ignored")
   -- quests: only the leader's (from its QL message), or any
-  AU.set("quests", true)
+  AU.set("quests", true); AU.setQuestGivers("all") -- Leader and followers (the main mode: tests/test_squadhand_dec14.lua)
   W.env.GetQuestID = function() return 123 end
   W.env.GetTitleText = function() return "Wolves" end
   reset(W); W.fire("QUEST_DETAIL")
@@ -299,7 +299,7 @@ do
   H.ok(ns.Auto.on("followWarn"), "Follow warning still on")
   fw.sub:Click()
   H.eq(table.concat(on, ","), "invite,questShared,share,turnin,dialog,res,summon,rolecheck,sell,shareSell,repair,whispers,followWarn,warnSound,questCheck,equipAsk,chat", "Default squad values preset (Ask about… is a setting of Auto-equip, on by default)")
-  H.eq(ns.Auto.questGiverMode(), "all", "Default squad values: Quest givers = Leader and followers")
+  H.eq(ns.Auto.questGiverMode(), "squad", "Default squad values: Quest givers = Leader takes, squad hands in first")
   f.allOff:Click()
   for _, c in ipairs(f.ticks) do H.ok(not c:GetChecked(), "All off: " .. c.key) end
   f.allOn:Click()
@@ -375,14 +375,14 @@ do
   for _, b in ipairs(ns.UI.popup.btns) do if b:IsShown() then labels[#labels + 1] = b:GetText() end end
   H.eq(table.concat(labels, ","), "Yes,Choose…,Not now", "Yes / Choose… / Not now")
   ns.UI.popup.btns[1]:Click()
-  H.ok(AU.questGiverMode() == "all" and AU.on("questShared") and AU.on("dialog"), "Yes: Default squad values")
+  H.ok(AU.questGiverMode() == "squad" and AU.on("questShared") and AU.on("dialog"), "Yes: Default squad values")
   H.ok(not AU.nudge(), "only once per character")
   local str = ns.Core.exportString()
   local res = ns.Share.import(str)
   H.ok(res.auto and #res.auto.on >= 10 and res.auto.from == "squad", "the share string carries the automation choice (data only)")
   AU.setAll(false)
   ns.Core.applyImport(res)
-  H.ok(AU.questGiverMode() == "all" and AU.on("questShared"), "importing it (a click) applies the choice")
+  H.ok(AU.questGiverMode() == "squad" and AU.on("questShared"), "importing it (a click) applies the choice")
   ns.UI.Open("setup")
   H.ok(ns.UI.panels.setup.autoLink:IsShown() and ns.UI.panels.setup.autoLine:GetText():find("invites", 1, true), "Setup: a line under game settings → Automation")
   ns.UI.panels.setup.autoLink:Click()
