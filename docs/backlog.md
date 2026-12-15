@@ -1,9 +1,9 @@
 # WoWBoxer addon – backlog
 
-## The owner: TEST BUILD 1.3.1-test.10 – names, /wbx team, bar fit (test.10 contains test.9: one checklist for both)
+## The owner: TEST BUILD 1.3.1-test.11 – quests without the waits, names, /wbx team, bar fit (covers test.9 and test.10)
 1. /reload all three. Rip: open the Squad page, leave the group, press the **Invite squad** macro → Rup and Rap join.
 2. Rip: type `/wbx team` → the team box stays; chat says it is on and why. Setup: hover **Fit action bars** → it shows the rows.
-3. Goli Krumn, then Historian Karnik, each on Rup, Rap, then Rip → Rup and Rap take Rip's new quests about 1 s after Rip.
+3. Goli Krumn, then Historian Karnik, each on Rup, Rap, then Rip → Rip takes the quests at once, Rup and Rap right after.
 4. /reload all three, then say **push now** → v1.3.1 goes live for everyone.
 
 ## The owner: TEST BUILD 1.3.1-test.9 – followers take the quests from their own window, 1 s after the leader (Forever, Rip/Rup/Rap)

@@ -1067,6 +1067,7 @@ C.outbox = {}
 C.OUTBOX_MAX = 120     -- messages kept while locked (the oldest go first)
 C.OUTBOX_TTL = 600     -- a message older than this is dropped (10 min)
 C.FLUSH_EVERY = 1      -- seconds between tries while something waits
+C.FLUSH_PRIO = 0.3     -- ... while the squad waits for the quest flow (opts.prio) and the game only throttles
 C.FLUSH_BURST = 4      -- messages per try (under the game's per-second limit)
 C.lock = { on = false }
 C.lockLog = {}         -- the last lockdown periods (diagnose): {start, secs, failed, sent, dropped, state, cause}
@@ -1171,7 +1172,8 @@ function C.scheduleFlush()
   local After = G.C_Timer and G.C_Timer.After
   if not After then return end -- tests call C.flush() themselves
   C.flushPending = true
-  After(C.FLUSH_EVERY, function() C.flushPending = false; C.flush() end)
+  local quick = C.outbox[1].prio and C.lock.code ~= 11
+  After(quick and C.FLUSH_PRIO or C.FLUSH_EVERY, function() C.flushPending = false; C.flush() end)
 end
 --- Try the waiting messages, oldest first. Stops at the first one the game still refuses.
 function C.flush()
