@@ -101,19 +101,34 @@ the boring parts (invites, quests, dialogs, vendor, loot) with WoW's own addon A
         per open window; `QUEST_COMPLETE` → the reward by the reward rule. The same on the leader and the followers.
         One chat line per quest, "Handed in X.", from `QUEST_TURNED_IN` (it used to come from every `QUEST_PROGRESS`).
      2. Followers never accept from the NPC in this mode.
-     3. The leader waits for the squad: after handing in at an NPC it accepts nothing there until every squad member
-        in the party has handed in the quests it just handed in – those they had. It knows from `QT|id|title` (sent and
-        recorded by everyone), `QN|id|title` (a follower that gets the leader's `QT` and has no such quest) and the
-        quest check's fresh quest log. While waiting one line with a *Take quests now* button: "Waiting for Rup, Rap to
-        hand in at <NPC>." It stays while the leader's NPC window is open; no timeout accept.
-     4. Then the leader takes every quest the NPC offers, one after the other, and shares each one (*Share quests*),
-        one chat line per quest ("Took X and shared it with the party."), and tells the squad `QS|id|title|shared`.
+     3. The leader first hands in everything it can at the NPC. An offer that opens in between (the next quest of a
+        chain) is declined once (`DeclineQuest`), so the NPC's list comes back; the offer stays on it. [AFKLAR: that the
+        list comes back on Forever – else one line "Talk to <NPC> again: 1 more to hand in."]
+        Then it waits for the squad (owner, 15 Dec 2026): it accepts nothing there until every squad member in the party
+        is done. Done = the member's `QD|npc` (nothing completable left there) after its last turn-in there
+        (`QT|id|title|npc`), or nothing to hand in: `QN|id|title` (it has no such quest, or the NPC just showed it as not
+        complete) or the quest check's fresh quest log. Then 1.5 s pause after the last `QD`. While waiting one line with
+        a *Take quests now* button: "Waiting for Rup, Rap to hand in at <NPC>." It stays while the leader's NPC window is
+        open; no timeout accept. Squad members who never handed in anything there, at an NPC where the leader had
+        nothing to hand in either, are not waited for (nothing tells the leader they would have something).
+        A follower that sends `QD` after handing in closes its quest and gossip window (`CloseQuest`,
+        `C_GossipInfo.CloseGossip`): the game refuses a share to a character with one open. A window opened without
+        handing anything in (a vendor) stays open.
+     4. Then the leader takes every quest the NPC offers, one after the other, and shares them (*Share quests*) **one at a
+        time**, 1.2 s apart, one chat line per quest ("Took X and shared it with the party."). Right before each push it
+        sends `QS|id|title|shared|npc`. Not pushable right in `QUEST_ACCEPTED`: looked at again 0.5 s later.
         Escorts and events are accepted the same way; the followers have handed in, so they get the game's join offer
         (`QUEST_ACCEPT_CONFIRM`) and *Shared quests* accepts it.
-     5. Followers accept the shares (*Shared quests*, squad members in the party only). A quest that can't be shared
-        (`C_QuestLog.IsPushableQuest` / `GetQuestLogPushable`), or a share that did not arrive within about 4 s, a
-        follower takes from its own NPC window when the leader has it; it sends `QM|id|title` and the leader gets one
-        line: "Rap didn't get X and takes it from the quest giver."
+     5. Followers accept the shares (*Shared quests*, squad members in the party only) and answer each `QS` with
+        `QG|id|title|result` (got, has, busy, none, off, shift); one with an NPC window open closes it. The leader also
+        reads the game's own `ERR_QUEST_PUSH_*` lines (`CHAT_MSG_SYSTEM`, `UI_INFO_MESSAGE`). [AFKLAR: which ones
+        Forever shows – `diag.auto.escort.hand.pushTexts`.] Busy or nothing arrived: pushed again, 3 tries in all; then
+        `QS` with shared 0 for that name. The log says per quest who got it.
+        A quest that can't be shared is told at once (`QS` shared 0): a follower with the NPC window open takes it there
+        and sends `QM|id|title` ("Rap didn't get X and takes it from the quest giver."); the others get one line, "Talk to
+        <NPC> for X."
+     - **Messages:** `QT QN QD QS QG QM` go before everything else when the game holds messages back. The leader's quest
+       list goes out once, 2 s after the last change, and the quest check waits while quests are handed in and taken.
      6. Shift skips, as always. All messages are data only, from squad members in the party only.
    - **Quest ids on Forever:** `GetQuestID()` often returns 0 in quest windows. One quest key is used everywhere (the
      leader's list, `QT`, `QS`, events, logs): the id when it is known, else the title. A window with id 0 or no title

@@ -362,7 +362,7 @@ do
   F.sent = {}
   F.qid, F.questnpc = 1246, nil
   F.fire("QUEST_COMPLETE")
-  H.ok(sent(F, "QT|1246|Quest 1246"), "follower: the turn-in is sent to the leader (QT|id|title)")
+  H.ok(sent(F, "QT|1246|Quest 1246|"), "follower: the turn-in is sent to the leader (QT|id|title)")
   local n = 0
   F.fire("QUEST_TURNED_IN", 1246, 0, 0)
   for _, m in ipairs(F.sent) do if m.msg:find("^QT|1246|") then n = n + 1 end end
@@ -370,7 +370,7 @@ do
   close(F)
   F.sent = {}
   F.fire("QUEST_TURNED_IN", 1300, 0, 0)
-  H.ok(sent(F, "QT|1300|"), "a turn-in by hand (QUEST_TURNED_IN): sent too (the title when the game still knows it)")
+  H.ok(sent(F, "QT|1300||"), "a turn-in by hand (QUEST_TURNED_IN): sent too (the title when the game still knows it)")
   -- the chain on a follower: no wait for the squad (a normal quest), only for the leader's list
   F.did = {}
   H.eq(detail(F, 1250), false, "follower: the leader does not have the next quest yet")
@@ -383,7 +383,7 @@ do
   L.env.GetNumQuestChoices = function() return 0 end
   L.sent = {}
   L.qid = 1246; L.fire("QUEST_COMPLETE")
-  H.ok(sent(L, "QT|1246|Quest 1246"), "the leader sends QT")
+  H.ok(sent(L, "QT|1246|Quest 1246|"), "the leader sends QT")
   msg(F, "Bo", "QT|1246")
   H.ok(AU.turnIns[1246] and AU.turnIns[1246].Bo, "a follower records the other squad members' turn-ins")
 end

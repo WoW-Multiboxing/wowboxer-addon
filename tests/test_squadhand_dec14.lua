@@ -20,7 +20,7 @@ local NPC = "Dunston Willis"
 --- A squad: names[1] leads. opts.stranger = one more party member outside the squad; opts.idZero = quest windows say 0.
 local function squad(names, opts)
   opts = opts or {}
-  local S = { names = names, chars = {}, by = {}, t = 1000, titles = {}, unshareable = {}, escorts = {}, noShare = {}, idZero = opts.idZero }
+  local S = { names = names, chars = {}, by = {}, t = 1000, titles = {}, unshareable = {}, escorts = {}, noShare = {}, idZero = opts.idZero, timers = {}, chain = {}, late = {}, full = {} }
   local all = {}
   for _, n in ipairs(names) do all[#all + 1] = n end
   if opts.stranger then all[#all + 1] = opts.stranger end
@@ -37,8 +37,16 @@ local function squad(names, opts)
     local sq = ns.State.newSquad({ name = "Squad", members = members })
     ns.Core.db.squads = { sq }; ns.Core.db.active = sq.id
     W.did, W.onScreen, W.read, W.queue = {}, {}, 0, {}
-    W.inLog, W.done, W.fromNpc, W.fromShare = {}, {}, {}, {}
+    W.inLog, W.done, W.fromNpc, W.fromShare, W.gotQ = {}, {}, {}, {}, {}
     W.atNpc = false
+    -- timers run on the clock (run() below)
+    W.env.C_Timer.After = function(sec, fn) S.seq = (S.seq or 0) + 1; S.timers[#S.timers + 1] = { at = S.t + sec, n = S.seq, fn = fn, W = W } end
+    W.env.ERR_QUEST_PUSH_SUCCESS_S = "Sharing quest with %s..."
+    W.env.ERR_QUEST_PUSH_BUSY_S = "%s is busy"
+    W.env.ERR_QUEST_PUSH_ONQUEST_S = "%s is already on that quest"
+    W.env.ERR_QUEST_PUSH_LOG_FULL_S = "%s's quest log is full"
+    W.env.ERR_QUEST_PUSH_ACCEPTED_S = "%s has accepted your quest"
+    W.env.ERR_QUEST_PUSH_INVALID_S = "%s is not eligible for that quest"
     local function rec(fn, a) W.did[#W.did + 1] = fn .. "(" .. tostring(a) .. ")@" .. tostring(W.cur) end
     local function q(fn) W.queue[#W.queue + 1] = fn end
     local function winId(id) if S.idZero then return 0 end return id end
@@ -53,7 +61,12 @@ local function squad(names, opts)
       if u == "npc" then return W.atNpc and NPC or nil end
       return oldUN(u)
     end
-    local function openList() if W.atNpc then W.cur = nil; W.fire("GOSSIP_SHOW") end end
+    local function openList() if W.atNpc then W.cur = nil; W.list = true; W.fire("GOSSIP_SHOW") end end
+    -- the game's own windows: closing one, declining an offer (the NPC's list comes back)
+    W.env.CloseQuest = function()
+      if W.cur and not W.sharer then rec("CloseQuest", nil); q(function() W.cur = nil; if not W.list then W.atNpc = false end; W.fire("QUEST_FINISHED") end) end
+    end
+    W.env.DeclineQuest = function() rec("DeclineQuest", W.cur); q(function() W.cur = nil; W.fire("QUEST_FINISHED"); if not S.noList then openList() else W.atNpc = false end end) end
     W.openList = openList
     W.env.C_QuestLog = {
       IsOnQuest = function(id) return W.inLog[id] ~= nil end,
@@ -66,8 +79,9 @@ local function squad(names, opts)
         local id = ids[idx]
         return id and { questID = id, title = W.inLog[id], isHeader = false } or nil
       end,
-      SetSelectedQuest = function() return true end,
-      IsPushableQuest = function(id) return not S.unshareable[id] end,
+      SetSelectedQuest = function(id) W.selected = id end,
+      GetSelectedQuest = function() return W.selected or 0 end,
+      IsPushableQuest = function(id) return not S.unshareable[id] and not (S.late[id] and S.t - (W.gotQ[id] or S.t) < 0.4) end,
     }
     W.env.C_GossipInfo = {
       GetOptions = function() return {} end,
@@ -86,8 +100,9 @@ local function squad(names, opts)
         for _, id in ipairs(S.offers or {}) do if not W.inLog[id] then out[#out + 1] = { questID = id, title = S.titles[id] } end end
         return out
       end,
-      SelectActiveQuest = function(id) rec("SelectActiveQuest", id); q(function() W.cur = id; W.fire("GOSSIP_CLOSED"); W.fire("QUEST_PROGRESS") end); return true end,
-      SelectAvailableQuest = function(id) rec("SelectAvailableQuest", id); q(function() W.cur = id; W.sharer = nil; W.fire("GOSSIP_CLOSED"); W.fire("QUEST_DETAIL") end); return true end,
+      CloseGossip = function() if W.list then rec("CloseGossip", nil); q(function() W.list, W.atNpc = false, false; W.fire("GOSSIP_CLOSED") end) end end,
+      SelectActiveQuest = function(id) rec("SelectActiveQuest", id); W.list = false; q(function() W.cur = id; W.fire("GOSSIP_CLOSED"); W.fire("QUEST_PROGRESS") end); return true end,
+      SelectAvailableQuest = function(id) rec("SelectAvailableQuest", id); W.list = false; q(function() W.cur = id; W.sharer = nil; W.fire("GOSSIP_CLOSED"); W.fire("QUEST_DETAIL") end); return true end,
       GetNumAvailableQuests = function() return 0 end, GetNumActiveQuests = function() return 0 end,
     }
     W.env.CompleteQuest = function() rec("CompleteQuest", W.cur); local id = W.cur; q(function() W.cur = id; W.fire("QUEST_COMPLETE") end); return true end
@@ -98,7 +113,9 @@ local function squad(names, opts)
         W.inLog[id], W.done[id] = nil, nil
         W.fire("QUEST_TURNED_IN", id, 0, 0)
         W.fire("QUEST_FINISHED")
-        openList()
+        local nxt = S.chain[id]
+        if nxt and not W.inLog[nxt] then W.cur = nxt; W.fire("QUEST_DETAIL") -- the next quest of the chain opens by itself
+        elseif not S.noList then openList() else W.cur, W.atNpc = nil, false end
       end)
       return true
     end
@@ -108,8 +125,10 @@ local function squad(names, opts)
       if sharer then W.fromShare[id] = sharer else W.fromNpc[id] = true end
       q(function()
         W.inLog[id] = S.titles[id]
+        W.gotQ[id] = S.t
         W.fire("QUEST_ACCEPTED", id)
-        W.sharer = nil
+        if sharer then S.by[sharer].fire("CHAT_MSG_SYSTEM", W.me .. " has accepted your quest") end
+        W.sharer = nil; W.cur = nil
         W.fire("QUEST_FINISHED")
         -- an escort / event: the others get the game's join offer
         if S.escorts[id] then for _, X in ipairs(S.chars) do if X ~= W and not X.inLog[id] then X.queue[#X.queue + 1] = function() X.fire("QUEST_ACCEPT_CONFIRM", W.me, S.titles[id]) end end end end
@@ -127,10 +146,18 @@ local function squad(names, opts)
     end
     W.env.QuestLogPushQuest = function()
       rec("QuestLogPushQuest", nil)
-      local id = W.lastAccepted
+      local id = W.selected
+      S.pushes[#S.pushes + 1] = { id = id, at = S.t }
       for _, X in ipairs(S.chars) do
-        if X ~= W and id and not X.inLog[id] and not S.noShare[X.me] then
-          X.queue[#X.queue + 1] = function() X.cur = id; X.sharer = W.me; X.fire("QUEST_DETAIL") end
+        if X ~= W and id and not S.noShare[X.me] then
+          local why
+          if X.inLog[id] then why = " is already on that quest"
+          elseif S.full[X.me] then why = "'s quest log is full"
+          elseif X.atNpc or X.cur then why = " is busy"; S.busy = (S.busy or 0) + 1 end
+          if not why then X.queue[#X.queue + 1] = function() X.cur = id; X.sharer = W.me; X.fire("QUEST_DETAIL") end
+          elseif not S.mute then -- the same line in both events, as a worst case
+            q(function() W.fire("CHAT_MSG_SYSTEM", X.me .. why); W.fire("UI_INFO_MESSAGE", 1, X.me .. why) end)
+          end
         end
       end
       return true
@@ -140,9 +167,6 @@ local function squad(names, opts)
     W.env.UIErrorsFrame.AddMessage = function(_, t) W.onScreen[#W.onScreen + 1] = t end
     local AU = ns.Auto
     AU.setQuestGivers("squad"); AU.set("questShared", true); AU.set("turnin", true); AU.set("share", true); AU.set("chat", true)
-    -- QuestLogPushQuest shares the quest selected on QUEST_ACCEPTED: remember which one
-    local onAcc = AU.onQuestAccepted
-    AU.onQuestAccepted = function(a, b) W.lastAccepted = tonumber(b or a); return onAcc(a, b) end
     W.ns, W.AU, W.me = ns, AU, me
     S.chars[i] = W; S.by[me] = W
   end
@@ -170,19 +194,26 @@ local function pump(S)
 end
 local function setNow(S, t) S.t = t; for _, W in ipairs(S.chars) do W.now = t end end
 local function tick(S, sec) setNow(S, S.t + sec) end
---- Run the timers (C_Timer.After) of every character, then settle.
-local function flushAll(S)
-  for _ = 1, 6 do
-    local any = false
-    for _, W in ipairs(S.chars) do if #W.timers > 0 then any = true; W.flush() end end
+--- Let `sec` seconds pass: every timer fires at its time, the game settles in between.
+local function run(S, sec)
+  local stop = S.t + sec
+  for _ = 1, 3000 do
     pump(S)
-    if not any then return end
+    local best
+    for i, t in ipairs(S.timers) do if t.at <= stop and (not best or t.at < S.timers[best].at or (t.at == S.timers[best].at and t.n < S.timers[best].n)) then best = i end end
+    if not best then break end
+    local t = table.remove(S.timers, best)
+    if t.at > S.t then setNow(S, t.at) end
+    t.fn()
   end
+  setNow(S, stop)
 end
+local function flushAll(S) run(S, 12) end
 --- A new round: quest `had` (handed in at the NPC) in the logs of `holders`, the NPC offers `offers`.
 local function round(S, spec)
   tick(S, 1000)
   S.titles, S.handIn, S.offers, S.unshareable, S.escorts, S.noShare = {}, {}, spec.offers or {}, spec.unshareable or {}, spec.escorts or {}, spec.noShare or {}
+  S.timers, S.chain, S.late, S.full, S.pushes, S.busy, S.noList, S.mute = {}, spec.chain or {}, spec.late or {}, spec.full or {}, {}, 0, spec.noList, spec.mute
   for id, t in pairs(spec.titles or {}) do S.titles[id] = t end
   for _, W in ipairs(S.chars) do
     local AU = W.AU
@@ -191,6 +222,11 @@ local function round(S, spec)
     AU.detailOpen, AU.detailShown, AU.saidHanded, AU.progressDone, AU.lastNotice, AU.waitText = nil, nil, nil, nil, nil, nil
     AU.window = {}
     AU.picked = { npc = nil, at = 0, tried = {} }
+    AU.npcDone, AU.npcTurn, AU.notComplete, AU.gotAt, AU.shares, AU.shareList, AU.lastPushed, AU.lastPushAt = {}, {}, {}, {}, {}, {}, nil, nil
+    AU.pushQueue, AU.pushTimer, AU.questAct, AU.pickedQuest, AU.completeOpen, AU.progressOpen = {}, nil, nil, nil, false, nil
+    W.ns.Relay.qcSendAt = nil
+    W.ns.Compat.outbox, W.ns.Compat.flushPending, W.ns.Compat.lock = {}, false, { on = false }
+    W.gotQ, W.selected, W.list = {}, nil, false
     AU.hideWait()
     W.did, W.onScreen, W.chat, W.timers, W.queue = {}, {}, {}, {}, {}
     W.inLog, W.done, W.fromNpc, W.fromShare = {}, {}, {}, {}
@@ -206,7 +242,7 @@ local function round(S, spec)
 end
 --- Character W talks to the NPC (its own key press).
 local function talk(S, W) W.atNpc = true; W.openList(); pump(S) end
-local function leave(S, W) W.atNpc = false; W.cur = nil; W.fire("GOSSIP_CLOSED"); W.fire("QUEST_FINISHED"); pump(S) end
+local function leave(S, W) W.atNpc = false; W.list = false; W.cur = nil; W.fire("GOSSIP_CLOSED"); W.fire("QUEST_FINISHED"); pump(S) end
 local function count(W, pat) local n = 0; for _, c in ipairs(W.did) do if c:find(pat) then n = n + 1 end end return n end
 local function chatCount(W, text) local n = 0; for _, t in ipairs(W.chat) do if tostring(t):find(text, 1, true) then n = n + 1 end end return n end
 local function waitShown(W) local f = W.AU.waitFrame; return f and f:IsShown() and f.text:GetText() or nil end
@@ -254,7 +290,7 @@ for _, names in ipairs({ { "Rip", "Rup", "Rap" }, { "Rip", "Rup", "Rap", "Rep", 
     local leaderDone = false
     for k, n in ipairs(order) do
       local W = S.by[n]
-      tick(S, 2)
+      run(S, 2)
       talk(S, W)
       if count(W, "^GetQuestReward") ~= 1 then okAll = false end
       if n == L.me then leaderDone = true end
@@ -307,12 +343,15 @@ do
   talk(S, Rap)
   H.eq(count(Rap, "^GetQuestReward"), 1, "Rap hands in the one it had (it never had Ogre Teeth: no wait for that)")
   H.eq(waitShown(L), nil, "Rap done: no more waiting")
+  run(S, 1.3)
+  H.eq(count(L, "^AcceptQuest"), 0, "… but a short pause after the last one")
+  run(S, 0.3)
   H.eq(count(L, "^AcceptQuest"), 3, "the leader takes all three quests the NPC offers")
   flushAll(S)
   for _, W in ipairs({ Rup, Rap }) do H.ok(W.inLog[101] and W.inLog[102] and W.inLog[104] and not next(W.fromNpc), W.me .. " has all three, by share") end
   -- a follower that never had the quest: "QN" right away, the leader does not wait for it
   round(S, { titles = TITLES, had = { [100] = { "Rip", "Rup" } }, offers = { 101 } })
-  talk(S, Rup)
+  talk(S, Rup); run(S, 2)
   talk(S, L)
   H.eq(waitShown(L), nil, "Rap never had it (QN): the leader does not wait for Rap")
   H.eq(count(L, "^AcceptQuest"), 1, "… and takes the quest at once")
@@ -320,7 +359,7 @@ do
   round(S, { titles = TITLES, had = { [100] = { "Rip", "Rup" } }, offers = { 101 } })
   Rap.AU.leaderTurnedIn = function() end -- Rap sends no QN this time
   L.ns.Relay.logs.Rap = { ids = { [555] = true }, at = S.t }
-  talk(S, Rup)
+  talk(S, Rup); run(S, 2)
   talk(S, L)
   H.eq(count(L, "^AcceptQuest"), 1, "the quest check knows Rap's log without it: no wait")
   Rap.AU.leaderTurnedIn = nil
@@ -363,6 +402,8 @@ do
   H.eq(chatCount(L, "Took Bolder'ok Supplies – it can't be shared; the squad takes it from the quest giver."), 1, "the unshareable one: one line")
   for _, W in ipairs({ Rup, Rap }) do
     H.ok(W.fromShare[102] == "Rip", W.me .. ": Gronok's Lair by share")
+    H.eq(chatCount(W, "Talk to " .. NPC .. " for Bolder'ok Supplies."), 1, W.me .. ": one line where to get the unshareable one")
+    talk(S, W)
     H.ok(W.fromNpc[104], W.me .. ": Bolder'ok Supplies from its own NPC window (it can't be shared)")
   end
   H.eq(chatCount(L, "Rup didn't get Bolder'ok Supplies and takes it from the quest giver."), 1, "the leader's line for Rup")
@@ -371,8 +412,12 @@ do
   round(S, { titles = TITLES, had = { [100] = { "Rip", "Rup", "Rap" } }, offers = { 102 }, noShare = { Rap = true } })
   talk(S, Rup); talk(S, Rap); talk(S, L)
   H.ok(not Rap.inLog[102], "Rap: the share did not arrive, nothing taken yet (it waits SHARE_WAIT)")
-  tick(S, 5); flushAll(S)
-  H.ok(Rap.inLog[102] and Rap.fromNpc[102], "after SHARE_WAIT Rap takes it from its NPC window")
+  run(S, 20)
+  H.eq(#S.pushes, 3, "nothing arrived: pushed again, 3 tries in all")
+  H.eq(chatCount(Rap, "Talk to " .. NPC .. " for Gronok's Lair."), 1, "then Rap gets one line where to take it")
+  H.eq(chatCount(Rup, "Talk to"), 0, "… Rup does not")
+  talk(S, Rap)
+  H.ok(Rap.inLog[102] and Rap.fromNpc[102], "Rap takes it from the NPC")
   H.ok(Rup.fromShare[102] == "Rip" and not Rup.fromNpc[102], "Rup got the share: nothing from the NPC")
   H.eq(chatCount(L, "Rap didn't get Gronok's Lair and takes it from the quest giver."), 1, "the leader gets one line")
 end
@@ -513,6 +558,176 @@ do
   Rup.cur, Rup.sharer = 101, "Zed"
   Rup.fire("QUEST_DETAIL"); pump(S)
   H.ok(not Rup.inLog[101], "a quest a stranger shares: not accepted")
+end
+
+-- ------------------------------------------------------------------ owner, 15 Dec 2026: every follower gets every quest
+local function logHas(W, text) for _, e in ipairs(W.ns.Core.db.log or {}) do if tostring(e.m):find(text, 1, true) then return true end end return false end
+local function sentAt(W, pat) local n = 0; for _, m in ipairs(W.sent) do if m.msg:find(pat) then n = n + 1 end end return n end
+local BRANT = { [200] = "Dying Wish", [201] = "Delivering Closure", [202] = "Drop the Hammer", [203] = "Frazzlespark's Crate", [204] = "Eye of Mugg", [205] = "The Twilight Threat" }
+--- Demar Brant: three hand-ins, the first one opens the next quest of its chain by itself; three quests to take.
+for _, names in ipairs({ { "Rip", "Rup", "Rap" }, { "Rip", "Rup", "Rap", "Rep", "Rop" } }) do
+  for _, idZero in ipairs({ false, true }) do
+    local S = squad(names, { idZero = idZero })
+    local L = S.L
+    local bad = {}
+    local function check(ok, what) if not ok then bad[what] = (bad[what] or 0) + 1 end end
+    local n = 0
+    -- gap 0 = everyone talks at the same time, 0.4 = while the one before is still busy, 3 = one after the other
+    for _, gap in ipairs(#names > 3 and { 0.4 } or { 0, 0.4, 3 }) do
+      for _, order in ipairs(perms(names)) do
+        n = n + 1
+        round(S, { titles = BRANT, had = { [200] = names, [202] = names, [203] = names }, offers = { 201, 204, 205 }, chain = { [200] = 201 }, late = { [204] = true } })
+        local early, lastDone = false, nil
+        local accept = L.env.AcceptQuest
+        L.env.AcceptQuest = function()
+          for _, X in ipairs(S.chars) do if next(X.done) then early = true end end
+          if not lastDone then lastDone = -1e9; for _, X in ipairs(S.chars) do if X ~= L then lastDone = math.max(lastDone, X.doneT or -1e9) end end; lastDone = S.t - lastDone end
+          return accept()
+        end
+        for i = 2, #S.chars do
+          local X = S.chars[i]
+          X.doneT = nil
+          X.AU.did = function(t) if t:find("^Handed in") then X.doneT = S.t end; X.ns.Core.print(t) end
+        end
+        for _, who in ipairs(order) do
+          local W = S.by[who]
+          W.atNpc = true; W.openList()
+          if gap > 0 then run(S, gap) end
+        end
+        run(S, 20)
+        L.env.AcceptQuest = accept
+        check(not early, "the leader took a quest while someone still had one to hand in")
+        check(lastDone and lastDone >= 1.4, "no pause after the last hand-in")
+        check(S.busy == 0, "a share reached a busy follower")
+        for i = 2, #S.pushes do check(S.pushes[i].at - S.pushes[i - 1].at >= 1.19, "two shares closer than 1.2 s") end
+        for _, W in ipairs(S.chars) do
+          check(W.inLog[201] and W.inLog[204] and W.inLog[205], "a member without all three quests")
+          if W ~= L then check(not next(W.fromNpc), "a follower took a quest from the NPC"); check(not W.atNpc, "a follower's window stayed open") end
+        end
+        check(#S.pushes == 3, "not one push per quest")
+      end
+    end
+    local t = {}
+    for k, v in pairs(bad) do t[#t + 1] = k .. " (" .. v .. "x)" end
+    table.sort(t)
+    H.eq(table.concat(t, "; "), "", #names .. " members" .. (idZero and ", id 0" or "") .. ", " .. n .. " runs at one NPC with three hand-ins and three quests")
+    H.ok(logHas(L, "share Eye of Mugg (1 push) – Rup: got it, Rap: got it"), "the leader logs who got it")
+  end
+end
+do
+  local S = squad({ "Rip", "Rup", "Rap" })
+  local L, Rup, Rap = S.L, S.by.Rup, S.by.Rap
+  -- busy: Rup has the NPC's window open again when the share comes; with and without the game's own lines
+  for _, mute in ipairs({ false, true }) do
+    round(S, { titles = BRANT, offers = { 204 }, mute = mute })
+    talk(S, Rup)
+    run(S, 1)
+    H.ok(Rup.atNpc, "a window opened without a hand-in stays open")
+    run(S, 2)
+    talk(S, L); run(S, 8)
+    H.eq(S.busy, 1, "Rup was busy for the first push")
+    H.eq(#S.pushes, 2, "… and got a second one")
+    H.ok(Rup.inLog[204] and Rup.fromShare[204] == "Rip" and Rap.fromShare[204] == "Rip", "both have it by share" .. (mute and " (the game says nothing)" or ""))
+    H.eq(chatCount(L, "Took Eye of Mugg and shared it with the party."), 1, "still one chat line on the leader")
+  end
+  -- a follower that stays busy (a reward to choose): 3 tries, then told where to get it, and only that one
+  round(S, { titles = BRANT, offers = { 204 } })
+  Rup.atNpc, Rup.cur = true, 204
+  Rup.AU.completeOpen = true
+  talk(S, L); run(S, 12)
+  H.eq(#S.pushes, 3, "stays busy: 3 pushes in all")
+  H.ok(logHas(L, "share Eye of Mugg (3 pushes) – Rup: didn't get it, Rap: got it"), "the log says Rup didn't get it")
+  H.eq(sentAt(L, "^QS|204|Eye of Mugg|0|" .. NPC .. "|Rup$"), 1, "Rup alone is told to take it from the NPC")
+  Rup.AU.completeOpen = false; Rup.cur, Rup.atNpc = nil, false
+  talk(S, Rup)
+  H.ok(Rup.fromNpc[204], "… and takes it when it talks to the NPC")
+  -- already on that quest; a full quest log
+  round(S, { titles = BRANT, offers = { 204 }, full = { Rap = true } })
+  Rup.inLog[204] = BRANT[204]
+  talk(S, L); run(S, 12)
+  H.eq(#S.pushes, 1, "already on that quest / quest log full: not pushed again")
+  H.ok(logHas(L, "share Eye of Mugg (1 push) – Rup: already had it, Rap: quest log full"), "the log says so")
+  H.eq(chatCount(L, "Rap's quest log is full: it didn't get Eye of Mugg."), 1, "one line for the full quest log")
+  -- can't be shared: told within a second; who has the window open takes it at once, the other gets one line
+  round(S, { titles = BRANT, offers = { 205 }, unshareable = { [205] = true } })
+  talk(S, Rup); run(S, 3)
+  talk(S, L); run(S, 1)
+  H.ok(Rup.fromNpc[205], "unshareable: Rup (window open) takes it within a second")
+  H.ok(not Rap.inLog[205], "Rap has no window open")
+  run(S, 2)
+  H.eq(chatCount(Rap, "Talk to " .. NPC .. " for The Twilight Threat."), 1, "Rap: one line where to get it")
+  H.eq(chatCount(Rup, "Talk to"), 0, "Rup: no line")
+  H.eq(#S.pushes, 0, "it was never pushed")
+  -- judged unshareable only in QUEST_ACCEPTED: shared half a second later
+  round(S, { titles = BRANT, offers = { 205 }, late = { [205] = true } })
+  talk(S, L); run(S, 3)
+  H.ok(Rup.fromShare[205] and Rap.fromShare[205] and sentAt(L, "^QS|205|.*|0|") <= 1, "not shareable yet in QUEST_ACCEPTED: shared a moment later")
+  H.eq(chatCount(L, "can't be shared"), 0, "… without a 'can't be shared' line")
+  -- no QD from Rap (an older version, a lost message): wait, then Take quests now
+  round(S, { titles = BRANT, had = { [202] = { "Rip", "Rup", "Rap" } }, offers = { 204 } })
+  local over = Rap.AU.handInsOver
+  Rap.AU.handInsOver = function() end
+  talk(S, L); talk(S, Rup); talk(S, Rap); run(S, 60)
+  H.eq(waitShown(L), "Waiting for Rap to hand in at " .. NPC .. ".", "no QD from Rap: the leader waits for it")
+  H.eq(count(L, "^AcceptQuest"), 0, "… and takes nothing")
+  L.AU.waitFrame.button:Click(); run(S, 3)
+  H.eq(count(L, "^AcceptQuest"), 1, "Take quests now: taken at once")
+  H.ok(Rup.fromShare[204], "… and shared")
+  Rap.AU.handInsOver = over
+  -- the NPC closes by itself after the last hand-in (no list): still QD
+  round(S, { titles = BRANT, had = { [202] = { "Rup" } }, noList = true })
+  talk(S, Rup); run(S, 2)
+  H.eq(sentAt(Rup, "^QD|" .. NPC .. "$") > 0 and L.AU.npcDone.Rup[NPC:lower()] ~= nil, true, "the NPC's window closed after the hand-in: done there too")
+  -- the list does not come back after Decline: one line, nothing taken, nobody told "done"
+  round(S, { titles = BRANT, had = { [200] = { "Rup" }, [202] = { "Rup" } }, chain = { [200] = 201 }, noList = true })
+  talk(S, Rup); run(S, 4)
+  H.eq(L.AU.npcDone.Rup, nil, "one quest left to hand in: not done")
+  H.eq(Rup.AU.lastNotice, "Talk to " .. NPC .. " again: 1 more to hand in.", "the line says so")
+  -- a quest not finished on Rup: the leader does not wait for it once Rup was at the NPC
+  round(S, { titles = BRANT, had = { [202] = { "Rip", "Rup", "Rap" } }, offers = { 204 } })
+  Rup.done[202] = nil
+  talk(S, Rup); run(S, 3); talk(S, Rap); run(S, 3); talk(S, L); run(S, 3)
+  H.eq(count(L, "^AcceptQuest"), 1, "Rup's quest is not complete (the NPC showed it): nothing to wait for")
+  -- titles: a window that never names the quest, and one that is replaced before the second look
+  for _, W in ipairs(S.chars) do W.ns.Core.db.log = {} end
+  round(S, { titles = BRANT, offers = {} })
+  local id, title, text = Rap.env.GetQuestID, Rap.env.GetTitleText, Rap.env.GetQuestText
+  Rap.atNpc = true
+  Rap.env.GetQuestID, Rap.env.GetTitleText = function() return 0 end, function() return "" end
+  Rap.env.GetQuestText = function() return "The cult is stirring again, and I have nobody left to send." end
+  Rap.fire("QUEST_DETAIL"); run(S, 2)
+  H.ok(logHas(Rap, 'quest "The cult is stirring again, and I have..." not accepted'), "no title: the start of the NPC's text")
+  Rap.env.GetQuestText = function() return "" end
+  Rap.fire("QUEST_DETAIL"); run(S, 2)
+  H.ok(logHas(Rap, "quest the quest from " .. NPC .. " not accepted"), "no text either: the NPC")
+  Rap.ns.Core.db.log = {}
+  Rap.fire("QUEST_DETAIL"); Rap.fire("GOSSIP_SHOW"); run(S, 2)
+  H.ok(not logHas(Rap, "not accepted"), "the next window is open: the late second look is dropped")
+  H.ok(not logHas(Rap, "this quest"), "never the placeholder")
+  Rap.env.GetQuestID, Rap.env.GetTitleText, Rap.env.GetQuestText = id, title, text
+end
+-- the game's throttle in the middle of it: the quest messages go out first, everyone still gets everything
+do
+  local names = { "Rip", "Rup", "Rap" }
+  local S = squad(names)
+  local L = S.L
+  round(S, { titles = BRANT, had = { [200] = names, [202] = names, [203] = names }, offers = { 201, 204, 205 }, chain = { [200] = 201 } })
+  -- 10 messages at once, then one a second, per client and prefix (the game's rule)
+  for _, W in ipairs(S.chars) do
+    local real, left, at = W.env.C_ChatInfo.SendAddonMessage, {}, {}
+    W.env.C_ChatInfo.SendAddonMessage = function(prefix, ...)
+      left[prefix] = math.min(10, (left[prefix] or 10) + (S.t - (at[prefix] or S.t))); at[prefix] = S.t
+      if left[prefix] < 1 then return 3 end
+      left[prefix] = left[prefix] - 1
+      return real(prefix, ...)
+    end
+  end
+  for i = 1, 9 do L.AU.send("QE", i, 1, "x", "y") end -- the leader's allowance is nearly used up
+  for _, n in ipairs(names) do local W = S.by[n]; W.atNpc = true; W.openList() end
+  run(S, 40)
+  for i = 2, 3 do local W = S.chars[i]; H.ok(W.inLog[201] and W.inLog[204] and W.inLog[205] and not next(W.fromNpc), W.me .. " has all three quests in spite of the throttle") end
+  H.eq(#L.ns.Compat.outbox, 0, "nothing is left waiting")
+  H.eq(sentAt(L, "^QL|"), 1, "one quest list for the whole session")
 end
 
 -- ------------------------------------------------------------------ migration of the old default

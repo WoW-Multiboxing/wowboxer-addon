@@ -45,9 +45,10 @@ function RL.plain(text, max)
   return t:sub(1, max or RL.MAX_TEXT)
 end
 local function short(n) return C().baseName(n) end -- realm-free, full name kept (Compat names)
-local function send(msg)
+local function send(msg, latest)
   if not C().inParty() then return false end
-  return (C().sendAddon(RL.PREFIX, msg, (G.IsInRaid and G.IsInRaid()) and "RAID" or "PARTY", "relay " .. msg:sub(1, 1)))
+  return (C().sendAddon(RL.PREFIX, msg, (G.IsInRaid and G.IsInRaid()) and "RAID" or "PARTY", "relay " .. msg:sub(1, 1),
+    false, latest and { latest = latest } or nil))
 end
 local function iAmLeader() return AU().isLeader() end
 local function squadSize() local s = Core().me(); return s and #s.members or 0 end
@@ -285,16 +286,25 @@ function RL.sendQuestLog()
     parts[#parts + 1] = text:sub(1, RL.QC_IDS)
     text = text:sub(RL.QC_IDS + 1)
   until text == ""
-  for i, part in ipairs(parts) do send("K|" .. i .. "|" .. #parts .. "|" .. part) end
+  for i, part in ipairs(parts) do send("K|" .. i .. "|" .. #parts .. "|" .. part, "relay K" .. i) end
   RL.qcLastSend = now()
   return #parts
 end
---- Follower: the quest log changed – send it in a moment (several changes become one send).
+--- Follower: the quest log changed – send it in a moment (several changes become one send). While quests are handed in
+--- and taken (Auto.questBusy) it waits for the end of that, at most QC_HOLD_MAX times QC_HOLD seconds.
+RL.QC_HOLD, RL.QC_HOLD_MAX = 3, 5
 function RL.questLogChanged()
   if not qcOn() or iAmLeader() then return end
   if RL.qcSendAt then return end
   RL.qcSendAt = now()
-  if G.C_Timer and G.C_Timer.After then G.C_Timer.After(RL.QC_COALESCE, RL.sendQuestLog) else RL.sendQuestLog() end
+  local after = G.C_Timer and G.C_Timer.After
+  if not after then return RL.sendQuestLog() end
+  local held = 0
+  local function try()
+    if held < RL.QC_HOLD_MAX and AU().questBusy() then held = held + 1; return after(RL.QC_HOLD, try) end
+    RL.sendQuestLog()
+  end
+  after(RL.QC_COALESCE, try)
 end
 --- Leader: a follower's quest log part arrived.
 function RL.receiveQuestLog(from, i, n, part)
@@ -317,14 +327,30 @@ local function qcFollowers()
   end
   return out
 end
---- Leader: who still has / does not have quest id (fresh logs only). Returns names.
-function RL.questMissing(id, wantHas)
-  local out = {}
+--- Leader: who still has / does not have quest id (fresh logs only). Returns names, and how many logs are older than
+--- `since` (they can't show the change yet).
+function RL.questMissing(id, wantHas, since)
+  local out, old = {}, 0
   for _, name in ipairs(qcFollowers()) do
     local l = RL.logs[name]
-    if l and now() - l.at <= RL.QC_FRESH and (l.ids[id] == true) == wantHas then out[#out + 1] = name end
+    if l and now() - l.at <= RL.QC_FRESH and (l.ids[id] == true) == wantHas then
+      if since and l.at < since then old = old + 1 else out[#out + 1] = name end
+    end
   end
-  return out
+  return out, old
+end
+--- Run check after `wait` seconds – later while quests are still being handed in, taken and shared, or while a
+--- follower's log is older than the change (check returns true; at most QC_HOLD_MAX times more).
+local function qcLater(wait, check)
+  local after = G.C_Timer and G.C_Timer.After
+  if not after then check(); return end
+  local n = 0
+  local function go()
+    n = n + 1
+    if n <= RL.QC_HOLD_MAX and AU().questBusy() then return after(RL.QC_HOLD, go) end
+    if check() and n <= RL.QC_HOLD_MAX then after(RL.QC_HOLD * 2, go) end
+  end
+  after(wait, go)
 end
 local function qcWarn(key, text)
   if RL.qcWarned[key] then return false end
@@ -338,24 +364,28 @@ end
 function RL.onQuestAccepted(id)
   RL.questLog()
   if not (iAmLeader() and qcOn()) or not id or id <= 0 then return end
+  local since = now()
   local function check()
-    local names = RL.questMissing(id, false)
+    local names, old = RL.questMissing(id, false, since)
     for _, name in ipairs(names) do
       qcWarn("accept:" .. id .. ":" .. name, name .. " doesn't have " .. questName(id) .. " – share it from your quest log or let " .. name .. " pick it up.")
     end
+    return old > 0
   end
-  if G.C_Timer and G.C_Timer.After then G.C_Timer.After(RL.QC_ACCEPT, check) else check() end
+  qcLater(RL.QC_ACCEPT, check)
 end
 --- Leader: a quest was turned in here; check the followers in a moment.
 function RL.onQuestTurnedIn(id)
   if not (iAmLeader() and qcOn()) or not id or id <= 0 then return end
+  local since = now()
   local function check()
-    local names = RL.questMissing(id, true)
+    local names, old = RL.questMissing(id, true, since)
     for _, name in ipairs(names) do
       qcWarn("turnin:" .. id .. ":" .. name, name .. " still has " .. questName(id) .. " – not turned in yet.")
     end
+    return old > 0
   end
-  if G.C_Timer and G.C_Timer.After then G.C_Timer.After(RL.QC_TURNIN, check) else check() end
+  qcLater(RL.QC_TURNIN, check)
 end
 --- "/wbx questcheck": what the leader sees.
 function RL.questStatus()
@@ -390,7 +420,7 @@ function RL.Init()
   -- follower heartbeat: the whole quest log every QC_HEARTBEAT seconds while grouped (cheap: one short message)
   if G.C_Timer and G.C_Timer.NewTicker then
     pcall(G.C_Timer.NewTicker, RL.QC_HEARTBEAT, function()
-      if Core().db and now() - RL.qcLastSend >= RL.QC_HEARTBEAT - 1 then pcall(RL.sendQuestLog) end
+      if Core().db and now() - RL.qcLastSend >= RL.QC_HEARTBEAT - 1 and not AU().questBusy() then pcall(RL.sendQuestLog) end
     end)
   end
 end

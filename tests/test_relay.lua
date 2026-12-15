@@ -254,19 +254,32 @@ do
   W.fire("QUEST_ACCEPTED", 2, 200)
   H.eq(#W.warnings, 0, "no warning before the 8 s check")
   W.flush()
+  H.eq(#W.warnings, 0, "quests are still being taken: the check waits")
+  W.now = 1009; W.flush()
   H.eq(W.warnings[1], "Anna doesn't have Quest 200 – share it from your quest log or let Anna pick it up.", "Anna lacks the quest the leader accepted")
   H.eq(#W.warnings, 1, "Bo has it: no warning for Bo")
   H.ok(#W.sounds > 0, "with a sound")
   W.warnings = {}
-  W.fire("QUEST_ACCEPTED", 2, 200); W.flush()
+  W.fire("QUEST_ACCEPTED", 2, 200); W.now = 1018
+  deliver(W, "Anna", "K|1|1|100"); deliver(W, "Bo", "K|1|1|100,200")
+  for _ = 1, 4 do W.flush() end
   H.eq(#W.warnings, 0, "the same miss is warned once")
+  -- a log from before the accept says nothing about the new quest
+  W.now = 1019; W.fire("QUEST_ACCEPTED", 2, 201); W.now = 1028; W.flush()
+  H.eq(#W.warnings, 0, "followers' logs older than the accept: no warning yet")
+  deliver(W, "Anna", "K|1|1|100"); deliver(W, "Bo", "K|1|1|100,200,201")
+  for _ = 1, 4 do W.flush() end
+  H.eq(table.concat(W.warnings, " / "):find("Anna doesn't have") ~= nil and #W.warnings, 1, "a newer log without it: the warning, for Anna only")
+  W.warnings = {}
   -- turn-in: Bo still has 100
   LOG = { 200 }
-  W.fire("QUEST_TURNED_IN", 100, 500, 0); W.flush()
+  W.fire("QUEST_TURNED_IN", 100, 500, 0); W.now = 1040
+  deliver(W, "Anna", "K|1|1|100"); deliver(W, "Bo", "K|1|1|100,200")
+  for _ = 1, 4 do W.flush() end
   H.eq(#W.warnings, 2, "both followers still have the turned-in quest")
   H.ok(W.warnings[1]:find("still has Quest 100", 1, true) ~= nil, "turn-in warning names the quest")
   -- stale logs are not judged
-  W.now = 1000 + RL.QC_FRESH + 1
+  W.now = 1040 + RL.QC_FRESH + 1
   W.warnings = {}
   LOG = { 200, 300 }
   W.fire("QUEST_ACCEPTED", 2, 300); W.flush()

@@ -206,4 +206,21 @@ do
   H.ok(placed > 0 and ns.Core.cursorWait == nil, "the cursor is free: the macros are placed (" .. placed .. ")")
 end
 
+-- the quest flow first (owner, 15 Dec 2026): while messages wait, QT / QD / QS / QG go before the rest, in their own order
+do
+  local W = Mock.new(H, { name = "Rip", class = "PALADIN", race = "Scourge", level = 20, party = { party1 = "Rup" }, partyInfo = { party1 = { class = "PRIEST", race = "Scourge", level = 20 } } })
+  local ns = H.loadAddon({ env = W.env })
+  W.fire("ADDON_LOADED", "WoWBoxer"); W.fire("PLAYER_LOGIN")
+  local C, AU = ns.Compat, ns.Auto
+  local got, code = {}, 3
+  W.env.C_ChatInfo.SendAddonMessage = function(_, msg) if code ~= 0 then return code end got[#got + 1] = msg; return 0 end
+  C.outbox = {}
+  AU.send("D", "Npc", "g", 1, "a"); AU.send("QT", 5, "Five", "Npc"); AU.send("QE", 6, 5); AU.send("QD", "Npc"); AU.send("QS", 7, "Seven", 1, "Npc")
+  C.OUTBOX_MAX = 4
+  AU.send("QG", 7, "Seven", "got")
+  code = 0
+  for _ = 1, 4 do C.flush() end
+  H.eq(table.concat(got, " "), "QT|5|Five|Npc QD|Npc QS|7|Seven|1|Npc QG|7|Seven|got", "the quest messages go first, in order; a full outbox drops the others first")
+end
+
 H.report("lockdown")

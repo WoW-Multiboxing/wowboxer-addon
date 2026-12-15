@@ -231,6 +231,7 @@ do
   H.eq(#qls(), 1, "three accepts and a roster update: one quest list")
   ql = qls()[1] or ""
   H.ok(ql:find("90030", 1, true) ~= nil and #ql <= 255, "all 30 quests are in it (" .. #ql .. " chars)")
+  for _ = 1, 6 do W.flush() end -- the shares go out one at a time
   -- a throttled send is tried again
   local real = W.env.C_ChatInfo and W.env.C_ChatInfo.SendAddonMessage
   local fails = 1

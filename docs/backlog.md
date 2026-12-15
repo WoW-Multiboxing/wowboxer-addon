@@ -1,5 +1,13 @@
 # WoWBoxer addon – backlog
 
+## The owner: TEST BUILD 1.3.1-test.8 – every follower gets every quest (Forever, Rip/Rup/Rap, /reload all three)
+1. Go to an NPC with several hand-ins and new quests. Talk to it on Rip, then Rup, then Rap (one key press each).
+2. Each hands in everything by itself; Rup's and Rap's quest windows close when they are done. If a character says
+   "Talk to X again", do that.
+3. About 1.5 s after the last one Rip takes the quests and shares them one by one. Rup and Rap end up with all of them
+   ("Talk to X for Y" = that quest can't be shared: talk to X on that character).
+4. /reload all three → I read the logs. If OK, say **ship it**.
+
 ## The owner: TEST BUILD 1.3.1-test.7 – Leader takes, squad hands in first + Loot method (Forever, Rip/Rup/Rap, /reload all three)
 1. Riverglades II, Bolder'ok: talk to Dunston Willis on Rip → Rip hands in *An Ogre's Captive* and shows "Waiting for
    Rup, Rap to hand in at Dunston Willis." (with *Take quests now*).

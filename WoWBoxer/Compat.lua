@@ -1143,9 +1143,14 @@ local function enqueue(item)
       end
     end
   end
-  box[#box + 1] = item
+  -- the quest flow (opts.prio) goes before the rest, in its own order
+  local at = #box + 1
+  if item.prio then at = 1; while box[at] and box[at].prio do at = at + 1 end end
+  table.insert(box, at, item)
   while #box > C.OUTBOX_MAX do
-    table.remove(box, 1)
+    local drop = 1
+    while box[drop] and box[drop].prio do drop = drop + 1 end
+    table.remove(box, box[drop] and drop or 1)
     if C.lock.on then C.lock.dropped = (C.lock.dropped or 0) + 1 end
   end
   C.sendStats.queued = C.sendStats.queued + 1
@@ -1163,9 +1168,11 @@ function C.flush()
   local box = C.outbox
   local t = now()
   local sent = 0
-  while #box > 0 and box[1].at and t - box[1].at > C.OUTBOX_TTL do
-    table.remove(box, 1)
-    if C.lock.on then C.lock.dropped = (C.lock.dropped or 0) + 1 end
+  for i = #box, 1, -1 do
+    if box[i].at and t - box[i].at > C.OUTBOX_TTL then
+      table.remove(box, i)
+      if C.lock.on then C.lock.dropped = (C.lock.dropped or 0) + 1 end
+    end
   end
   if #box == 0 then endLock(0); return 0 end
   -- the API says locked: wait (but probe now and then, in case the API and the send result disagree)
@@ -1213,12 +1220,14 @@ function C.messagesPaused() return C.lock.on == true end
 
 --- Send an addon message and check the result. what = a short label for the log ("team", "squad", "relay" …);
 --- loud = the player asked for this send (told in chat when it fails); opts.latest = a key: while messages wait,
---- only the newest one with this key is kept (team status). Returns ok, reason, code. A message the game holds back
+--- only the newest one with this key is kept (team status); opts.prio = goes out before the waiting messages without
+--- it (the quest flow). Returns ok, reason, code. A message the game holds back
 --- (lockdown, throttle, general error) is queued and returns true, "queued": it goes out when the game allows.
 function C.sendAddon(prefix, msg, channel, what, loud, opts)
-  local item = { prefix = prefix, msg = msg, channel = channel, what = what or prefix, latest = opts and opts.latest or nil, at = now() }
+  local item = { prefix = prefix, msg = msg, channel = channel, what = what or prefix, latest = opts and opts.latest or nil,
+    prio = opts and opts.prio or nil, at = now() }
   local Core = ns.Core
-  -- something already waits: keep the order (a newer automation message never overtakes an older one)
+  -- something already waits: keep the order (only a message with priority overtakes older ones)
   if #C.outbox > 0 then enqueue(item); C.flush(); if #C.outbox > 0 then C.waitNotice(loud) end; return true, "queued" end
   local locked, why = C.messagingLockdown()
   if locked then
