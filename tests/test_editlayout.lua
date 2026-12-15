@@ -425,5 +425,79 @@ do
   H.eq(W.em.applies, 2, "next check: applied")
 end
 
+-- 11. WS-H 15 Dec 2026 (LethonXJ, #forever: 4K, 5-way layout, 960x540 "placed randomly"; four stacked rows in the
+-- screenshot). First fitted in a tight window, the stacked rows stayed in a later, wider one where the game's own
+-- layout fits. Now the game's layout comes back there, and a window where it really does not fit is tried once.
+local function resize(W, wpx, hpx, scale)
+  local w, h = units(wpx, hpx, scale)
+  W.screen.w, W.screen.h = w, h
+  W.env.UIParent:SetSize(w, h)
+  W.fire("DISPLAY_SIZE_CHANGED"); for _ = 1, 8 do W.flush() end
+  return w, h
+end
+for _, old in ipairs({ false, true }) do
+  local tag = old and "layout made by an older version: " or ""
+  local W, ns, by = client("forever", 2880, 2160, 1.0, { bar2 = true, bar3 = true })
+  local before = snapshot(by)
+  fit(W, ns, "login")
+  H.eq(ns.BarLayout.state.mode, "layout", tag .. "2880x2160 at UI scale 1 (1024 units wide): laid out")
+  if old then ns.Core.cdb.barLayoutOrigW, ns.Core.cdb.barLayoutBad = nil, nil end
+  W.env.ChatFrame1:ClearAllPoints(); W.env.ChatFrame1:SetPoint("BOTTOMLEFT", W.env.UIParent, "BOTTOMLEFT", 32, 32)
+  local w, h = resize(W, 960, 540, 1.0)
+  H.eq(ns.BarLayout.state.mode, "fits", tag .. "960x540 (1365 units wide): the game's own layout is back, no four rows")
+  local now = snapshot(by)
+  for _, k in ipairs({ "bar1", "bar2", "bar3", "micro", "bags" }) do H.eq(now[k], before[k], tag .. k .. " where the game has it") end
+  local o, e = problems(W, by, w, h)
+  H.eq(o + e, 0, tag .. "960x540: nothing outside or on each other")
+  resize(W, 2880, 2160, 1.0)
+  H.ok(ns.BarLayout.state.mode ~= "fits", tag .. "large again: fitted again")
+end
+do -- wide enough by the saved width, but the game's layout does not fit: tried once, not again after a relog
+  local W, ns = client("forever", 1280, 1392, 0.69, { bar2 = true, bar3 = true })
+  fit(W, ns, "login")
+  ns.Core.cdb.barLayoutOrigW, ns.Core.cdb.barLayoutBad = 100, nil
+  ns.BarLayout.lastInputs = nil
+  fit(W, ns, "again")
+  H.eq(ns.BarLayout.state.mode, "layout", "tried and still laid out")
+  ns.Core.cdb.barLayoutOrigW = 100
+  local function backs() local n = 0; for _, e in ipairs(ns.Core.db.log) do if e.m:find("your own layout is back", 1, true) then n = n + 1 end end return n end
+  H.eq(backs(), 1, "the game's layout was tried once")
+  ns.BarLayout.lastInputs, ns.BarLayout.state = nil, {}
+  fit(W, ns, "login")
+  H.eq(backs(), 1, "not tried a second time")
+end
+
+-- 12. The Setup tooltip and /wbx barfit show what it looks like; small icons say what helps
+do
+  local W, ns = client("forever", 640, 1080, 0.74, { bar2 = true, bar3 = true })
+  W.env.GetPhysicalScreenSize = function() return 320, 540 end
+  fit(W, ns, "login")
+  local s = ns.BarFit.fitSummary()
+  H.ok(s:find("Top to bottom: bar 3 / bar 2 / bar 1", 1, true), "the rows: " .. s)
+  H.ok(s:find("pixels – small", 1, true), "small icons: what helps")
+  H.ok(ns.BarFit.about():find("4 rows: bar 3 / bar 2 / bar 1 / menu, bags", 1, true), "the tooltip shows the stacking")
+end
+
+-- 13. The bridge for the window app's "Needs the AddOn" (Tore Andre): installed but off is told apart
+do
+  local W, ns = client("forever", 870, 696, 0.74, { bar2 = true, bar3 = true })
+  local function said(n) local b = n.Core.db.bridge; return tostring(b.barFit) .. "/" .. tostring(b.barMode) .. "/" .. tostring(b.barScale) .. "/" .. tostring(b.barRows) .. "/" .. tostring(b.barAddon) end
+  fit(W, ns, "login")
+  H.eq(said(ns), "addon/fits/1/nil/nil", "on, the game's layout fits")
+  ns.BarFit.setFit(false); settle(W)
+  H.eq(said(ns), "false/off/nil/nil/nil", "turned off")
+  -- the file is per account: another character left its "addon" there, this one has the setting off
+  local b = ns.Core.db.bridge
+  b.barFit, b.barMode, b.barScale, b.barRows = "addon", "layout", 0.8, 4
+  fit(W, ns, "login")
+  H.eq(said(ns), "false/off/nil/nil/nil", "off at login: this character's own answer")
+  b.character, b.barFit = "Someone", "addon"
+  ns.Core.writeBridge("login")
+  H.eq(ns.Core.db.bridge.barFit, nil, "another character logs in: the old answer is gone until the bars are checked")
+  local W2, ns2 = client("forever", 870, 696, 0.74, { bar2 = true }, { addons = { Bartender4 = "loaded" } })
+  fit(W2, ns2, "login")
+  H.eq(said(ns2), "false/addon/nil/nil/Bartender4", "a bar addon owns the bars")
+end
+
 if os.getenv("WBX_LAYOUT_TABLE") then for _, r in ipairs(results) do print(r) end end
 H.report("editlayout")

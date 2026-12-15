@@ -52,10 +52,7 @@ function tab.build(p)
   p.barFit = W.check(p, "Fit action bars", function(_, v) ns.BarFit.setFit(v and true or false); Core().changed() end)
   p.barFit:SetPoint("TOPLEFT", 140, -148)
   W.tip(p.barFit, "Fit action bars to this window", function()
-    return "When bar 1, bars 2–3 and the bags don't fit this window, WoWBoxer makes them smaller, just enough to fit. Below " ..
-      math.floor(ns.BarFit.fitMin() * 100 + 0.5) .. " % it stacks them in more rows instead. Only this window (UI Scale stays as it is), only out of combat; " ..
-      "off puts the game's layout back. Does nothing with Bartender4, Dominos or another bar addon, or while Edit Mode is open." ..
-      "\n\n" .. ns.BarFit.fitSummary() end)
+    return ns.BarFit.about() .. "\n\n" .. ns.BarFit.fitSummary() end)
   -- extra lines (Talex, #help 10 Nov): one switch each for all this character's macros (also on the Squad page)
   p.linesLbl = W.text(p, "GameFontHighlightSmall", nil, W.TEXT)
   p.linesLbl:SetPoint("TOPLEFT", 0, -172)

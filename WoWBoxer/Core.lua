@@ -399,6 +399,10 @@ function Core.writeBridge(event)
   local b = type(db.bridge) == "table" and db.bridge or {}
   local _, cls = UnitClass("player")
   b.version = 1
+  -- the file is per account: another character's bar fit is not this one's (Fit action bars is per character)
+  if event == "login" and (b.character ~= C.playerName() or (cls and b.class ~= cls:upper())) then
+    b.barFit, b.barMode, b.barRows, b.barScale, b.barAddon, b.barLayout = nil, nil, nil, nil, nil, nil
+  end
   b.character = C.playerName() or b.character
   b.realm = (GetRealmName and C.safe(GetRealmName())) or b.realm
   b.class = cls and cls:upper() or b.class
@@ -1305,7 +1309,7 @@ local HELP = {
   "/wbx guide – start the first-run guide again at step 1",
   "/wbx bars – list where each macro is and its keybind",
   "/wbx keys – open the game's key bindings (Quick Keybind mode where available)",
-  "/wbx team on|off – team status panel (display only: follow, target, mana of your other clients); /wbx team status – who reports, with the reason for each 'no signal'",
+  "/wbx team – is the team box on, why it shows or not, and who reports; /wbx team on|off switches it (display only: follow, target, mana of your other clients)",
   "/wbx gather – gather sharing status (herbs and veins on the minimap); /wbx gather clear – forget the known spots",
   "/wbx sell [add|remove] [item] – your sell list (sold with Sell junk; shared with Share sell list)",
   "/wbx scale 0.9 – window size (0.7–1.3); /wbx reset – window back to the middle; /wbx reset all – Reset to default…",
@@ -1400,14 +1404,18 @@ function Core.slash(msg)
   elseif cmd == "team" then
     -- one switch (Talex, #help 10 Nov: "team off" then "team on" did not bring the box back – `on and nil or false`
     -- is always false in Lua, and the window had a second switch of its own)
-    -- "/wbx team status": the status with the reason per member (#help 1 Dec); "team on" prints it too
-    if rest == "status" and ns.Team then
-      chat("Team status:")
-      for _, l in ipairs(ns.Team.report()) do chat(l) end
+    -- "/wbx team" (or status): only prints, with the reason per member (#help 1 Dec). It never switches: Contorted
+    -- typed it to get the box back and it went away (#general Dec 2026).
+    if rest ~= "on" and rest ~= "off" then
+      local enabled = ns.Team.enabled()
+      chat("Team status is " .. (enabled and "on. " .. ns.Team.whyHidden() or "off: nothing is sent or shown.") ..
+        " Switch: " .. (enabled and "/wbx team off." or "/wbx team on."))
+      if enabled then
+        for i, l in ipairs(ns.Team.report()) do if i > 1 or ns.Team.active() then chat(l) end end -- line 1 repeats the reason
+      end
       return
     end
-    local on = rest == "on" or (rest == "" and Core.db.settings.team == false)
-    if rest == "off" then on = false end
+    local on = rest == "on"
     if ns.TeamFrame then ns.TeamFrame.SetShown(on) else Core.db.settings.team = S.offOrNil(on and true or false) end
     if not on then chat("Team status off: nothing is sent or shown.")
     else

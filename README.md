@@ -53,7 +53,7 @@ races, sequences).
 
 ## Commands
 `/wbx` open · `/wbx sync` place all macros · `/wbx show` list macros · `/wbx bars` where each macro is ·
-`/wbx keys` game key bindings · `/wbx cvars` / `/wbx cvars restore` · `/wbx team on|off` · `/wbx gather` · `/wbx sell add|remove [item]` · `/wbx minimap` ·
+`/wbx keys` game key bindings · `/wbx cvars` / `/wbx cvars restore` · `/wbx team [on|off]` · `/wbx gather` · `/wbx sell add|remove [item]` · `/wbx minimap` ·
 `/wbx scale 0.9` · `/wbx reset` · `/wbx selftest` · `/wbx log` · `/wbx debug` · `/wbx ?` (all commands) ·
 `/wbx discord` · `/wbx youtube` · `/wbx website` · `/wbx help` (help on Discord) · `/wbx report` (Report a problem)
 

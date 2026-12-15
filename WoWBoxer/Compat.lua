@@ -992,10 +992,17 @@ function C.findByName(list, name, field)
   if pick then return pick, bestScore end
   return best, bestScore, ambiguous
 end
---- This character's realm as a key when the game tells it (Era/TBC: GetNormalizedRealmName / UnitFullName), or nil.
---- [AFKLAR: whether Forever gives the "And" part here; when not, "me" is found by who is NOT in the party.]
+--- This character's surname on Forever as a key: UnitName("player") gives "Rap", "And" there (seen live, diag
+--- team.names); nil on Era/TBC, where the game gives no realm for the player.
+function C.mySurname()
+  local ok, _, realm = pcall(UnitName, "player")
+  return ok and C.realmKey(realm) or nil
+end
+--- This character's realm as a key when the game tells it (Forever: the surname; Era/TBC: GetNormalizedRealmName /
+--- UnitFullName), or nil (then "me" is found by who is NOT in the party).
 function C.myRealm()
-  local r
+  local r = C.mySurname()
+  if r then return r end
   if G.GetNormalizedRealmName then local ok, v = pcall(G.GetNormalizedRealmName); if ok then r = C.realmKey(v) end end
   if not r and G.UnitFullName then local ok, _, v = pcall(G.UnitFullName, "player"); if ok then r = C.realmKey(v) end end
   return r
@@ -1008,6 +1015,9 @@ function C.isMe(sender)
   if not C.sameName(sender, me) then return false end
   local k = C.fullKey(sender)
   if not k then return false end
+  -- Forever: our own surname is known, so "Serasi Moon" is us or not, party or no party
+  local surname = C.mySurname()
+  if surname and k:find(" ", 1, true) then return k == C.fullKey(me, surname) end
   for i = 1, 4 do
     local ok, n, realm = pcall(UnitName, "party" .. i)
     n, realm = ok and C.safe(n) or nil, ok and C.safe(realm) or nil

@@ -98,7 +98,7 @@ function SQ.learnNames(s)
       for _, o in ipairs(s.members) do if o ~= m and hit and C().nameKey(o.name) == C().nameKey(hit) then taken = true end end
       if hits == 1 and not taken and #hit <= 24 then
         Core().log("info", "name: " .. m.name .. " is " .. hit .. " in the game – saved the full name")
-        m.name = hit
+        m.name, m.realm = hit, nil -- the surname is in the name now
         n = n + 1
       end
     end

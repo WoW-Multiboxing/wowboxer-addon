@@ -150,7 +150,7 @@ function S.newMember(o)
     -- extra lines switched off for all this character's macros (#help 10 Nov): {wand = false, …}; nil = all on
     lines = S.cleanLines(o.lines),
     seqTier = (E.contains(E.SEQ_TIERS, o.seqTier) and o.seqTier ~= "off") and o.seqTier or nil, customSeq = S.cleanCustom(o.customSeq), pins = pins,
-    tags = tags, realm = S.cleanRealm(o.realm),
+    tags = tags, realm = S.realmFor(name, o.realm),
     -- Follow (line): the party unit of the member ahead as seen on THIS client (docs/follow-line.md); per client,
     -- never in the share string or Sync
     lineUnit = (o.lineUnit and E.contains(E.UNITS, o.lineUnit) and o.lineUnit ~= "focus") and o.lineUnit or nil,
@@ -165,11 +165,18 @@ function S.cleanLines(t)
 end
 --- false stays false, anything else is nil (a default-on switch stores only "off"). Not "v == false and false or nil": that is always nil.
 function S.offOrNil(v) if v == false then return false end return nil end
---- A realm for "Name-Realm" (another realm than this character's): letters, digits and ' only, no spaces; else nil.
+--- The realm to save next to a member's name: none for a two-part name. On Forever the realm the game reports IS the
+--- surname, so "Serasi Dawnstar" + realm "Dawnstar" would say it twice. Repairs squads saved before 1.3.1 on load.
+function S.realmFor(name, realm)
+  if ns.Compat.isFullName(name) then return nil end
+  return S.cleanRealm(realm)
+end
+--- A realm for "Name-Realm" (another realm than this character's): letters (any language), digits and ' only, no
+--- spaces; else nil. Forever surnames come through here too ("Lynkøde").
 function S.cleanRealm(v)
   if type(v) ~= "string" then return nil end
   v = v:gsub("%s", "")
-  if #v < 2 or #v > 32 or v:find("[^%w']") then return nil end
+  if #v < 2 or #v > 32 or v:find("[^%w'\128-\255]") then return nil end
   return v
 end
 

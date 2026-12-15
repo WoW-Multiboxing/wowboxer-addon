@@ -102,6 +102,24 @@ local function partyByName()
   return setmetatable({}, { __index = function(_, name) return (ns.Compat.findByName(list, name)) end })
 end
 
+--- `hit` (the member a typed name matched) is this character, but the typed surname is another one: an alt with the same
+--- first name (Twiks, #general Dec 2026: "already in the squad"). Only when the game tells this character's surname.
+function SP.otherThanMe(hit, name, realm)
+  local C = ns.Compat
+  local _, me = Core().me()
+  local mine = C.mySurname()
+  if hit ~= me or not mine then return false end
+  local k = C.fullKey(name, realm)
+  return k ~= nil and k:find(" ", 1, true) ~= nil and k ~= C.fullKey(C.playerName(), mine)
+end
+--- The members a party unit can be: everyone but this character for party1-4 (same first name: Yast, Twiks).
+local function poolFor(s, x)
+  local _, me = Core().me()
+  local out = {}
+  for _, o in ipairs(s and s.members or {}) do if x.unit == "player" or o ~= me then out[#out + 1] = o end end
+  return out
+end
+
 --- Add a character that is not in the party: name + class (race = the first race of the faction, editable later).
 --- Returns the member, or nil, reason.
 function SP.addByName(name, cls)
@@ -113,7 +131,8 @@ function SP.addByName(name, cls)
   if not base or base == "" then return nil, "Type a name" end
   if not S().validClass(cls) then return nil, "Pick a class" end
   if #s.members >= S().MAX_MEMBERS then return nil, "A squad holds at most " .. S().MAX_MEMBERS .. " characters" end
-  if ns.Compat.findByName(s.members, base) then return nil, base .. " is already in the squad" end
+  local hit = ns.Compat.findByName(s.members, (realm and realm ~= "") and (base .. "-" .. realm) or base)
+  if hit and not SP.otherThanMe(hit, base, realm) then return nil, base .. " is already in the squad" end
   local live = partyByName()[base]
   if live and ns.Compat.isFullName(live.name) and not ns.Compat.isFullName(base) then base = live.name end -- the full name from the game
   local m = S().newMember({ name = base, cls = cls, race = (live and live.cls == cls and live.race) or S().raceFor(cls, s.faction), unit = "party1",
@@ -132,7 +151,7 @@ function SP.partyMissing(s)
   local out = {}
   if not ns.Compat.inParty() then return out end
   for _, x in ipairs(ns.Squad.partyInfo()) do
-    if not ns.Compat.findByName(s and s.members or {}, ns.Compat.memberFull(x)) then out[#out + 1] = x end
+    if not ns.Compat.findByName(poolFor(s, x), ns.Compat.memberFull(x)) then out[#out + 1] = x end
   end
   return out
 end
@@ -158,16 +177,14 @@ function SP.addParty(only)
   local _, me = Core().me()
   for _, x in ipairs(info) do
     -- a party unit is never this character, and its realm tells two of the same name apart (Yast, #help 30 Nov)
-    local pool = s.members
-    if x.unit ~= "player" and me then pool = {}; for _, o in ipairs(s.members) do if o ~= me then pool[#pool + 1] = o end end end
-    local found = x.unit == "player" and me or ns.Compat.findByName(pool, ns.Compat.memberFull(x))
-    if found and ns.Compat.isFullName(x.name) and not ns.Compat.isFullName(found.name) then found.name = x.name end -- store the game's full name
+    local found = x.unit == "player" and me or ns.Compat.findByName(poolFor(s, x), ns.Compat.memberFull(x))
+    if found and ns.Compat.isFullName(x.name) and not ns.Compat.isFullName(found.name) then found.name, found.realm = x.name, nil end -- store the game's full name
     if not found and #s.members < S().MAX_MEMBERS and (not only or ns.Compat.sameName(only, x.name)) then
       found = S().newMember({ name = x.name, cls = x.cls, race = x.race or S().raceFor(x.cls, s.faction), level = x.level, unit = "party1", realm = x.realm })
       table.insert(s.members, found)
       n = n + 1
     end
-    if found and x.realm and not found.realm and x.unit ~= "player" and ns.Compat.nameKey(found.name) == ns.Compat.nameKey(x.name) then
+    if found and x.realm and not found.realm and ns.Compat.nameKey(found.name) == ns.Compat.nameKey(x.name) then
       -- only where it is needed: another member has the same name
       local twin = false
       for _, o in ipairs(s.members) do if o ~= found and ns.Compat.nameKey(o.name) == ns.Compat.nameKey(found.name) then twin = true end end
@@ -191,7 +208,9 @@ function SP.fillFromParty(s)
     if x and x.cls == m.cls then
       if x.race and x.race ~= m.race then m.race = x.race; n = n + 1 end
       if x.level and x.level ~= m.level and not s.linkLevels then m.level = x.level; n = n + 1 end
-      if x.realm ~= m.realm then m.realm = x.realm; n = n + 1 end
+      -- a two-part name already holds the surname the game reports as the realm ("Serasi Dawnstar", #help Dec 2026)
+      local realm = S().realmFor(m.name, x.realm)
+      if realm ~= m.realm then m.realm = realm; n = n + 1 end
     end
   end
   return n
@@ -391,7 +410,7 @@ local function buildEditor(f, parent)
   local function saveName(self)
     local x = m()
     local n = ns.Rules.cleanText(self:GetText() or "", 24)
-    if x and n and n ~= "" and n ~= x.name then x.name = n; Core().log("info", "renamed to " .. n); changed() end
+    if x and n and n ~= "" and n ~= x.name then x.name, x.realm = n, S().realmFor(n, x.realm); Core().log("info", "renamed to " .. n); changed() end
   end
   e.name:SetScript("OnEnterPressed", function(self) saveName(self); self:ClearFocus() end)
   e.name:SetScript("OnEditFocusLost", saveName)

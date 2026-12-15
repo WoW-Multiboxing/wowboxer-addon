@@ -329,9 +329,7 @@ do
   H.eq(ns.Core.db.settings.team, nil, "team on: on again (one switch)")
   H.ok(ns.TeamFrame.frame:IsShown(), "team on brings the box back")
   W.env.SlashCmdList.WOWBOXER("team")
-  H.ok(not ns.TeamFrame.frame:IsShown(), "team toggles off")
-  W.env.SlashCmdList.WOWBOXER("team")
-  H.ok(ns.TeamFrame.frame:IsShown(), "and on")
+  H.ok(ns.TeamFrame.frame:IsShown(), "a bare /wbx team never switches the box off")
   -- not grouped: it says why nothing shows
   W.party = {}
   W.chat = {}

@@ -1,5 +1,11 @@
 # WoWBoxer addon – backlog
 
+## The owner: TEST BUILD 1.3.1-test.10 – names, /wbx team, bar fit (test.10 contains test.9: one checklist for both)
+1. /reload all three. Rip: open the Squad page, leave the group, press the **Invite squad** macro → Rup and Rap join.
+2. Rip: type `/wbx team` → the team box stays; chat says it is on and why. Setup: hover **Fit action bars** → it shows the rows.
+3. Goli Krumn, then Historian Karnik, each on Rup, Rap, then Rip → Rup and Rap take Rip's new quests about 1 s after Rip.
+4. /reload all three, then say **push now** → v1.3.1 goes live for everyone.
+
 ## The owner: TEST BUILD 1.3.1-test.9 – followers take the quests from their own window, 1 s after the leader (Forever, Rip/Rup/Rap)
 1. /reload all three and group up. In Ironforge, talk to Goli Krumn on Rup, Rap, then Rip → Rip takes *The Reason for the
    Season*, Rup and Rap take it about 1 s later.

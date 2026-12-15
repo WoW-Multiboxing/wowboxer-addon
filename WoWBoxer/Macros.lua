@@ -51,10 +51,14 @@ function M.squadKeyList(m, choices, s)
   end
   return out
 end
---- "Name" or "Name-Realm" for /invite. Forever two-part names keep their space ("/invite Rip And"): /invite takes
---- the rest of the line as the name. Inner spaces are collapsed and the ends trimmed (Compat.baseName).
+--- "Name" or "Name-Realm" for /invite. On Forever the surname is the realm: "Serasi Dawnstar" and "Serasi" + realm
+--- "Dawnstar" are one character and both give "Serasi-Dawnstar" (the form seen working live, Rap-And), so the macro
+--- text never changes between sessions. A realm next to a two-part name is the surname again and is never added
+--- (#help: "Serasi Dawnstar-Dawnstar", "The Blesser-Blesser"). Era/TBC names have no space.
 function M.inviteName(m)
   local n = (ns.Compat.baseName and ns.Compat.baseName(m.name)) or m.name
+  local first, rest = n:match("^(%S+) (.+)$")
+  if first then return first .. "-" .. rest:gsub(" ", "") end
   return m.realm and (n .. "-" .. m.realm) or n
 end
 --- /invite lines for every other member, split into bodies of at most 255 characters.

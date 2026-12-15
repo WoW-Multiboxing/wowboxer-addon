@@ -30,8 +30,8 @@ do
   H.eq(C.findByName(list, "Rip And"), list[2], "findByName: exact match wins over first name")
   H.eq(C.findByName(list, "Rip Bob"), list[1], "findByName: first name when no exact one")
   H.eq(C.findByName(list, "Rap And"), nil, "findByName: no match")
-  -- the /invite line keeps the space
-  H.eq(ns.Macros.inviteName({ name = "Rup  And " }), "Rup And", "inviteName: two-part name, single space")
+  -- the /invite line: Name-Surname, as it works live (Rap-And); the same text however the name is stored
+  H.eq(ns.Macros.inviteName({ name = "Rup  And " }), "Rup-And", "inviteName: two-part name as Name-Surname")
   H.eq(ns.Macros.inviteName({ name = "Dorin", realm = "Auberdine" }), "Dorin-Auberdine", "inviteName: Era realm")
   local ok = ns.Rules.validateMacro("WBX Invite", "/invite Rup And\n/invite Rap And")
   H.ok(ok, "a /invite macro with two-part names is a valid macro")
@@ -162,7 +162,7 @@ for _, form in ipairs({ { "no realm", function(n) return n end }, { "with realm"
   H.eq(table.concat(names, ","), "Rip And,Rup And,Rap And", tag .. "squad learned the full names")
   H.ok(logHas(A.ns, "Rup is Rup And in the game"), tag .. "name upgrade logged")
   local bodies = A.ns.Macros.inviteBodies(sA, select(2, A.ns.Core.me()))
-  H.eq(bodies[1], "/invite Rup And\n/invite Rap And", tag .. "Invite squad: full two-part names")
+  H.eq(bodies[1], "/invite Rup-And\n/invite Rap-And", tag .. "Invite squad: full two-part names")
   H.ok(A.ns.Rules.validateMacro("WBX Invite", bodies[1]), tag .. "Invite macro valid")
   H.eq(A.ns.Squad.unitOf("Rup And"), "party1", tag .. "still matched after the upgrade")
   local _, me2 = A.ns.Core.me()

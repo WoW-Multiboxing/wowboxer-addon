@@ -100,7 +100,7 @@ function Mock.new(H, opts)
   env.GetRealmName = function() return "Realm" end
   env.InCombatLockdown = function() return W.combat end
   env.UnitName = function(u)
-    if u == "player" then return W.player.name end
+    if u == "player" then return W.player.name, W.player.realm end -- realm: the surname on Forever
     if u == "focus" then return W.focus end
     local pi = W.partyInfo and W.partyInfo[u]
     return W.party[u], pi and pi.realm or nil

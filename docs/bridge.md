@@ -142,9 +142,28 @@ client that has it (Forever, Classic Era 1.15.9; probed at runtime):
   `/wbx barfit on|off`, `/wbx barfit min 50–100` (smallest icon size); `/wbx barfit` prints what it did.
 - **Bridge:** `bridge.barFit = "addon"` while it is on (**for the window app: then never lower UI Scale for that
   client**; `false` when off, paused or a bar addon owns the bars), `bridge.barMode = "fits" | "layout" | "nofit" |
-  "paused" | "off"`, `bridge.barRows` (2–4), `bridge.barScale` (icon size, 0.5–1.0), `bridge.barLayout` (diagnose:
+  "paused" | "off" | "addon"` (a bar addon, named in `bridge.barAddon`), `bridge.barRows` (2–4), `bridge.barScale` (icon size, 0.5–1.0), `bridge.barLayout` (diagnose:
   window, plan, per-system sizes and places, obstacles). `bridge.bars` (the measurement) is taken after the layout.
   Until test.10 `barFit` was `true`; treat `true` the same as `"addon"`.
+- **Installed, but not fitting the bars** (since 1.3.1, for the app's "Needs the AddOn"; Tore Andre, #help). Read
+  `barFit` first, then `barMode`:
+
+  | `bridge` | `barFit` | `barMode` | What the app should say |
+  |---|---|---|---|
+  | no `bridge` table | – | – | AddOn not installed, or never logged out / reloaded with it: "Needs the AddOn" |
+  | there | `"addon"` | `"fits"` / `"layout"` (older clients `"none"` / `"scale"` / `"stack"`) | The AddOn fits the bars |
+  | there | `"addon"` | `"nofit"` | The AddOn found no way in that window |
+  | there | `false` | `"off"` | "Turn on Fit action bars in the AddOn's Setup" |
+  | there | `false` | `"paused"` | The player picked another Edit Mode layout: untick and tick Fit action bars to resume |
+  | there | `false` | `"addon"` | `barAddon` (e.g. `"Bartender4"`) owns the bars: turning the setting on does nothing |
+  | there | missing | missing | Not checked yet after a character change, or an AddOn before 1.3.0: do not say "not installed" |
+
+  `barScale` and `barRows` are only there while `barFit` is `"addon"`. AddOn 1.3.0 and older: `barFit = false` with
+  `barMode` missing also means off. They could also leave another character's `"addon"` in the file (it is one file per
+  account, the setting is per character); 1.3.1 writes the answer at every login and clears it when the character changes.
+  The file changes only at logout and `/reload`, so the app sees a new tick after that.
+- **Back to the game's own layout** (since 1.3.1): when the window is wide enough for it again it is tried once per
+  window size and set of bars (`cdb.barLayoutBad`), also when WoWBoxer first met the character in a tight window.
 - Clients without Edit Mode keep the old per-frame scale (BarFit.lua second half; only where one frame holds the bars).
 - `[AFKLAR: Forever accepts a Character layout saved by an addon and applies it on the open/close without "blocked
   action" warnings, and Blizzard's bar widths match buttons × icon size + padding – checked in TEST BUILD 1.3.0-test.11]`

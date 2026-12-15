@@ -347,6 +347,28 @@ function BL.fits(m, rects, widest, top)
   return true
 end
 
+--- The rows as the player sees them, top to bottom: "bar 3 / bar 2 / bar 1 / menu, bags" (only what is shown).
+BL.LOOK = { bar1 = "bar 1", bar2 = "bar 2", bar3 = "bar 3", micro = "menu", bags = "bags" }
+function BL.look(m, arr)
+  local rows = {}
+  for i = #arr.layout, 1, -1 do
+    local row, names = arr.layout[i], {}
+    for _, key in ipairs(type(row) == "table" and row or {}) do
+      if m.items[key] and m.items[key].on then names[#names + 1] = BL.LOOK[key] end
+    end
+    if #names > 0 then rows[#rows + 1] = table.concat(names, ", ") end
+  end
+  return table.concat(rows, " / ")
+end
+--- How large an action button is drawn at pct, in pixels of this window (nil when the game does not tell its size).
+function BL.iconPixels(m, pct)
+  local f = G().GetPhysicalScreenSize
+  if type(f) ~= "function" then return nil end
+  local ok, _, h = pcall(f)
+  h = ok and num(h) or nil
+  return h and m.H > 0 and math.floor(m.items.bar1.bw * pct / 100 * h / m.H + 0.5) or nil
+end
+
 --- The best layout: the largest icon size, fewest rows on a tie. minPct = the smallest icon size allowed.
 function BL.plan(m, minPct)
   minPct = math.max(BL.RANGE.icon[1], minPct or BL.RANGE.icon[1])
@@ -359,7 +381,7 @@ function BL.plan(m, minPct)
         if not capsClash then
           local ok, w = BL.fits(m, rects, widest, top)
           if ok then
-            best = { arrangement = arr.name, rows = arr.rows, pct = p, places = places, width = widest, top = top,
+            best = { arrangement = arr.name, rows = arr.rows, look = BL.look(m, arr), pct = p, places = places, width = widest, top = top,
               hideArt = noCaps and (m.items.bar1.caps or 0) > 0 or nil }
             break
           end
@@ -473,6 +495,7 @@ local function bridge(state)
   b.barMode = state.mode
   b.barRows = state.rows
   b.barScale = state.pct and state.pct / 100 or nil
+  b.barAddon = nil
   c.db.bridge = b
 end
 
@@ -507,23 +530,31 @@ function BL.fit(reason)
   -- the game's own layout fits this window: change nothing (Era keeps its classic main-bar art)
   local ourActive = ours and info.activeLayout == ours
   local winKey = math.floor(m.W + 0.5) .. "x" .. math.floor(m.H + 0.5)
-  BL.badAt = BL.badAt or {}
+  -- windows (and bars on) where the game's own layout was tried and did not fit; saved, so it is tried once
+  local cdb = c and c.cdb or {}
+  local bad = type(cdb.barLayoutBad) == "table" and cdb.barLayoutBad or {}
+  cdb.barLayoutBad = bad
+  local badKey = winKey .. "/" .. (m.items.bar2 and m.items.bar2.on and "2" or "") .. (m.items.bar3 and m.items.bar3.on and "3" or "")
   if not ourActive then
     local fitsAsIs, width = BL.defaultFits()
+    -- the width is known whether it fits here or not (LethonXJ, #forever Dec 2026: first fitted in a tight window, so
+    -- the stacked rows stayed in every later window, also where the game's own layout fits)
+    cdb.barLayoutOrigW = width or cdb.barLayoutOrigW
     if fitsAsIs then
-      if c and c.cdb then c.cdb.barLayoutOrigW = width end
+      bad[badKey] = nil
       BL.state = { mode = "fits", w = math.floor(m.W + 0.5), h = math.floor(m.H + 0.5) }
       bridge({ on = true, mode = "fits", pct = 100 })
       if BL.lastLine ~= "fits " .. winKey then BL.lastLine = "fits " .. winKey; log("info", "bar layout: the game's layout fits " .. winKey .. " – nothing changed (" .. tostring(reason) .. ")") end
       return BL.state
     end
-    BL.badAt[winKey] = true
+    bad[badKey] = true
   else
-    local ow = c and c.cdb and tonumber(c.cdb.barLayoutOrigW)
-    if ow and ow <= m.W - 2 * BL.MARGIN and not BL.badAt[winKey] then
-      -- the window grew: the game's own layout fits again
-      BL.off("the game's layout fits " .. winKey)
-      return BL.fit(reason)
+    -- unknown (our layout was made by an older version): as wide as our 2 rows at full size, the same look
+    local ow = tonumber(cdb.barLayoutOrigW) or select(3, BL.place(m, BL.ARRANGEMENTS[1], 100))
+    if ow and ow <= m.W - 2 * BL.MARGIN and not bad[badKey] then
+      -- the window is wide enough for the game's own layout again: try it (marked first, so never twice in a row)
+      bad[badKey] = true
+      if BL.off("the game's layout fits " .. winKey) then return BL.fit(reason) end
     end
   end
   local inputs = BL.inputs(m)
@@ -551,7 +582,8 @@ function BL.fit(reason)
     return BL.state
   end
   if err ~= "same" or BL.applyLater then applyNow() end
-  BL.state = { mode = "layout", rows = plan.rows, pct = plan.pct, arrangement = plan.arrangement,
+  BL.state = { mode = "layout", rows = plan.rows, pct = plan.pct, arrangement = plan.arrangement, look = plan.look,
+    px = BL.iconPixels(m, plan.pct),
     w = math.floor(m.W + 0.5), h = math.floor(m.H + 0.5) }
   bridge({ on = true, mode = "layout", rows = plan.rows, pct = plan.pct })
   log("info", string.format("bar layout: %s at %d %% in %dx%d (%s)", plan.arrangement, plan.pct, BL.state.w, BL.state.h, tostring(reason)))

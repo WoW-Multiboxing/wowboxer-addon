@@ -20,6 +20,7 @@ local BF = {}
 ns.BarFit = BF
 
 BF.MIN_SCALE, BF.MAX_SCALE, BF.STEP, BF.MARGIN = 0.64, 1.0, 0.01, 4
+BF.SMALL_PX = 24 -- action buttons drawn smaller than this many pixels are hard to read: the summary says what helps
 
 --- Every Blizzard action bar on both clients: key, the name players know, the button prefix (12 buttons each).
 BF.BARS = {
@@ -699,14 +700,17 @@ function BF.restore(reason)
   return true
 end
 
-local function bridge(on, plan)
+--- why = the mode when nothing was planned: "off" (the player's switch) or "addon" (barAddon owns the bars).
+local function bridge(on, plan, why, barAddon)
   local c = Core()
   if not (c and c.db) then return end
   local b = type(c.db.bridge) == "table" and c.db.bridge or {}
   -- the window app's handshake (docs/bridge.md): while this is on it leaves UI Scale alone for this client
   b.barFit = on and "addon" or false
   b.barScale = on and plan and plan.mode ~= "nofit" and plan.scale or nil
-  b.barMode = plan and plan.mode or nil
+  b.barMode = plan and plan.mode or why
+  b.barAddon = barAddon
+  if not on then b.barRows = nil end
   c.db.bridge = b
 end
 
@@ -715,10 +719,10 @@ function BF.fitNow(reason)
   local c = Core()
   if not (c and c.db) then return nil, "not loaded" end
   if ns.BarLayout and ns.BarLayout.available() then return BF.layoutNow(reason) end
-  if not BF.fitOn() then BF.restore("off"); BF.state = { mode = "off" }; bridge(false); return nil, "off" end
+  if not BF.fitOn() then BF.restore("off"); BF.state = { mode = "off" }; bridge(false, nil, "off"); return nil, "off" end
   local addon = BF.barAddon()
   if addon then
-    BF.restore("bar addon"); BF.state = { mode = "addon", addon = addon }; bridge(false)
+    BF.restore("bar addon"); BF.state = { mode = "addon", addon = addon }; bridge(false, nil, "addon", addon)
     if BF.lastWhy ~= addon then BF.lastWhy = addon; c.log("info", "bar fit: " .. addon .. " owns the bars, nothing done") end
     return nil, addon
   end
@@ -796,10 +800,12 @@ end
 --- Edit Mode clients (Forever, Classic Era 1.15.9): an Edit Mode layout of our own does the work (BarLayout.lua).
 function BF.layoutNow(reason)
   local BL, c = ns.BarLayout, Core()
-  if not BF.fitOn() then BF.restore("off"); BF.state = { mode = "off" }; return nil, "off" end
+  -- the bridge is written here too: BL.off says nothing when there is no layout of ours, and the file is per account,
+  -- so another character's "addon" would stay in it
+  if not BF.fitOn() then BF.restore("off"); BF.state = { mode = "off" }; bridge(false, nil, "off"); return nil, "off" end
   local addon = BF.barAddon()
   if addon then
-    BF.restore("bar addon"); BF.state = { mode = "addon", addon = addon }
+    BF.restore("bar addon"); BF.state = { mode = "addon", addon = addon }; bridge(false, nil, "addon", addon)
     if BF.lastWhy ~= addon then BF.lastWhy = addon; c.log("info", "bar fit: " .. addon .. " owns the bars, nothing done") end
     return nil, addon
   end
@@ -835,8 +841,9 @@ function BF.setFit(on)
   if on then
     BF.gaveUp, BF.fights = nil, 0
     if ns.BarLayout then ns.BarLayout.setPaused(false); ns.BarLayout.lastInputs = nil end
+    c.cdb.barLayoutBad = nil
     BF.request("turned on")
-  else BF.restore("turned off"); BF.state = { mode = "off" }; bridge(false) end
+  else BF.restore("turned off"); BF.state = { mode = "off" }; bridge(false, nil, "off") end
 end
 
 --- Hooks that tell us when bars come and go and when Edit Mode opens and closes (post-hooks only: no taint).
@@ -893,6 +900,18 @@ function BF.afterCombat()
   elseif p then BF.request("after combat") end
 end
 
+--- What Fit action bars does, for the Setup tooltip. Edit Mode clients: the rows as they will look.
+function BF.about()
+  if not (ns.BarLayout and ns.BarLayout.available()) then
+    return "When bar 1, bars 2–3 and the bags don't fit this window, WoWBoxer makes them smaller, just enough to fit. Below " ..
+      math.floor(BF.fitMin() * 100 + 0.5) .. " % it stacks them in more rows instead. Only this window (UI Scale stays as it is), only out of combat; " ..
+      "off puts the game's layout back. Does nothing with Bartender4, Dominos or another bar addon, or while Edit Mode is open."
+  end
+  return "When your bars don't fit this window, WoWBoxer lines them up at the bottom centre, clear of the chat, with the largest icons that fit. From top to bottom:\n" ..
+    "2 rows: bars 2 + 3 / bar 1, menu, bags\n3 rows: bar 3 / bar 2 / bar 1, menu, bags\n4 rows: bar 3 / bar 2 / bar 1 / menu, bags\n" ..
+    "Every window is fitted by itself, so a small one can have more rows than your main. Only out of combat; off puts the game's layout back. " ..
+    "Does nothing with Bartender4, Dominos or another bar addon."
+end
 --- One line for /wbx barfit.
 function BF.fitSummary()
   local s = BF.state or {}
@@ -903,7 +922,9 @@ function BF.fitSummary()
   if s.mode == "stack" then return string.format("Fit action bars: stacked at %d %% for this %dx%d window", math.floor(s.scale * 100 + 0.5), s.w, s.h) end
   if s.mode == "nofit" then return "Fit action bars: they don't fit this window even stacked – default layout kept" end
   if s.mode == "fits" then return string.format("Fit action bars: on – the game's own layout fits this %dx%d window, nothing changed", s.w or 0, s.h or 0) end
-  if s.mode == "layout" then return string.format("Fit action bars: %s at %d %% for this %dx%d window (Edit Mode layout \"WoWBoxer\")", s.arrangement or "?", s.pct or 100, s.w or 0, s.h or 0) end
+  if s.mode == "layout" then return string.format("Fit action bars: %s at %d %% for this %dx%d window (Edit Mode layout \"WoWBoxer\")", s.arrangement or "?", s.pct or 100, s.w or 0, s.h or 0) ..
+    (s.look and (". Top to bottom: " .. s.look) or "") ..
+    (s.px and (". Icons: " .. s.px .. " pixels" .. (s.px < BF.SMALL_PX and " – small; for larger ones make the window larger, move the chat up or turn off a bar" or "")) or "") end
   if s.mode == "paused" then return "Fit action bars: paused – you picked the Edit Mode layout \"" .. tostring(s.layout) .. "\" (untick and tick to resume)" end
   if s.why then return "Fit action bars: on – " .. s.why end
   return string.format("Fit action bars: on – they fit as they are (smallest size %d %%)", math.floor(BF.fitMin() * 100 + 0.5))
