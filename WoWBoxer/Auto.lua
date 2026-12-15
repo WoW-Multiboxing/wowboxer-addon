@@ -461,7 +461,7 @@ AU.ACC = {
       return p.inviter ~= false -- in a group, and the inviter is in it (or no party name can be read yet)
     end },
   quest = { what = "the quest", popups = { "QUEST_ACCEPT", "QUEST_ACCEPT_LOG_FULL" }, life = function() return 60 end,
-    call = function() return call(G.ConfirmAcceptQuest) end,
+    call = function(p) AU.acceptHow = { how = "join", title = p.title, at = now() }; return call(G.ConfirmAcceptQuest) end,
     ok = function(p) return p.done or C().questInLog(nil, p.title) end },
   role = { what = "the role check", popups = {}, frames = "role", life = function() return 60 end,
     call = function() return call(G.CompleteLFGRoleCheck, true) end,
@@ -825,6 +825,7 @@ local function accept(id, how, quiet)
   -- read the title first: after AcceptQuest the window can be empty, and some Forever quests have GetQuestID() 0
   local title = questTitle(id)
   AU.acceptTitle = { title = rawTitle(id), at = now() }
+  AU.acceptHow = { how = AU.questFromPlayer() and "got" or "npc", title = AU.acceptTitle.title, at = now() }
   if call(G.AcceptQuest) then
     AU.detailOpen = nil
     act()
@@ -1105,19 +1106,22 @@ end
 -- The main mode and the default of Quest givers (owner, 14 Dec 2026 15:38):
 -- 1. every character hands in every quest that is complete at the NPC it talks to, one after the other (Turn in
 --    quests, 3b: AU.handInNext, then QUEST_PROGRESS → CompleteQuest once per window → QUEST_COMPLETE → the reward);
--- 2. followers never accept from the NPC;
+-- 2. followers never accept from the NPC before the leader has the quest;
 -- 3. the leader first hands in everything it can there (an offer in between is declined: the NPC's list comes back and
 --    the offer stays on it). Then it accepts nothing there until every squad member in the party has said it is done
 --    at that NPC ("QD|npc": nothing completable left) or is known to have nothing to hand in there ("QN", or the
---    quest check's fresh log), plus SETTLE seconds after the last QD. A follower that is done closes its quest window:
---    the game refuses a share to a character with one open (busy). One line "Waiting for Rup, Rap to hand in at <NPC>." with a Take quests now button while
+--    quest check's fresh log), plus SETTLE seconds after the last QD. A follower that is done keeps its NPC window
+--    open (owner, 15 Dec 2026 17:22): it takes the leader's quests there (5). One line "Waiting for Rup, Rap to hand in at <NPC>." with a Take quests now button while
 --    the leader's NPC window is open; no timeout;
 -- 4. then the leader takes every quest there (AU.leaderTakeQuests) and shares them one at a time (2d):
 --    "QS|id|title|shared|npc" and one chat line per quest. Escorts and events too: the followers have handed in, so they get the game's join offer
 --    (QUEST_ACCEPT_CONFIRM, Shared quests);
--- 5. followers accept the shares (Shared quests) and answer each one ("QG|id|title|result"). A quest that can't be
---    shared, or that did not arrive within SHARE_WAIT, a follower takes from its own NPC window when the leader has it
---    ("QM" gives the leader one line); without that window open it gets "Talk to <NPC> for X."
+-- 5. a follower with that NPC's window open takes the same quests there, FOLLOW_DELAY after the leader's "QS", one after
+--    the other ("QG taking", then "QG npc": AU.takeStep). An escort or event is only joined (QUEST_ACCEPT_CONFIRM),
+--    never taken from the NPC; no join within JOIN_WAIT = one line. A follower without that window accepts the share
+--    (Shared quests) and answers it ("QG|id|title|result"). A share that did not arrive within SHARE_WAIT is taken the
+--    next time the NPC's window is open ("QM" gives the leader one line); a quest that can't be shared gives
+--    "Talk to <NPC> for X."
 -- Messages are data only and come from squad members in the party only (receive).
 AU.SETTLE = 1.5       -- seconds between the last member's QD and the leader taking quests
 AU.CLOSE_DELAY = 0.1  -- a window is closed this long after its event (the game's own frame must have opened first)
@@ -1125,6 +1129,12 @@ AU.npcDone = {}       -- member name -> {npc key -> time}: "QD", nothing left to
 AU.npcTurn = {}       -- member name -> {npc key -> time}: its last turn-in at that NPC ("QT")
 AU.notComplete = {}   -- quest key -> time: an NPC showed that quest as not complete on this character
 AU.SHARE_WAIT = 4     -- seconds a follower waits for the leader's share before it takes the quest from the NPC
+AU.FOLLOW_DELAY = 1   -- seconds after the leader took a quest before a follower takes it from its own NPC window
+AU.JOIN_WAIT = 5      -- seconds a follower waits for the join offer of an escort or event before the line
+AU.TAKE_WAIT = 3      -- seconds for each step of a take (the quest's window, the quest log)
+AU.LIST_WAIT = 1.5    -- seconds the NPC's list may be gone between two quests
+AU.takeQueue = {}     -- follower: the leader's quests it takes from its NPC window, in order (records of leaderShares)
+AU.confirmed = {}     -- lower-case title -> time: a squad member started it (QUEST_ACCEPT_CONFIRM): only joined
 AU.npcHand = nil      -- leader: {npc, at, handed = {{id, title, at}}, waiting, released}
 AU.notHadBy = {}      -- quest key -> {name -> time}: "QN", that member had no such quest
 AU.leaderShares = {}  -- follower: quest key -> {id, title, at, shared, got}
@@ -1272,20 +1282,17 @@ function AU.backToList(id)
   end)
   return true
 end
---- Follower: its hand-in run at this NPC is over (nothing completable left): tell the squad ("QD|npc"). In this mode
---- it also closes its window when it handed in something here, so it is free for the leader's shares. A window the
---- player opens without handing anything in (a vendor) stays open.
+--- Follower: its hand-in run at this NPC is over (nothing completable left): tell the squad ("QD|npc"). Its window stays
+--- open: it takes the leader's quests there (AU.takeStep).
 function AU.handInsOver()
   local P, npc = AU.picked, AU.window.npc
   if AU.isLeader() or not npc or (P.left or 0) > 0 or not C().inParty() then return false end
   local handed = (P.handed or 0) > 0
-  local chain = AU.detailShown and P.handedAt and now() - P.handedAt <= AU.CHAIN_WINDOW -- the offer after a hand-in
   if handed or (P.quests and now() - (P.doneAt or -1e9) > 10) then
     P.doneAt, P.handed = now(), 0
     AU.send("QD", npc)
     if handed then Core().log("info", "auto: done handing in at " .. npc) end
   end
-  if (handed or chain) and AU.questGiverMode() == "squad" and AU.on("questShared") and not shift() then AU.closeNpc() end
   return true
 end
 --- The line with the Take quests now button (made the first time it is needed).
@@ -1386,14 +1393,32 @@ local function shareFor(id, title)
   for _, k in ipairs(questKeys(id, title)) do if AU.leaderShares[k] then return AU.leaderShares[k] end end
   return nil
 end
---- Follower, quest window from an NPC: never accepted – unless the leader has it and its share did not come (or
---- can't be shared): then it is taken here and the leader is told ("QM").
+--- Is this share record the quest with this id / title? Two known ids decide; else the titles.
+local function isQuest(rec, id, title)
+  if rec.id and id then return rec.id == id end
+  return rec.title ~= nil and title ~= nil and rec.title:lower() == title:lower()
+end
+--- An escort or event (the probe, remembered, or a squad member just started it): a follower joins it, it never takes it
+--- from the NPC.
+function AU.joinOnly(id, title)
+  if AU.isEscort(id) then return true end
+  local t = title and AU.confirmed[title:lower()]
+  return t ~= nil and now() - t <= AU.CONFIRM_KEEP
+end
+--- Follower, quest window from an NPC: only a quest the leader has. Its turn in the take queue, or (the window was opened
+--- later) a quest whose share did not come or that can't be shared: taken here and the leader is told ("QM").
 function AU.followerDetail(id, title)
   local sh = shareFor(id, title)
   local has = sh or (id and AU.leaderQuests[id]) or (title and AU.leaderTitles[title:lower()])
   if AU.backToList(id) then return false end -- more to hand in here first
+  if AU.joinOnly(id or (sh and sh.id), title) then
+    Core().log("info", "auto: quest " .. questTitle(id) .. " is an escort or event: joined with the leader, not taken from the quest giver")
+    AU.handInsOver()
+    return false
+  end
+  if sh and sh.taking then return AU.takeStep() end
   if not has then
-    Core().log("info", "auto: quest " .. questTitle(id) .. " not accepted – Leader takes, squad hands in first: the leader takes it and shares it")
+    Core().log("info", "auto: quest " .. questTitle(id) .. " not accepted – Leader takes, squad hands in first: the leader takes it first")
     AU.handInsOver()
     return false
   end
@@ -1402,6 +1427,7 @@ function AU.followerDetail(id, title)
     AU.handInsOver()
     return false
   end
+  if sh and not sh.shared and now() - sh.at < AU.FOLLOW_DELAY then return AU.takeSoon(sh) end
   if accept(id, " from the quest giver – the leader's share didn't reach you") then
     if sh then sh.got = true end
     AU.send("QM", id or 0, title or "")
@@ -1409,13 +1435,168 @@ function AU.followerDetail(id, title)
   end
   return false
 end
---- Follower: answer a share ("QG|id|title|result"): got · has (had it already) · busy (its own quest window was open,
---- closed now) · none (nothing came within SHARE_WAIT) · off (Shared quests is off) · shift.
+--- Follower: answer a "QS" ("QG|id|title|result"): taking (from its own NPC window in a moment) · npc (taken there) ·
+--- joining / join / nojoin (an escort or event) · got (the share) · has (had it already) · busy (its own window was open)
+--- · none (nothing came within SHARE_WAIT) · failed · off (Shared quests is off) · shift.
 function AU.ack(id, title, result) AU.send("QG", id or 0, title or "", result) end
-AU.gotAt = {} -- follower: quest key -> time it arrived in the log
---- Follower: the leader took a quest ("QS|id|title|shared|npc"). Shared: the share comes now – a quest window open here
---- is closed (the game says busy otherwise) and the answer goes back. Not shareable: taken at once from the NPC window
---- open here, else one line where to get it.
+AU.gotAt = {}  -- follower: quest key -> time it arrived in the log
+AU.gotHow = {} -- follower: quest key -> got (share) / npc / join
+
+-- The take queue: quests the leader took, taken from this follower's own NPC window, one after the other.
+--- Is the open NPC window the one where the leader took this quest?
+local function sameNpc(rec)
+  local a = AU.npcKey(rec.npc)
+  return a ~= nil and a == AU.npcKey(AU.window.npc)
+end
+--- Can the quest be taken from the NPC window open here? On the list, or its own window; with another quest's window of
+--- the same NPC open, or between two quests there, the list decides later.
+function AU.offeredHere(rec)
+  if AU.completeOpen or AU.progressOpen then return false end
+  if AU.detailShown then
+    if AU.questFromPlayer() then return false end
+    local id = questId()
+    return isQuest(rec, id, rawTitle(id)) or sameNpc(rec)
+  end
+  if AU.window.gossip or AU.window.greeting then
+    for _, q in ipairs(AU.availableQuests(AU.window.greeting and true or false)) do if isQuest(rec, q.id, q.title) then return true end end
+    return false
+  end
+  return sameNpc(rec) and (#AU.takeQueue > 0 or now() - (AU.takeMoved or -1e9) <= AU.LIST_WAIT)
+end
+--- One timer for the queue: the newest wins.
+local function stepIn(sec)
+  local after = G.C_Timer and G.C_Timer.After
+  AU.takeSerial = (AU.takeSerial or 0) + 1
+  local serial = AU.takeSerial
+  if not after then return end
+  after(math.max(sec, 0.05), function()
+    if AU.takeSerial ~= serial then return end
+    local ok, err = pcall(AU.takeStep)
+    if not ok then Core().log("error", "auto: take: " .. tostring(err)) end
+  end)
+end
+--- The leader took rec and it is offered here: take it FOLLOW_DELAY after the leader.
+function AU.takeSoon(rec)
+  AU.ack(rec.id, rec.title, "taking") -- no share needed
+  if not rec.taking then
+    rec.taking, rec.due = true, math.max(now(), rec.at + AU.FOLLOW_DELAY)
+    rec.picks, rec.picked, rec.took, rec.declined = 0, nil, nil, nil
+    AU.takeQueue[#AU.takeQueue + 1] = rec
+    Core().log("info", "auto: the leader took " .. tostring(rec.title or rec.id) .. " – taking it here in a moment")
+  end
+  return AU.takeStep()
+end
+local function unqueue(rec)
+  rec.taking = nil
+  for i = #AU.takeQueue, 1, -1 do if AU.takeQueue[i] == rec then table.remove(AU.takeQueue, i) end end
+end
+--- It can't be taken here after all: the share (pushed again), or one line where to get it. why = failed: the accept
+--- did not bring it.
+local function notHere(rec, why)
+  unqueue(rec)
+  Core().log("info", "auto: " .. tostring(rec.title or rec.id) .. " could not be taken from the window here")
+  if why then rec.shared = false; AU.ack(rec.id, rec.title, why)
+  elseif rec.shared then AU.ack(rec.id, rec.title, "busy"); return end
+  AU.talkLine(rec, 9)
+end
+--- The next step of the queue. Called by its timer and by the NPC's windows. True = the queue goes on.
+function AU.takeStep()
+  local Q = AU.takeQueue
+  for i = #Q, 1, -1 do
+    local r = Q[i]
+    if r.got or C().questInLog(r.id, r.title) then unqueue(r) -- the share or a join was faster
+    elseif AU.joinOnly(r.id, r.title) then unqueue(r); AU.awaitJoin(r) end
+  end
+  if #Q == 0 then
+    if AU.closeAfter then AU.closeAfter = nil; AU.closeNpc() end
+    return false
+  end
+  if AU.isLeader() or AU.questGiverMode() ~= "squad" then
+    for i = #Q, 1, -1 do unqueue(Q[i]) end
+    return false
+  end
+  local t = now()
+  local rec, nextDue
+  for _, r in ipairs(Q) do
+    if r.took then -- accepted: the quest log comes first, then the next one
+      if t - r.took < AU.TAKE_WAIT then stepIn(AU.TAKE_WAIT - (t - r.took)); return true end
+      notHere(r, "failed")
+      return AU.takeStep()
+    end
+    if r.due <= t then rec = rec or r elseif not nextDue or r.due < nextDue then nextDue = r.due end
+  end
+  if not rec then stepIn(nextDue - t); return true end
+  if shift() then
+    Core().log("info", "auto: quest skipped (Shift held)")
+    for i = #Q, 1, -1 do local r = Q[i]; unqueue(r); AU.ack(r.id, r.title, "shift") end
+    return false
+  end
+  local idle = t - math.max(rec.due, AU.takeMoved or 0, rec.picked or 0, rec.declined or 0) -- how long nothing happened
+  if AU.completeOpen or AU.progressOpen or (AU.detailShown and AU.questFromPlayer()) then
+    if idle < AU.TAKE_WAIT then stepIn(0.5); return true end
+    notHere(rec)
+    return AU.takeStep()
+  end
+  if AU.detailShown then
+    local id = questId()
+    local title = rawTitle(id)
+    for _, r in ipairs(Q) do
+      if isQuest(r, id, title) then
+        if r.due > t then stepIn(r.due - t); return true end
+        if not accept(id, " from the quest giver, after the leader") then notHere(r, "failed"); return AU.takeStep() end
+        r.took = t
+        stepIn(AU.TAKE_WAIT)
+        return true
+      end
+    end
+    -- no title yet, or the window of the quest just taken is still closing
+    if (not (id or title) or C().questInLog(id, title)) and idle < AU.LIST_WAIT then stepIn(0.3); return true end
+    if rec.declined then notHere(rec); return AU.takeStep() end
+    rec.declined = t -- another quest's window: back to the NPC's list (the offer stays on it)
+    call(G.DeclineQuest or G.CloseQuest)
+    stepIn(AU.LIST_WAIT)
+    return true
+  end
+  if AU.window.gossip or AU.window.greeting then
+    if rec.picked and t - rec.picked < AU.TAKE_WAIT then stepIn(AU.TAKE_WAIT - (t - rec.picked)); return true end
+    for _, q in ipairs(rec.picks < 2 and AU.availableQuests(AU.window.greeting and true or false) or {}) do
+      if isQuest(rec, q.id, q.title) then
+        rec.picks, rec.picked = rec.picks + 1, t
+        AU.pickedQuest = { id = q.id, title = q.title, at = t }
+        Core().log("info", "auto: opens " .. tostring(q.title) .. " – the leader has it")
+        stepIn(AU.TAKE_WAIT)
+        if q.pick() then return true end
+        break
+      end
+    end
+    notHere(rec)
+    return AU.takeStep()
+  end
+  if idle < AU.LIST_WAIT then stepIn(0.5); return true end -- between two windows
+  notHere(rec)
+  return AU.takeStep()
+end
+--- Follower: the leader has escort / event rec. The join offer is accepted by Shared quests (AU.onQuestConfirm); when
+--- none came within JOIN_WAIT, one line.
+function AU.awaitJoin(rec)
+  if rec.joinWait or rec.told then return end
+  rec.joinWait = true
+  AU.ack(rec.id, rec.title, "joining")
+  local function check()
+    rec.joinWait = nil
+    if rec.got or rec.told or C().questInLog(rec.id, rec.title) then return end
+    rec.told = true
+    AU.ack(rec.id, rec.title, "nojoin")
+    local line = (rec.title or questTitle(rec.id)) .. " is an escort, join it from the leader or ask him to share it."
+    AU.notice(line)
+    Core().print(line)
+  end
+  local after = G.C_Timer and G.C_Timer.After
+  if after then after(AU.JOIN_WAIT, check) else check() end
+end
+--- Follower: the leader took a quest ("QS|id|title|shared|npc"). The NPC's window is open here and offers it: taken there
+--- a moment later (AU.takeSoon). An escort or event is joined. Else the share comes now – another window open here is
+--- closed (the game says busy otherwise) – or, when it can't be shared, one line where to get it.
 function AU.onLeaderShare(id, title, shared, npc)
   if id and id <= 0 then id = nil end
   if title == "" then title = nil end
@@ -1426,41 +1607,46 @@ function AU.onLeaderShare(id, title, shared, npc)
   if id then AU.leaderQuests[id] = true end
   local rec = shareFor(id, title)
   if not rec or rec.got or now() - rec.at > 60 then rec = { id = id, title = title } end
-  rec.at, rec.shared, rec.npc = now(), shared, npc or rec.npc
+  rec.at, rec.shared, rec.npc, rec.asks = now(), shared, npc or rec.npc, (rec.asks or 0) + 1
   for _, k in ipairs(questKeys(id, title)) do AU.leaderShares[k] = rec end
+  local squad = AU.questGiverMode() == "squad"
   if C().questInLog(id, title) then
     rec.got = true
-    local g
-    for _, k in ipairs(questKeys(id, title)) do g = g or AU.gotAt[k] end
-    if shared then AU.ack(id, title, g and now() - g <= 10 and "got" or "has") end
+    local how
+    for _, k in ipairs(questKeys(id, title)) do if AU.gotAt[k] and now() - AU.gotAt[k] <= 10 then how = how or AU.gotHow[k] end end
+    if shared or squad then AU.ack(id, title, how or "has") end
     return
   end
-  if AU.questGiverMode() ~= "squad" then
+  if not squad then
     if shared and not AU.on("questShared") then AU.ack(id, title, "off") end
     if id and id == AU.detailOpen then return AU.onQuestDetail() end -- its window is open here: take it now
     return
   end
+  local open = AU.windowOpen()
+  if AU.joinOnly(id, title) and (open or not shared) then return AU.awaitJoin(rec) end
+  if rec.taking or AU.offeredHere(rec) then return AU.takeSoon(rec) end
   local after = G.C_Timer and G.C_Timer.After
   if not shared then
-    if AU.fallbackScan() then return end
     if after then after(1.5, function() pcall(AU.talkLine, rec, 1) end) else AU.talkLine(rec, 9) end
     return
   end
   if not AU.on("questShared") then AU.ack(id, title, "off")
-  elseif AU.windowOpen() then
+  elseif open and (rec.asks > 1 or not sameNpc(rec)) then
+    -- at the leader's NPC but not offered here: the game's own answer first (it can't take it); closed when shared again
     AU.ack(id, title, "busy")
-    AU.closeNpc()
+    if #AU.takeQueue > 0 then AU.closeAfter = true else AU.closeNpc() end
   end
   local at = rec.at
   if after then after(AU.SHARE_WAIT + 0.2, function()
-    if rec.got or rec.at ~= at then return end -- it came, or it is being shared again
+    if rec.got or rec.taking or rec.at ~= at then return end -- it came, or it is being shared again
     local ok, opened = pcall(AU.fallbackScan)
     if not (ok and opened) and AU.on("questShared") then AU.ack(id, title, "none") end
   end) end
 end
 --- Follower: a quest it has to fetch itself – one line with the NPC, unless it is being taken from the window here.
 function AU.talkLine(sh, try)
-  if sh.got or sh.told or sh.shared or C().questInLog(sh.id, sh.title) then return end
+  if sh.got or sh.told or sh.shared or sh.taking or C().questInLog(sh.id, sh.title) then return end
+  if AU.joinOnly(sh.id, sh.title) then return AU.awaitJoin(sh) end
   local after = G.C_Timer and G.C_Timer.After
   if AU.windowOpen() and try < 4 and after then after(2, function() pcall(AU.talkLine, sh, try + 1) end); return end
   sh.told = true
@@ -1468,23 +1654,33 @@ function AU.talkLine(sh, try)
   AU.notice(line)
   Core().print(line)
 end
---- Follower: a quest arrived in the log (QUEST_ACCEPTED): the share it waited for is done.
+--- Follower: a quest arrived in the log (QUEST_ACCEPTED): which way (share, npc, join), and the leader is told.
 function AU.gotQuest(id, title)
   act()
-  for _, k in ipairs(questKeys(id, title)) do AU.gotAt[k] = now() end
-  local sh = shareFor(id, title)
-  if not sh or sh.got then return end
-  sh.got = true
-  if sh.shared then AU.ack(id, title, "got") end
+  local sh, H = shareFor(id, title), AU.acceptHow
+  local how
+  if H and now() - H.at <= 5 and (not H.title or not title or H.title:lower() == title:lower()) then how = H.how; AU.acceptHow = nil
+  elseif title and AU.confirmed[title:lower()] and now() - AU.confirmed[title:lower()] <= AU.CONFIRM_KEEP then how = "join"
+  elseif sh and not sh.shared then how = "npc" end
+  for _, k in ipairs(questKeys(id, title)) do AU.gotAt[k], AU.gotHow[k] = now(), how end
+  if how then Core().log("info", "auto: got " .. tostring(title or id) .. " by " .. (AU.RESULT[how] or how)) end
+  if sh and not sh.got then
+    sh.got = true
+    if sh.shared or AU.questGiverMode() == "squad" then AU.ack(id, title, how or "got") end
+  end
+  if #AU.takeQueue > 0 then AU.takeMoved = now(); stepIn(0.5) end -- the next one (sooner when the list comes back)
 end
 --- Follower: take the leader's quests that did not arrive by share from the NPC window open here.
 function AU.fallbackScan()
   if AU.isLeader() or AU.questGiverMode() ~= "squad" then return false end
   if AU.detailShown then return AU.onQuestDetail() end
   if not (AU.window.gossip or AU.window.greeting) or shift() then return false end
+  if #AU.takeQueue > 0 then return AU.takeStep() end
   for _, q in ipairs(AU.availableQuests(AU.window.greeting and true or false)) do
     local sh = shareFor(q.id, q.title)
-    if sh and not sh.got and not C().questInLog(q.id, q.title) and (not sh.shared or now() - sh.at >= AU.SHARE_WAIT) then
+    if sh and not sh.got and not C().questInLog(q.id, q.title) and not AU.joinOnly(q.id or sh.id, q.title) and
+      (not sh.shared or now() - sh.at >= AU.SHARE_WAIT) then
+      if now() - sh.at < AU.FOLLOW_DELAY then return AU.takeSoon(sh) end
       AU.selfPick = true
       AU.pickedQuest = { id = q.id, title = q.title, at = now() }
       local ok = q.pick()
@@ -1508,7 +1704,7 @@ end
 function AU.handDiag()
   return { mode = AU.questGiverMode(), npcHand = AU.npcHand, wait = AU.waitText, inviteRefused = AU.inviteRefused,
     progressDone = AU.progressDone, saidHanded = AU.saidHanded, done = AU.npcDone, shares = AU.shareDiag(),
-    pushTexts = AU.pushSeen, pushStrings = AU.pushPats and #AU.pushPats or 0 }
+    take = #AU.takeQueue, pushTexts = AU.pushSeen, pushStrings = AU.pushPats and #AU.pushPats or 0 }
 end
 
 -- ------------------------------------------------------------------ 2b. accept
@@ -1566,8 +1762,12 @@ end
 --- QUEST_ACCEPT_CONFIRM: a squad member in the party started an escort / event, or a shared start (Shared quests).
 function AU.onQuestConfirm(name, title)
   AU.confirmSeen = { title = title, from = short(name), at = now() } -- its quest id is learned on QUEST_ACCEPTED (2a')
-  if not AU.on("questShared") then return false end
   local m = AU.member(name, true)
+  if m and type(title) == "string" and title ~= "" then -- an event: joined, never taken from the NPC
+    AU.confirmed[title:lower()] = now()
+    if #AU.takeQueue > 0 then AU.takeStep() end
+  end
+  if not AU.on("questShared") then return false end
   if not m then Core().log("info", "auto: the quest " .. tostring(short(name)) .. " started was not joined (not a squad member in your party)"); return false end
   if C().questInLog(nil, title) then Core().log("info", "auto: " .. tostring(title) .. " is already in your quest log"); return false end
   if skipShift("quest") then return false end
@@ -1594,11 +1794,14 @@ AU.PUSHABLE_RETRY = 0.5 -- IsPushableQuest can say no right in QUEST_ACCEPTED: l
 AU.shares = {}        -- quest key -> {id, title, npc, tries, pushedAt, res = {name -> result}}
 AU.shareList = {}     -- the same records, oldest first (the game's lines, diagnose)
 AU.pushSeen = {}      -- diagnose: the last push lines of the game {text, kind}
-AU.RESULT = { got = "got it", has = "already had it", npc = "took it from the quest giver", done = "has done it already",
+-- what the log says per follower: share, npc or join = the way it came
+AU.RESULT = { got = "share", npc = "npc", join = "join", has = "already had it", done = "has done it already",
   declined = "declined it", invalid = "can't take it", full = "quest log full", off = "Shared quests is off", shift = "Shift held",
-  party = "not in the party", failed = "didn't get it", noanswer = "no answer", busy = "busy", none = "nothing arrived" }
-local SOFT = { busy = true, none = true }                        -- may still change
-local HAVE = { got = true, has = true, npc = true, done = true } -- it needs no share any more
+  party = "not in the party", failed = "didn't get it", noanswer = "no answer", busy = "busy", none = "nothing arrived",
+  taking = "taking it from the quest giver", joining = "waiting for the join", nojoin = "an escort, no join" }
+local SOFT = { busy = true, none = true }                        -- may still change: shared again
+local WAITS = { taking = true, joining = true }                  -- it gets it itself: no share needed
+local HAVE = { got = true, has = true, npc = true, join = true, done = true } -- it needs no share any more
 --- The game's push lines: {pattern, kind} from every ERR_QUEST_PUSH_* string of this client (read once).
 --- [AFKLAR: which of them Forever shows, and in which event – diag.auto.escort.hand.pushTexts.]
 local PUSH_KIND = { SUCCESS = "sent", ACCEPTED = "got", DECLINED = "declined", BUSY = "busy", LOG_FULL = "full", ONQUEST = "has",
@@ -1627,21 +1830,25 @@ local function shareLog(rec, force)
   local parts = {}
   for _, m in ipairs(partyMembers()) do
     local r = rec.res[m.name]
-    if not force and (r == nil or SOFT[r]) then return end
+    if not force and (r == nil or SOFT[r] or WAITS[r]) then return end
     parts[#parts + 1] = m.name .. ": " .. (AU.RESULT[r or "noanswer"] or tostring(r))
   end
   rec.logged = true
-  Core().log("info", "auto: share " .. tostring(rec.title or rec.id) .. " (" .. rec.tries .. (rec.tries == 1 and " push" or " pushes") .. ") – " .. table.concat(parts, ", "))
+  Core().log("info", "auto: quest " .. tostring(rec.title or rec.id) .. " (" .. rec.tries .. (rec.tries == 1 and " push" or " pushes") .. ") – " .. table.concat(parts, ", "))
 end
---- Leader: what happened to a share on one follower.
-function AU.shareResult(rec, name, r)
+--- Leader: what happened to a share on one follower. game = the game's own line, not the follower's answer.
+function AU.shareResult(rec, name, r, game)
   local had = rec.res[name]
-  if had and not SOFT[had] and not (HAVE[r] and not HAVE[had]) then return end -- decided already
+  if had and not SOFT[had] and not WAITS[had] and not (HAVE[r] and not HAVE[had]) and not (had == "has" and (r == "npc" or r == "join")) then
+    return -- decided already
+  end
+  if game and WAITS[had] and not HAVE[r] and r ~= "full" then return end -- its own window is open: it takes it there
   rec.res[name] = r
+  if WAITS[r] then return end
   if HAVE[r] then
     local l = ns.Relay and ns.Relay.logs and ns.Relay.logs[name]
     if rec.id and l and l.ids and r ~= "done" then l.ids[rec.id] = true end -- the quest check needs no new log for this
-  elseif SOFT[r] then
+  elseif SOFT[r] and not rec.noPush then
     if rec.queued then return end
     if rec.tries < AU.PUSH_TRIES then
       Core().log("info", "auto: " .. tostring(rec.title or rec.id) .. " – " .. name .. ": " .. AU.RESULT[r] .. ", shared again in a moment")
@@ -1652,7 +1859,16 @@ function AU.shareResult(rec, name, r)
   elseif r == "full" then
     Core().print(name .. "'s quest log is full: it didn't get " .. (rec.title or questTitle(rec.id)) .. ".")
   end
+  if rec.logged then -- it came after the quest's log line
+    Core().log("info", "auto: quest " .. tostring(rec.title or rec.id) .. " (later) – " .. name .. ": " .. AU.RESULT[rec.res[name]])
+  end
   shareLog(rec)
+end
+--- Pushed before, and nobody waits for another push (busy at first, but it takes it from its own window).
+local function needless(rec)
+  if rec.tries == 0 then return false end
+  for _, r in pairs(rec.res) do if SOFT[r] then return false end end
+  return true
 end
 --- "QG" from a follower (and "QM": it took the quest from the NPC).
 function AU.shareAck(id, title, name, r)
@@ -1681,7 +1897,7 @@ function AU.onPushText(text)
           if x.pushedAt and (had == nil or SOFT[had]) and (not rec or x.pushedAt >= rec.pushedAt) then rec = x end
         end
       end
-      if rec and kind ~= "sent" then AU.shareResult(rec, m.name, kind) end
+      if rec and kind ~= "sent" then AU.shareResult(rec, m.name, kind, true) end
       return true
     end
   end
@@ -1714,7 +1930,10 @@ local function stillHere(rec)
 end
 local function tellShare(rec, shared) AU.send("QS", rec.id or 0, rec.title or "", shared and 1 or 0, rec.npc or "") end
 local function unshared(rec, why)
+  rec.noPush = true
   tellShare(rec, false)
+  local after = G.C_Timer and G.C_Timer.After
+  if after then after(AU.JOIN_WAIT + AU.SHARE_WAIT, function() shareLog(rec, true) end) end
   if AU.questGiverMode() == "squad" then
     AU.did("Took " .. (rec.title or questTitle(rec.id)) .. " – " .. why .. "; the squad takes it from the quest giver.")
   end
@@ -1747,6 +1966,11 @@ function AU.pushNext(due)
   local after = G.C_Timer and G.C_Timer.After
   if AU.pushTimer and not due then return end
   AU.pushTimer = nil
+  while AU.pushQueue[1] and needless(AU.pushQueue[1]) do
+    local rec = table.remove(AU.pushQueue, 1)
+    rec.queued = nil
+    shareLog(rec)
+  end
   if #AU.pushQueue == 0 then return end
   local wait = AU.PUSH_GAP - (now() - (AU.lastPushAt or -1e9))
   if due or wait <= 0 or not after then
@@ -1782,10 +2006,10 @@ function AU.onQuestAccepted(a, b)
   act()
   AU.sendQuestList(); AU.leaderStarted(id)
   local rec = { id = (id and id > 0) and id or nil, title = title, index = b and tonumber(a) or nil, npc = AU.window.npc, tries = 0, res = {} }
-  if not AU.on("share") or not C().inParty() or skipShift("share") then return unshared(rec, "not shared") end
   for _, k in ipairs(questKeys(rec.id, title)) do AU.shares[k] = rec end
   AU.shareList[#AU.shareList + 1] = rec
   while #AU.shareList > 12 do table.remove(AU.shareList, 1) end
+  if not AU.on("share") or not C().inParty() or skipShift("share") then return unshared(rec, "not shared") end
   if canPush(rec) then return AU.queuePush(rec) end
   local function again()
     rec.waited = true

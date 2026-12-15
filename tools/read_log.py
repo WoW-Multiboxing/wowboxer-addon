@@ -146,6 +146,22 @@ def probe_summary(log):
     return out
 
 
+WAY_RE = re.compile(r"^auto: (?:quest|share) (.+) \((\d+ push(?:es)?|later)\) \u2013 (.+)$")
+
+
+def quest_ways(log, last=40):
+    """Leader takes, squad hands in first: per quest and follower which way it came (share, npc, join), from the leader's
+    log lines. "later" = it came after the quest's own line. Old builds wrote "got it" / "took it from the quest giver"."""
+    out = []
+    for e in log:
+        m = WAY_RE.match(str(e.get("m", "")))
+        if m:
+            ways = m.group(3).replace("got it", "share").replace("took it from the quest giver", "npc")
+            ways = ways.replace("didn't get it", "NOT RECEIVED")
+            out.append(f"   {e.get('t')} {e.get('c')} {m.group(1)} ({m.group(2)}): {ways}")
+    return ["=== quests, which way each follower got them"] + out[-last:] if out else []
+
+
 def print_persist(d):
     """diag.persistDiff (Persist.lua): this character's choices at the last logout compared at this login. Any line is a
     choice (extra lines, own macros, targeting, kept-off-bars, a WBX macro's button or key) that changed without a click."""
@@ -355,6 +371,8 @@ def main():
         print(f"-- log (last {a.log} of {len(log)})")
         for e in log[-a.log:]:
             print(f"   {e.get('t')} {e.get('c')} {e.get('l')}: {e.get('m')}")
+        for line in quest_ways(log):
+            print(line)
         for line in probe_summary(log):
             print(line)
     if not found:

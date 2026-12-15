@@ -1,5 +1,12 @@
 # WoWBoxer addon – backlog
 
+## The owner: TEST BUILD 1.3.1-test.9 – followers take the quests from their own window, 1 s after the leader (Forever, Rip/Rup/Rap)
+1. /reload all three and group up. In Ironforge, talk to Goli Krumn on Rup, Rap, then Rip → Rip takes *The Reason for the
+   Season*, Rup and Rap take it about 1 s later.
+2. Talk to Historian Karnik on Rup, Rap, then Rip, and leave the windows open → all three hand in, Rip takes *The Feast of
+   Winter Veil* (it can't be shared), Rup and Rap take it about 1 s later without a click.
+3. /reload all three → I read the logs. If OK, say **ship it**.
+
 ## The owner: TEST BUILD 1.3.1-test.8 – every follower gets every quest (Forever, Rip/Rup/Rap, /reload all three)
 1. Go to an NPC with several hand-ins and new quests. Talk to it on Rip, then Rup, then Rap (one key press each).
 2. Each hands in everything by itself; Rup's and Rap's quest windows close when they are done. If a character says

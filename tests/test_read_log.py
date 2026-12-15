@@ -84,6 +84,16 @@ ok(len(summ) == 5 and 's0: 10 samples, tooltip changed 9x' in summ[1] and 'bar f
    'probe summary per second: ' + ' | '.join(summ))
 ok(read_log.probe_summary([{'m': 'login'}]) == [], 'no probe run: nothing printed')
 
+# Leader takes, squad hands in first: which way each follower got each quest
+ways = read_log.quest_ways([
+    {'t': 1, 'c': 'Rip-', 'm': 'auto: quest The Feast of Winter Veil (0 pushes) \u2013 Rup: npc, Rap: join'},
+    {'t': 2, 'c': 'Rip-', 'm': 'auto: share Eye of Mugg (1 push) \u2013 Rup: got it, Rap: took it from the quest giver'},
+    {'t': 3, 'c': 'Rip-', 'm': 'auto: quest Eye of Mugg (later) \u2013 Rap: npc'},
+    {'t': 4, 'c': 'Rip-', 'm': 'auto: quest Eye of Mugg is already in your quest log'}])
+ok(len(ways) == 4 and 'The Feast of Winter Veil (0 pushes): Rup: npc, Rap: join' in ways[1] and 'Rup: share, Rap: npc' in ways[2]
+   and '(later): Rap: npc' in ways[3], 'quest ways printed: ' + ' | '.join(ways))
+ok(read_log.quest_ways([{'m': 'login'}]) == [], 'no quests taken: nothing printed')
+
 # diag.partyMap (ns.PartySlots, Squad.lua): every mismatch is printed
 import contextlib
 import io

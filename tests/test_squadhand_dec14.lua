@@ -1,12 +1,12 @@
 -- Leader takes, squad hands in first (owner, 14 Dec 2026 15:38) – the main mode and the new default of Quest givers:
 -- 1. every character hands in every quest that is complete at the NPC it talks to, one after the other;
--- 2. followers never accept from the NPC;
+-- 2. followers never accept from the NPC before the leader has the quest;
 -- 3. the leader, having handed in at an NPC, accepts nothing there until every squad member in the party has handed in
 --    the quests it handed in (those they had); "Waiting for Rup, Rap to hand in at <NPC>." + Take quests now; no timeout;
 -- 4. then the leader takes every quest the NPC offers and shares each one, one chat line per quest; an escort is
 --    accepted the same way and the followers join through QUEST_ACCEPT_CONFIRM;
--- 5. followers accept the shares; an unshareable quest, or a share that did not arrive, is taken from the follower's own
---    NPC window and the leader gets one line;
+-- 5. a follower with the NPC's window open takes the leader's quests there, 1 s after the leader (owner, 15 Dec 17:22);
+--    without it, it accepts the shares; an escort is only joined;
 -- 6. the other modes are unchanged; Shift skips; the old default migrates once with one line;
 -- 7. Forever's quest id 0: one quest key (id, else title), never "0" / "#0" on screen;
 -- 8. QUEST_PROGRESS five times = one CompleteQuest and one "Handed in" line;
@@ -222,6 +222,8 @@ local function round(S, spec)
     AU.detailOpen, AU.detailShown, AU.saidHanded, AU.progressDone, AU.lastNotice, AU.waitText = nil, nil, nil, nil, nil, nil
     AU.window = {}
     AU.picked = { npc = nil, at = 0, tried = {} }
+    AU.takeQueue, AU.confirmed, AU.gotHow, AU.acceptHow, AU.takeMoved, AU.closeAfter, AU.takeSerial, AU.confirmSeen = {}, {}, {}, nil, nil, nil, (AU.takeSerial or 0) + 1, nil
+    W.ns.Core.db.escortQuests = nil
     AU.npcDone, AU.npcTurn, AU.notComplete, AU.gotAt, AU.shares, AU.shareList, AU.lastPushed, AU.lastPushAt = {}, {}, {}, {}, {}, {}, nil, nil
     AU.pushQueue, AU.pushTimer, AU.questAct, AU.pickedQuest, AU.completeOpen, AU.progressOpen = {}, nil, nil, nil, false, nil
     W.ns.Relay.qcSendAt = nil
@@ -313,7 +315,7 @@ for _, names in ipairs({ { "Rip", "Rup", "Rap" }, { "Rip", "Rup", "Rap", "Rep", 
     for i = 2, #S.chars do
       local W = S.chars[i]
       if not (W.inLog[101] and W.inLog[102]) then okShare = false end
-      if next(W.fromNpc) then okFromNpc = false end
+      if not (W.fromNpc[101] and W.fromNpc[102]) or (W.gotQ[101] or 0) < (L.gotQ[101] or 1e9) + 1 or (W.gotQ[102] or 0) < (L.gotQ[102] or 1e9) + 1 then okFromNpc = false end
       if chatCount(W, "Handed in An Ogre's Captive.") ~= 1 then okOnce = false end
     end
   end
@@ -322,8 +324,8 @@ for _, names in ipairs({ { "Rip", "Rup", "Rap" }, { "Rip", "Rup", "Rap", "Rep", 
   H.ok(okWait, tag .. "the leader takes nothing until the last one has handed in")
   H.ok(okLine, tag .. "the leader's line names who is still missing")
   H.ok(okNone, tag .. "the line goes when everyone is done")
-  H.ok(okShare, tag .. "every follower gets both quests by share")
-  H.ok(okFromNpc, tag .. "followers never accept from the NPC")
+  H.ok(okShare, tag .. "every follower gets both quests")
+  H.ok(okFromNpc, tag .. "from its own open NPC window, at least 1 s after the leader")
   H.ok(okOnce, tag .. "one 'Handed in' line per character, one 'Took … and shared' line per quest")
 end
 
@@ -348,7 +350,7 @@ do
   run(S, 0.3)
   H.eq(count(L, "^AcceptQuest"), 3, "the leader takes all three quests the NPC offers")
   flushAll(S)
-  for _, W in ipairs({ Rup, Rap }) do H.ok(W.inLog[101] and W.inLog[102] and W.inLog[104] and not next(W.fromNpc), W.me .. " has all three, by share") end
+  for _, W in ipairs({ Rup, Rap }) do H.ok(W.inLog[101] and W.inLog[102] and W.inLog[104], W.me .. " has all three") end
   -- a follower that never had the quest: "QN" right away, the leader does not wait for it
   round(S, { titles = TITLES, had = { [100] = { "Rip", "Rup" } }, offers = { 101 } })
   talk(S, Rup); run(S, 2)
@@ -384,7 +386,9 @@ do
   btn:Click(); pump(S)
   H.eq(count(L, "^AcceptQuest"), 1, "Take quests now: the leader takes the quest")
   H.eq(waitShown(L), nil, "… and the line goes")
-  H.ok(Rup.inLog[101] and Rup.fromShare[101] == "Rip", "Rup gets it by share")
+  H.ok(Rup.fromNpc[101] == nil, "Rup's window is open: not before the 1 s delay")
+  run(S, 1.5)
+  H.ok(Rup.fromNpc[101], "… then Rup takes it there")
   -- Rap turns in later at the NPC: no accept from the NPC while the share is on its way, it got the share already
   talk(S, Rap)
   H.eq(count(Rap, "^GetQuestReward"), 1, "Rap hands in when it gets there")
@@ -396,7 +400,7 @@ do
   local S = squad({ "Rip", "Rup", "Rap" })
   local L, Rup, Rap = S.L, S.by.Rup, S.by.Rap
   round(S, { titles = TITLES, had = { [100] = { "Rip", "Rup", "Rap" } }, offers = { 102, 104 }, unshareable = { [104] = true } })
-  talk(S, Rup); talk(S, Rap); talk(S, L)
+  talk(S, Rup); talk(S, Rap); leave(S, Rup); leave(S, Rap); talk(S, L)
   flushAll(S)
   H.eq(chatCount(L, "Took Gronok's Lair and shared it with the party."), 1, "the shareable one: one line")
   H.eq(chatCount(L, "Took Bolder'ok Supplies – it can't be shared; the squad takes it from the quest giver."), 1, "the unshareable one: one line")
@@ -410,7 +414,7 @@ do
   H.eq(chatCount(L, "Rap didn't get Bolder'ok Supplies and takes it from the quest giver."), 1, "the leader's line for Rap")
   -- a share that never reaches Rap: after SHARE_WAIT Rap takes it from the NPC
   round(S, { titles = TITLES, had = { [100] = { "Rip", "Rup", "Rap" } }, offers = { 102 }, noShare = { Rap = true } })
-  talk(S, Rup); talk(S, Rap); talk(S, L)
+  talk(S, Rup); talk(S, Rap); leave(S, Rup); leave(S, Rap); talk(S, L)
   H.ok(not Rap.inLog[102], "Rap: the share did not arrive, nothing taken yet (it waits SHARE_WAIT)")
   run(S, 20)
   H.eq(#S.pushes, 3, "nothing arrived: pushed again, 3 tries in all")
@@ -598,11 +602,10 @@ for _, names in ipairs({ { "Rip", "Rup", "Rap" }, { "Rip", "Rup", "Rap", "Rep", 
         L.env.AcceptQuest = accept
         check(not early, "the leader took a quest while someone still had one to hand in")
         check(lastDone and lastDone >= 1.4, "no pause after the last hand-in")
-        check(S.busy == 0, "a share reached a busy follower")
         for i = 2, #S.pushes do check(S.pushes[i].at - S.pushes[i - 1].at >= 1.19, "two shares closer than 1.2 s") end
         for _, W in ipairs(S.chars) do
           check(W.inLog[201] and W.inLog[204] and W.inLog[205], "a member without all three quests")
-          if W ~= L then check(not next(W.fromNpc), "a follower took a quest from the NPC"); check(not W.atNpc, "a follower's window stayed open") end
+          if W ~= L then for _, q in ipairs({ 201, 204, 205 }) do check(W.fromNpc[q] and not W.fromShare[q], "a follower with its window open did not take it there"); check(W.gotQ[q] >= L.gotQ[q] + 1, "less than 1 s after the leader") end end
         end
         check(#S.pushes == 3, "not one push per quest")
       end
@@ -611,20 +614,23 @@ for _, names in ipairs({ { "Rip", "Rup", "Rap" }, { "Rip", "Rup", "Rap", "Rep", 
     for k, v in pairs(bad) do t[#t + 1] = k .. " (" .. v .. "x)" end
     table.sort(t)
     H.eq(table.concat(t, "; "), "", #names .. " members" .. (idZero and ", id 0" or "") .. ", " .. n .. " runs at one NPC with three hand-ins and three quests")
-    H.ok(logHas(L, "share Eye of Mugg (1 push) – Rup: got it, Rap: got it"), "the leader logs who got it")
+    H.ok(logHas(L, "quest Eye of Mugg (1 push) – Rup: npc, Rap: npc"), "the leader logs who got it")
   end
 end
 do
   local S = squad({ "Rip", "Rup", "Rap" })
   local L, Rup, Rap = S.L, S.by.Rup, S.by.Rap
-  -- busy: Rup has the NPC's window open again when the share comes; with and without the game's own lines
+  -- busy: Rup has another NPC's window open when the share comes (closed, pushed again); with and without the game's lines
   for _, mute in ipairs({ false, true }) do
     round(S, { titles = BRANT, offers = { 204 }, mute = mute })
     talk(S, Rup)
     run(S, 1)
     H.ok(Rup.atNpc, "a window opened without a hand-in stays open")
+    Rup.env.C_GossipInfo.GetAvailableQuests, Rup.keep = function() return {} end, Rup.env.C_GossipInfo.GetAvailableQuests
+    Rup.AU.window.npc = "Some Vendor"
     run(S, 2)
     talk(S, L); run(S, 8)
+    Rup.env.C_GossipInfo.GetAvailableQuests = Rup.keep
     H.eq(S.busy, 1, "Rup was busy for the first push")
     H.eq(#S.pushes, 2, "… and got a second one")
     H.ok(Rup.inLog[204] and Rup.fromShare[204] == "Rip" and Rap.fromShare[204] == "Rip", "both have it by share" .. (mute and " (the game says nothing)" or ""))
@@ -636,7 +642,7 @@ do
   Rup.AU.completeOpen = true
   talk(S, L); run(S, 12)
   H.eq(#S.pushes, 3, "stays busy: 3 pushes in all")
-  H.ok(logHas(L, "share Eye of Mugg (3 pushes) – Rup: didn't get it, Rap: got it"), "the log says Rup didn't get it")
+  H.ok(logHas(L, "quest Eye of Mugg (3 pushes) – Rup: didn't get it, Rap: share"), "the log says Rup didn't get it")
   H.eq(sentAt(L, "^QS|204|Eye of Mugg|0|" .. NPC .. "|Rup$"), 1, "Rup alone is told to take it from the NPC")
   Rup.AU.completeOpen = false; Rup.cur, Rup.atNpc = nil, false
   talk(S, Rup)
@@ -646,13 +652,15 @@ do
   Rup.inLog[204] = BRANT[204]
   talk(S, L); run(S, 12)
   H.eq(#S.pushes, 1, "already on that quest / quest log full: not pushed again")
-  H.ok(logHas(L, "share Eye of Mugg (1 push) – Rup: already had it, Rap: quest log full"), "the log says so")
+  H.ok(logHas(L, "quest Eye of Mugg (1 push) – Rup: already had it, Rap: quest log full"), "the log says so")
   H.eq(chatCount(L, "Rap's quest log is full: it didn't get Eye of Mugg."), 1, "one line for the full quest log")
   -- can't be shared: told within a second; who has the window open takes it at once, the other gets one line
   round(S, { titles = BRANT, offers = { 205 }, unshareable = { [205] = true } })
   talk(S, Rup); run(S, 3)
-  talk(S, L); run(S, 1)
-  H.ok(Rup.fromNpc[205], "unshareable: Rup (window open) takes it within a second")
+  talk(S, L); run(S, 1.3)
+  H.ok(not Rup.inLog[205], "unshareable: not before the leader's message + 1 s")
+  run(S, 0.5)
+  H.ok(Rup.fromNpc[205], "… then Rup (window open) takes it")
   H.ok(not Rap.inLog[205], "Rap has no window open")
   run(S, 2)
   H.eq(chatCount(Rap, "Talk to " .. NPC .. " for The Twilight Threat."), 1, "Rap: one line where to get it")
@@ -672,7 +680,7 @@ do
   H.eq(count(L, "^AcceptQuest"), 0, "… and takes nothing")
   L.AU.waitFrame.button:Click(); run(S, 3)
   H.eq(count(L, "^AcceptQuest"), 1, "Take quests now: taken at once")
-  H.ok(Rup.fromShare[204], "… and shared")
+  H.ok(Rup.fromNpc[204], "… and Rup takes it from its open window")
   Rap.AU.handInsOver = over
   -- the NPC closes by itself after the last hand-in (no list): still QD
   round(S, { titles = BRANT, had = { [202] = { "Rup" } }, noList = true })
@@ -725,9 +733,127 @@ do
   for i = 1, 9 do L.AU.send("QE", i, 1, "x", "y") end -- the leader's allowance is nearly used up
   for _, n in ipairs(names) do local W = S.by[n]; W.atNpc = true; W.openList() end
   run(S, 40)
-  for i = 2, 3 do local W = S.chars[i]; H.ok(W.inLog[201] and W.inLog[204] and W.inLog[205] and not next(W.fromNpc), W.me .. " has all three quests in spite of the throttle") end
+  for i = 2, 3 do local W = S.chars[i]; H.ok(W.inLog[201] and W.inLog[204] and W.inLog[205], W.me .. " has all three quests in spite of the throttle") end
   H.eq(#L.ns.Compat.outbox, 0, "nothing is left waiting")
   H.eq(sentAt(L, "^QL|"), 1, "one quest list for the whole session")
+end
+
+-- ------------------------------------------------------------------ owner, 15 Dec 2026 17:22: from the follower's own window
+do
+  local names = { "Rip", "Rup", "Rap" }
+  for _, idZero in ipairs({ false, true }) do
+    local tag = idZero and " (id 0)" or ""
+    local S = squad(names, { idZero = idZero })
+    local L, Rup, Rap = S.L, S.by.Rup, S.by.Rap
+    local function fresh() for _, W in ipairs(S.chars) do W.ns.Core.db.log = {} end end
+    local function acks(W, id, r) return sentAt(W, "^QG|" .. id .. "|[^|]*|" .. r .. "$") end
+    -- Sergeant Riftan: the hand-in opens the next quest by itself; it can't be shared
+    fresh()
+    round(S, { titles = BRANT, had = { [200] = names }, offers = { 201 }, chain = { [200] = 201 }, unshareable = { [201] = true } })
+    for _, W in ipairs({ L, Rup, Rap }) do talk(S, W); run(S, 2) end
+    run(S, 12)
+    for _, W in ipairs({ Rup, Rap }) do
+      H.ok(W.fromNpc[201] and W.gotQ[201] >= L.gotQ[201] + 1, W.me .. ": the unshareable quest from its open window, 1 s after the leader" .. tag)
+      H.eq(chatCount(W, "Talk to"), 0, "… no Talk to line")
+      H.eq(count(W, "^CloseQuest") + count(W, "^CloseGossip"), 0, "… its window was never closed")
+      H.ok(acks(W, 201, "npc") >= 1, "… QG npc")
+    end
+    H.eq(#S.pushes, 0, "nothing pushed")
+    H.ok(logHas(L, "quest Delivering Closure (0 pushes) – Rup: npc, Rap: npc"), "the log says npc for both" .. tag)
+    H.eq(chatCount(L, "didn't get"), 0, "no 'didn't get' line on the leader")
+    -- shareable, Rup's window open, Rap's not: npc and share; the share Rup did not need is not pushed again
+    fresh()
+    round(S, { titles = BRANT, offers = { 204 } })
+    talk(S, Rup); run(S, 3); talk(S, L); run(S, 15)
+    H.ok(Rup.fromNpc[204] and not Rup.fromShare[204] and Rap.fromShare[204] == "Rip" and not Rap.fromNpc[204], "window open: npc; window closed: share" .. tag)
+    H.eq(#S.pushes, 1, "one push, no busy retry")
+    H.ok(logHas(L, "quest Eye of Mugg (1 push) – Rup: npc, Rap: share"), "the log says which way")
+    -- the share answered "already on that quest" / the quest arrives by share during the delay: not taken twice
+    round(S, { titles = BRANT, offers = { 204 }, unshareable = { [204] = true } })
+    talk(S, Rup); run(S, 3); talk(S, L); run(S, 0.8)
+    H.eq(#Rup.AU.takeQueue, 1, "Rup waits its second")
+    Rup.inLog[204] = BRANT[204]; Rup.gotQ[204] = S.t; Rup.fire("QUEST_ACCEPTED", 204)
+    run(S, 10)
+    H.eq(count(Rup, "^AcceptQuest") + count(Rup, "^SelectAvailableQuest"), 0, "in the log meanwhile: skipped" .. tag)
+    -- several in a row, shareable and not
+    fresh()
+    round(S, { titles = BRANT, had = { [202] = names }, offers = { 201, 203, 204, 205 }, unshareable = { [203] = true, [205] = true } })
+    talk(S, L); talk(S, Rup); talk(S, Rap); run(S, 30)
+    for _, W in ipairs({ Rup, Rap }) do
+      local ok = true
+      for _, q in ipairs({ 201, 203, 204, 205 }) do ok = ok and W.fromNpc[q] and W.gotQ[q] >= L.gotQ[q] + 1 end
+      H.ok(ok, W.me .. ": four quests in a row, each at least 1 s after the leader" .. tag)
+      H.eq(count(W, "^AcceptQuest"), 4, "… accepted once each")
+      H.eq(#W.AU.takeQueue, 0, "… the queue is empty")
+    end
+    H.eq(#S.pushes, 2, "the two shareable ones pushed once each")
+    -- another quest's window of the same NPC is open here: back to the list first
+    round(S, { titles = BRANT, offers = { 204, 205 }, unshareable = { [204] = true } })
+    Rup.atNpc = true; Rup.env.C_GossipInfo.SelectAvailableQuest(205); pump(S); run(S, 3)
+    L.inLog[205] = BRANT[205] -- the leader has that one already: only 204 comes
+    L.atNpc, L.cur = true, 204; L.fire("QUEST_DETAIL"); run(S, 10)
+    H.ok(Rup.fromNpc[204], "another offer was open: declined, then the leader's quest from the list" .. tag)
+    H.eq(count(Rup, "^DeclineQuest"), 1, "… declined once")
+    -- the window is closed during the delay: one line for an unshareable quest, the share for the other
+    round(S, { titles = BRANT, offers = { 205 }, unshareable = { [205] = true } })
+    talk(S, Rup); run(S, 3); talk(S, L); run(S, 0.8); leave(S, Rup); run(S, 10)
+    H.ok(not Rup.inLog[205] and chatCount(Rup, "Talk to " .. NPC .. " for The Twilight Threat.") == 1, "window closed during the delay: one Talk to line" .. tag)
+    round(S, { titles = BRANT, offers = { 204 } })
+    talk(S, Rup); run(S, 3); talk(S, L); run(S, 0.5); leave(S, Rup); run(S, 15)
+    H.ok(Rup.fromShare[204] == "Rip", "… a shareable one is pushed again" .. tag)
+
+    -- an escort nobody knew, window open: joined, never taken from the NPC
+    fresh()
+    round(S, { titles = BRANT, had = { [200] = names }, offers = { 201 }, chain = { [200] = 201 }, escorts = { [201] = true }, unshareable = { [201] = true } })
+    for _, W in ipairs({ L, Rup, Rap }) do talk(S, W); run(S, 2) end
+    run(S, 15)
+    for _, W in ipairs({ Rup, Rap }) do
+      H.ok(W.fromShare[201] == "confirm" and count(W, "^AcceptQuest") == 0, W.me .. ": an escort with the window open is joined, never taken from the NPC" .. tag)
+      H.eq(chatCount(W, "is an escort"), 0, "… no line")
+    end
+    H.ok(logHas(L, "quest Delivering Closure (0 pushes) – Rup: join, Rap: join"), "the log says join" .. tag)
+    -- the join offer comes late, in the middle of the delay
+    round(S, { titles = BRANT, offers = { 205 }, unshareable = { [205] = true } })
+    talk(S, Rup); run(S, 3); talk(S, L); run(S, 0.9)
+    Rup.fire("QUEST_ACCEPT_CONFIRM", "Rip", BRANT[205]); run(S, 15)
+    H.ok(Rup.fromShare[205] == "confirm" and count(Rup, "^AcceptQuest") == 0, "the join offer during the delay wins" .. tag)
+    -- a stranger's join offer changes nothing
+    round(S, { titles = BRANT, offers = { 205 }, unshareable = { [205] = true } })
+    talk(S, Rup); run(S, 3); talk(S, L); run(S, 0.9)
+    Rup.fire("QUEST_ACCEPT_CONFIRM", "Zed", BRANT[205]); run(S, 10)
+    H.ok(Rup.fromNpc[205] and count(Rup, "^ConfirmAcceptQuest") == 0, "a stranger's join offer: not joined, the quest still comes from the NPC" .. tag)
+    -- a known escort without a join offer: one line, also when it talks to the NPC again
+    for _, share in ipairs({ true, false }) do
+      round(S, { titles = BRANT, offers = { 205 }, unshareable = not share and { [205] = true } or {} })
+      Rup.ns.Core.db.escortQuests = { [205] = true }
+      talk(S, Rup); run(S, 3); talk(S, L); run(S, 4)
+      H.eq(chatCount(Rup, "is an escort"), 0, "no line before 5 s")
+      run(S, 12)
+      H.eq(chatCount(Rup, "The Twilight Threat is an escort, join it from the leader or ask him to share it."), 1, "no join within 5 s: one line" .. tag)
+      talk(S, Rup); run(S, 10)
+      H.ok(not Rup.fromNpc[205] and count(Rup, "^AcceptQuest") == 0, "… and never from the NPC")
+      H.eq(chatCount(Rup, "is an escort"), 1, "… still one line")
+      H.eq(#S.pushes, share and 1 or 0, "… no busy retries")
+    end
+    -- Shift on the follower when its second is over
+    round(S, { titles = BRANT, offers = { 204 } })
+    talk(S, Rup); run(S, 3); Rup.mods.shift = true; talk(S, L); run(S, 12)
+    H.ok(not Rup.inLog[204] and count(Rup, "^AcceptQuest") == 0, "Shift held: not taken" .. tag)
+    H.eq(#S.pushes, 1, "… and not pushed again")
+    H.ok(acks(Rup, 204, "shift") >= 1, "… the leader is told")
+    Rup.mods.shift = false
+    -- a stranger's and another follower's QS
+    round(S, { titles = BRANT, offers = { 204 } })
+    talk(S, Rup); run(S, 3)
+    for _, who in ipairs({ "Zed", "Rap" }) do Rup.fire("CHAT_MSG_ADDON", "WBXA", "QS|204|Eye of Mugg|0|" .. NPC, "PARTY", who) end
+    run(S, 10)
+    H.ok(not Rup.inLog[204] and #Rup.AU.takeQueue == 0, "QS from a stranger or a follower: nothing taken" .. tag)
+    for _, W in ipairs(S.chars) do
+      local bad = {}
+      for _, e in ipairs(W.ns.Core.db.log or {}) do if e.l == "error" then bad[#bad + 1] = e.m end end
+      H.eq(table.concat(bad, "; "), "", W.me .. ": no errors" .. tag)
+    end
+  end
 end
 
 -- ------------------------------------------------------------------ migration of the old default

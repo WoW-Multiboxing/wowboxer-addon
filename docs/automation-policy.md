@@ -100,7 +100,8 @@ the boring parts (invites, quests, dialogs, vendor, loot) with WoW's own addon A
         active quest (`GOSSIP_SHOW` / `QUEST_GREETING`), one after the other; `QUEST_PROGRESS` → `CompleteQuest` once
         per open window; `QUEST_COMPLETE` → the reward by the reward rule. The same on the leader and the followers.
         One chat line per quest, "Handed in X.", from `QUEST_TURNED_IN` (it used to come from every `QUEST_PROGRESS`).
-     2. Followers never accept from the NPC in this mode.
+     2. Followers never accept from the NPC before the leader has the quest (owner, 15 Dec 2026 17:22: hand-ins first, the
+        leader accepts first, then the followers).
      3. The leader first hands in everything it can at the NPC. An offer that opens in between (the next quest of a
         chain) is declined once (`DeclineQuest`), so the NPC's list comes back; the offer stays on it. [AFKLAR: that the
         list comes back on Forever – else one line "Talk to <NPC> again: 1 more to hand in."]
@@ -111,22 +112,27 @@ the boring parts (invites, quests, dialogs, vendor, loot) with WoW's own addon A
         a *Take quests now* button: "Waiting for Rup, Rap to hand in at <NPC>." It stays while the leader's NPC window is
         open; no timeout accept. Squad members who never handed in anything there, at an NPC where the leader had
         nothing to hand in either, are not waited for (nothing tells the leader they would have something).
-        A follower that sends `QD` after handing in closes its quest and gossip window (`CloseQuest`,
-        `C_GossipInfo.CloseGossip`): the game refuses a share to a character with one open. A window opened without
-        handing anything in (a vendor) stays open.
+        A follower that sends `QD` keeps its NPC window open: it takes the leader's quests there (5).
      4. Then the leader takes every quest the NPC offers, one after the other, and shares them (*Share quests*) **one at a
         time**, 1.2 s apart, one chat line per quest ("Took X and shared it with the party."). Right before each push it
         sends `QS|id|title|shared|npc`. Not pushable right in `QUEST_ACCEPTED`: looked at again 0.5 s later.
         Escorts and events are accepted the same way; the followers have handed in, so they get the game's join offer
         (`QUEST_ACCEPT_CONFIRM`) and *Shared quests* accepts it.
-     5. Followers accept the shares (*Shared quests*, squad members in the party only) and answer each `QS` with
-        `QG|id|title|result` (got, has, busy, none, off, shift); one with an NPC window open closes it. The leader also
-        reads the game's own `ERR_QUEST_PUSH_*` lines (`CHAT_MSG_SYSTEM`, `UI_INFO_MESSAGE`). [AFKLAR: which ones
-        Forever shows – `diag.auto.escort.hand.pushTexts`.] Busy or nothing arrived: pushed again, 3 tries in all; then
-        `QS` with shared 0 for that name. The log says per quest who got it.
-        A quest that can't be shared is told at once (`QS` shared 0): a follower with the NPC window open takes it there
-        and sends `QM|id|title` ("Rap didn't get X and takes it from the quest giver."); the others get one line, "Talk to
-        <NPC> for X."
+     5. **A follower with that NPC's window open** takes the same quests from its own window: `FOLLOW_DELAY` = 1 s after the
+        leader's `QS` (shared or not), from the list, then `QUEST_DETAIL`, then accept; one after the other. It answers
+        `QG|id|title|taking` at once (no share needed, no busy retry) and `npc` when the quest is in its log. A quest that
+        arrives meanwhile by share or join is skipped. Another offer open in that window is declined once: the list comes
+        back (seen on Forever, 15 Dec 2026). The window closed in between: `busy` (shared again) or one "Talk to" line.
+        **Escorts and events** are only joined, never taken from the NPC by a follower: a quest the probe says, a remembered
+        one, or one a squad member just started (`QUEST_ACCEPT_CONFIRM`, accepted by *Shared quests*). `QG` joining, then
+        join. No join within 5 s: one line, "X is an escort, join it from the leader or ask him to share it."
+        **A follower without that window** accepts the share (*Shared quests*, squad members in the party only) and answers
+        `QG` (got, has, busy, none, failed, off, shift); one with another NPC's window open closes it. The leader also reads
+        the game's own `ERR_QUEST_PUSH_*` lines (`CHAT_MSG_SYSTEM`, `UI_INFO_MESSAGE`). [AFKLAR: which ones Forever shows –
+        `diag.auto.escort.hand.pushTexts`.] Busy or nothing arrived: pushed again, 3 tries in all; then `QS` with shared 0
+        for that name. A quest that can't be shared gives one line, "Talk to <NPC> for X."; the next time it talks to the NPC
+        it takes it and sends `QM|id|title` ("Rap didn't get X and takes it from the quest giver.").
+        The leader's log says per quest and follower which way it came: share, npc or join (`tools/read_log.py` prints it).
      - **Messages:** `QT QN QD QS QG QM` go before everything else when the game holds messages back. The leader's quest
        list goes out once, 2 s after the last change, and the quest check waits while quests are handed in and taken.
      6. Shift skips, as always. All messages are data only, from squad members in the party only.
