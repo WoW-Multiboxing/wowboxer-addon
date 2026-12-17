@@ -9,7 +9,7 @@ D.meta = {
  companion="8.4.0",
  built="2026-10-26",
  build="1.60.1.71139",
- talentBuild="Blizzard client tables 1.60.1.71139 (C_Traits), checked against Wowhead vgakgd",
+ talentBuild="Blizzard client tables 1.60.1.71139 (C_Traits), checked against Wowhead vohgvt",
  spellBuild="Blizzard client tables 1.60.1.71139 (ranks, levels) + the seed's macro rules (The Forever Era / wowforevertalents 1.60.1.70532 (+server hotfixes 22-23 Oct 2026), Zephras spell IDs)"
 }
 D.classOrder = {"warrior","paladin","hunter","rogue","priest","shaman","mage","warlock","druid"}
