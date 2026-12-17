@@ -13,7 +13,7 @@ Nothing goes live on CurseForge, Wago or the website until the owner has tested 
 4. **Release only after "ship it"** in the session:
    - write `docs/changes/<version>.md`;
    - tag `vX.Y.Z` and push the tag; the workflow uploads it to CurseForge as **Release**;
-   - update the website version (below) and the `[WS-E]` LOG block.
+   - check that the website shows it (below) and write the `[WS-E]` LOG block.
 5. **Optional public beta** for other players, only when the owner asks: tag `vX.Y.Z-beta.N`. It goes out as **Beta**,
    which only players who chose Beta in their CurseForge app get.
 
@@ -30,23 +30,30 @@ Game versions come from the TOC `## Interface:` list: 11509 → Classic Era 1.15
 20506 → TBC Anniversary 2.5.6 (since 1.0.0).
 CurseForge knows both (checked 2026-10-28: 1.60.1 = id 17053, 1.15.9 = id 16630). Project ID 1771228.
 
-## Last step of every release: the version on the website (the owner, 2026-10-29)
-After the tag is pushed and the release is live on CurseForge, wowboxer.com/addon/ (and so Google) must show it:
-1. Website repo `WoW-Multiboxing/wowboxer-site` in `%USERPROFILE%\wowboxer-site` (clone it if missing, else
-   `git pull --rebase`).
-2. In `content/pages/addon.md` set `version:` to the new version in the same form, e.g. `version: 'v0.9.8 beta'`
-   (no "beta" once the release is stable), and `updated:` to today's date (`YYYY-MM-DD`). Change nothing else.
-3. `npm ci && npm run build` – it must end with "✓ output ok".
-4. Commit as `WoW-Multiboxing <348792173+WoW-Multiboxing@users.noreply.github.com>` with the message
-   `content: AddOn version vX.Y.Z`, `git pull --rebase`, push to main.
-5. Check that the Vercel deployment for that commit is READY and that https://wowboxer.com/addon/ shows the version.
-6. Mention it in the `[WS-E]` block in LOG.md.
+## Last step of every release: the website shows it (the owner, 2026-10-29; automatic since 2026-12-17)
+**Rule:** every release that goes to CurseForge and Wago is on wowboxer.com too, the same day – the version, its date,
+"What's new" and the zip, on the home page, in the download box and on https://wowboxer.com/addon/. Betas included:
+the site shows what CurseForge lists first.
 
-If `%USERPROFILE%\wowboxer-site` has local commits from another session (`git status` says "ahead") or the pull hits
-conflicts: `git rebase --abort`, never resolve someone else's work. Make the change in a throw-away worktree instead:
-`git worktree add --detach ../wowboxer-site-version origin/main`, edit + build + commit there, `git push origin
-HEAD:main`, then `git worktree remove --force ../wowboxer-site-version`. (Locally the build's output check reports the
-canonical URLs with `\` on Windows only; Vercel's build on Linux is the gate.)
+How it works: the site reads GitHub Releases of this repo (`wowboxer-site/scripts/fetch-releases.mjs` →
+`src/data/releases.json`). The release workflow's step **Website (wowboxer.com)** asks the site to refresh right
+away (secret `SITE_DISPATCH_TOKEN`); otherwise the site's own job picks it up within 3 hours.
+
+After every release (after CurseForge and Wago are live):
+1. Open the release run in Actions and check the step **Website (wowboxer.com)** says "Asked wowboxer-site …".
+   If it printed the notice instead (no token), run it by hand:
+   `gh workflow run refresh-releases.yml -R WoW-Multiboxing/wowboxer-site`.
+2. Wait for the commit "chore: update release data" on wowboxer-site main and its Vercel deployment (READY), about
+   5 minutes in all.
+3. Check that https://wowboxer.com/addon/ and the AddOn box on https://wowboxer.com/ show the new version and that
+   "Or download the zip" gives the new zip.
+4. Mention it in the `[WS-E]` block in LOG.md.
+
+Only if the refresh fails (e.g. the GitHub API is down): set `version:` (e.g. `'v1.3.1 beta'`) and `updated:` in
+`wowboxer-site/content/pages/addon.md` – the fallback the page uses when it has no release data – then
+`npm ci && npm run build` ("✓ output ok"), commit as `WoW-Multiboxing <348792173+WoW-Multiboxing@users.noreply.github.com>`
+"content: AddOn version vX.Y.Z", `git pull --rebase`, push main. If `%USERPROFILE%\wowboxer-site` has someone
+else's local commits, do it in a throw-away worktree (`git worktree add --detach ../wowboxer-site-version origin/main`).
 
 ## One-time CurseForge setup (the owner, in the browser)
 1. https://authors.curseforge.com → **Create project** → World of Warcraft → Addon. Name `WoWBoxer`, summary and

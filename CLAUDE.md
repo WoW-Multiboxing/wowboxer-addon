@@ -73,11 +73,12 @@ node share/test.js
 ```
 Releasing: `docs/release.md` (tag → CI → CurseForge). **Test first:** every change goes to the owner as a local
 test build (`tools/install.ps1`, TEST BUILD label) with a ≤4-line checklist; a release tag is only pushed after the owner
-says "ship it" in the session – even when a prompt says "release live". **Every release ends with the website version:** after the
-release is live on CurseForge, set `version:` (e.g. `'v0.9.8 beta'`) and `updated:` (today) in
-`wowboxer-site/content/pages/addon.md` – nothing else – then `npm ci && npm run build` ("✓ output ok"), commit as
-WoW-Multiboxing <348792173+WoW-Multiboxing@users.noreply.github.com> "content: AddOn version vX.Y.Z", pull --rebase,
-push main, check the Vercel deployment is READY and wowboxer.com/addon/ shows it, and note it in the [WS-E] LOG block.
+says "ship it" in the session – even when a prompt says "release live". **Every release ends on the website** (the owner,
+17 Dec 2026): whatever goes to CurseForge and Wago (betas too) must show on wowboxer.com the same day – version, date,
+"What's new" and zip. The release workflow's step "Website (wowboxer.com)" triggers the site's refresh-releases job
+(secret `SITE_DISPATCH_TOKEN`; without it run `gh workflow run refresh-releases.yml -R WoW-Multiboxing/wowboxer-site`).
+Then check that wowboxer.com/addon/ shows the new version (~5 min) and note it in the [WS-E] LOG block. Details and the
+manual fallback: `docs/release.md` → "Last step of every release".
 In-game loop (never send input to the game; screenshots and reading files are fine):
 ```
 powershell -File tools/install.ps1   # copy WoWBoxer/ into _classic_era_ and _forever_ Interface\AddOns

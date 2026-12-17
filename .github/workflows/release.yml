@@ -100,6 +100,23 @@ jobs:
           WAGO_PROJECT_ID: ${{ vars.WAGO_PROJECT_ID }}
           DRY: ${{ inputs.wago == 'dry-run' && '--dry-run' || '' }}
         run: python3 .release-tools/tools/wago_upload.py $DRY "dist/WoWBoxer-${TAG#v}.zip" "${TAG#v}" dist/CHANGELOG.md
+      # Website (the owner, 17 Dec 2026): every release that goes to CurseForge/Wago shows on wowboxer.com at once.
+      # Asks wowboxer-site to run its refresh-releases workflow now (instead of within 3 hours); the site then shows the
+      # new version, date and zip in the AddOn's download box, the home page and /addon/. Needs the secret
+      # SITE_DISPATCH_TOKEN (fine-grained token, wowboxer-site only, Contents: read and write); without it the step only
+      # prints a notice. Never fails the release – docs/release.md says how to check and what to do by hand.
+      - name: Website (wowboxer.com)
+        if: success() && (github.event_name == 'push' || inputs.curseforge)
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.SITE_DISPATCH_TOKEN }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::notice::SITE_DISPATCH_TOKEN is not set – run 'gh workflow run refresh-releases.yml -R WoW-Multiboxing/wowboxer-site' (docs/release.md)"
+            exit 0
+          fi
+          gh api repos/WoW-Multiboxing/wowboxer-site/dispatches -f event_type=addon-released -f "client_payload[tag]=$TAG"
+          echo "Asked wowboxer-site to refresh its release data for $TAG"
       # Discord (WS-H, 99_Noter/Prompts-H-2026-11-02.md §E): plain tag -> #announcements + @Updates, -beta/-rc -> #beta
       # + @Beta testers, -alpha/-test never. Only on a real tag push (a manual re-run would post twice). Without the
       # webhook secrets the script prints a notice and exits 0; continue-on-error keeps Discord from failing a release.
