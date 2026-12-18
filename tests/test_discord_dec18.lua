@@ -329,6 +329,9 @@ local function foreverQuests(W)
     GetLogIndexForQuestID = function(id) return (byId(id)) end,
     IsComplete = function(id) local _, q = byId(id); return q and q[3] or false end,
     GetTitleForQuestID = function(id) local _, q = byId(id); return q and q[2] end,
+    GetNumQuestLogEntries = function() return #L.quests end,
+    GetInfo = function(i) local q = L.quests[i]; if q then return { questID = q[1], title = q[2], isHeader = false } end end,
+    IsQuestFlaggedCompleted = function(id) return L.turnedIn and L.turnedIn[id] or false end,
     SetSelectedQuest = function(id) L.sel = id end,
     GetSelectedQuest = function() return L.sel end,
     SetAbandonQuest = function() L.abandoning = L.sel end,
@@ -389,6 +392,133 @@ for _, case in ipairs({ { "three first names", TRIO }, { "Mille mor + Mille far"
       H.eq(errors(c.ns), "", who .. "no errors")
     end
   end
+end
+
+-- ======================================================================== 5b. The Karnitol Shipwreck (owner, 18 Dec, test.12)
+-- The leader abandoned it, both followers kept it and nobody logged why. Every way that can happen on Forever:
+local function karnitol(tag, leaderAct, followerSetup)
+  local clients, deliver, beat = cluster(TRIO, true, 19, function(W)
+    local L = foreverQuests(W)
+    L.quests[#L.quests + 1] = { 1003, "The Karnitol Shipwreck", false }
+  end)
+  shareSquad(clients, deliver)
+  beat()
+  for i = 2, #clients do
+    clients[i].ns.Auto.setAbandonMode("auto")
+    if followerSetup then followerSetup(clients[i]) end
+  end
+  local A = clients[1]
+  leaderAct(A)
+  deliver()
+  return clients
+end
+local function dropped(clients, tag, want)
+  for i = 2, #clients do
+    local c = clients[i]
+    local has = false
+    for _, q in ipairs(c.W.questLog.quests) do if q[2] == "The Karnitol Shipwreck" then has = true end end
+    H.eq(has, not want, tag .. c.sender .. (want and ": abandoned it too" or ": kept it"))
+    H.eq(errors(c.ns), "", tag .. c.sender .. ": no errors")
+  end
+end
+-- 1) the dialog's SetAbandonQuest never fired and GetAbandonQuest says 0: the selected quest names it
+do
+  local tag = "[Karnitol, GetAbandonQuest 0] "
+  local clients = karnitol(tag, function(A)
+    local QL = A.W.env.C_QuestLog
+    local realGet = QL.GetAbandonQuest
+    QL.GetAbandonQuest = function() return 0 end
+    QL.SetSelectedQuest(1003); QL.SetAbandonQuest(); QL.AbandonQuest()
+    QL.GetAbandonQuest = realGet
+  end)
+  dropped(clients, tag, true)
+  local ll = {}
+  for _, e in ipairs(clients[1].ns.Core.db.log) do if e.m:find("abandon", 1, true) then ll[#ll + 1] = e.m end end
+  H.ok(logHas(clients[1].ns, "you abandoned The Karnitol Shipwreck (1003) – told the squad"), tag .. "the leader logs what it told: " .. table.concat(ll, " | "))
+end
+-- 2) an Abandon cancelled earlier left another quest captured: the quest really abandoned wins
+do
+  local tag = "[Karnitol, cancelled abandon before] "
+  local clients = karnitol(tag, function(A)
+    local QL = A.W.env.C_QuestLog
+    QL.SetSelectedQuest(101); QL.SetAbandonQuest()        -- Wolves: Abandon clicked, then Cancel
+    A.W.questLog.abandoning = nil
+    QL.SetSelectedQuest(1003); A.W.questLog.abandoning = 1003  -- the client sets it without our hook
+    QL.AbandonQuest()
+    A.W.fire("QUEST_REMOVED", 1003); A.W.flush()
+  end)
+  dropped(clients, tag, true)
+  for i = 2, #clients do H.ok(clients[i].W.questLog.has(101), tag .. clients[i].sender .. ": Wolves stays") end
+end
+-- 3) no hook fired at all (another way to abandon): QUEST_REMOVED without a hand-in tells the squad
+do
+  local tag = "[Karnitol, no hook] "
+  local clients = karnitol(tag, function(A)
+    local L = A.W.questLog
+    for i, q in ipairs(L.quests) do if q[1] == 1003 then table.remove(L.quests, i) end end
+    A.W.fire("QUEST_REMOVED", 1003)
+    A.W.flush()
+  end)
+  dropped(clients, tag, true)
+  H.ok(logHas(clients[1].ns, "left your quest log without a hand-in"), tag .. "the leader logs the safety net")
+end
+-- 4) a hand-in is not an abandon: QUEST_TURNED_IN, then QUEST_REMOVED – the followers keep theirs
+do
+  local tag = "[Karnitol, handed in] "
+  local clients = karnitol(tag, function(A)
+    local L = A.W.questLog
+    for i, q in ipairs(L.quests) do if q[1] == 1003 then table.remove(L.quests, i) end end
+    L.turnedIn = { [1003] = true }
+    A.W.fire("QUEST_TURNED_IN", 1003, 0, 0)
+    A.W.fire("QUEST_REMOVED", 1003)
+    A.W.flush()
+  end)
+  dropped(clients, tag, false)
+  local qa = 0
+  for _, m in ipairs(clients[1].W.sent) do if m.msg:find("^QA|") then qa = qa + 1 end end
+  H.eq(qa, 0, tag .. "no QA")
+  -- flagged completed without the event (the event can be missed): still no abandon
+  local clients2 = karnitol(tag, function(A)
+    local L = A.W.questLog
+    for i, q in ipairs(L.quests) do if q[1] == 1003 then table.remove(L.quests, i) end end
+    L.turnedIn = { [1003] = true }
+    A.W.fire("QUEST_REMOVED", 1003); A.W.flush()
+  end)
+  dropped(clients2, tag .. "flagged ", false)
+end
+-- 5) hooks and QUEST_REMOVED both fire: one QA
+do
+  local tag = "[Karnitol, hook + removed] "
+  local sent = 0
+  local clients = karnitol(tag, function(A)
+    local QL = A.W.env.C_QuestLog
+    QL.SetSelectedQuest(1003); QL.SetAbandonQuest(); QL.AbandonQuest()
+    A.W.fire("QUEST_REMOVED", 1003); A.W.flush()
+    for _, m in ipairs(A.W.sent) do if m.msg:find("^QA|1003") then sent = sent + 1 end end
+  end)
+  H.eq(sent, 1, tag .. "one QA")
+  dropped(clients, tag, true)
+end
+-- 6) the follower's copy has another id (Forever ids): found by its title
+do
+  local tag = "[Karnitol, other id on a follower] "
+  local clients = karnitol(tag, function(A)
+    local QL = A.W.env.C_QuestLog
+    QL.SetSelectedQuest(1003); QL.SetAbandonQuest(); QL.AbandonQuest()
+  end, function(c) for _, q in ipairs(c.W.questLog.quests) do if q[1] == 1003 then q[1] = 77003 end end end)
+  dropped(clients, tag, true)
+end
+-- 7) a follower without the quest says so in its log
+do
+  local tag = "[Karnitol, follower lacks it] "
+  local clients = karnitol(tag, function(A)
+    local QL = A.W.env.C_QuestLog
+    QL.SetSelectedQuest(1003); QL.SetAbandonQuest(); QL.AbandonQuest()
+  end, function(c)
+    local L = c.W.questLog
+    for i, q in ipairs(L.quests) do if q[1] == 1003 then table.remove(L.quests, i) end end
+  end)
+  for i = 2, #clients do H.ok(logHas(clients[i].ns, "The Karnitol Shipwreck – not in your quest log"), tag .. clients[i].sender .. ": one log line") end
 end
 
 os.exit(H.report("discord_dec18") and 0 or 1)

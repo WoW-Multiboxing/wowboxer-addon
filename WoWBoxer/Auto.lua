@@ -2058,6 +2058,7 @@ end
 function AU.onTurnedIn(id)
   id = tonumber(id)
   if id and id <= 0 then id = nil end
+  if id then AU.turnedInAt[id] = now() end
   local h = AU.handing
   local title = (h and now() - h.at <= 10 and (not h.id or not id or h.id == id) and h.title) or (id and C().questTitleFor(id)) or nil
   AU.noteTurnIn(id, title)
@@ -2116,12 +2117,21 @@ function AU.leaderPicked(i)
   if AU.isLeader() and i then AU.send("QR", id or 0, i, title or "") end
   AU.noteTurnIn(id, title)
 end
---- The quest the quest log is about to abandon: id (0 when unknown) and name ("" when unknown).
+--- The quest the quest log is about to abandon: id (0 when unknown), name ("" when unknown) and where the id came
+--- from: "abandon" (the client's abandon quest – reliable) or "selection" (the selected row; after an abandon it may
+--- already be another quest).
 local function abandonInfo()
   local QL = G.C_QuestLog
   local id = QL and QL.GetAbandonQuest and C().safe(QL.GetAbandonQuest()) or nil
   local name = G.GetAbandonQuestName and C().safe(G.GetAbandonQuestName()) or nil
   id = tonumber(id) or 0
+  local src = id > 0 and "abandon" or "selection"
+  -- Forever: GetAbandonQuest can be 0; the selected quest, while it is still in the log (before the abandon)
+  if id == 0 and QL and QL.GetSelectedQuest and QL.GetLogIndexForQuestID then
+    local ok, sel = pcall(QL.GetSelectedQuest)
+    sel = (ok and tonumber(C().safe(sel))) or 0
+    if sel > 0 and QL.GetLogIndexForQuestID(sel) then id = sel end
+  end
   if id == 0 and G.GetQuestLogSelection and G.GetQuestLogTitle then -- Era: the selected quest log row
     local idx = G.GetQuestLogSelection()
     if idx and idx > 0 then
@@ -2133,39 +2143,110 @@ local function abandonInfo()
     end
   end
   if id > 0 and (not name or name == "") and QL and QL.GetTitleForQuestID then name = C().safe(QL.GetTitleForQuestID(id)) end
-  return id, tostring(name or "")
+  return id, tostring(name or ""), src
 end
 AU.abandonHooks = {}    -- which abandon functions were hooked (diagnose)
 AU.pendingAbandon = nil -- {id, name} captured on SetAbandonQuest: after AbandonQuest the client may have forgotten it
 --- Leader: the quest log asks to abandon a quest (hooked on SetAbandonQuest).
 function AU.leaderSetAbandon()
   if not AU.isLeader() then return end
+  AU.rememberTitles()
   local id, name = abandonInfo()
-  if id > 0 or name ~= "" then AU.pendingAbandon = { id = id, name = name } end
+  if id > 0 or name ~= "" then AU.pendingAbandon = { id = id, name = name, at = now() } end
 end
+AU.PENDING_ABANDON_TTL = 120 -- a captured quest older than this belongs to an abandon that was cancelled
 --- Leader abandoned a quest (hooked on C_QuestLog.AbandonQuest and AbandonQuest): tell the followers, once.
+--- (owner, 18 Dec: The Karnitol Shipwreck stayed on both followers and nobody logged why.) The quest the client still
+--- names wins over the captured one; a captured one is used only while fresh (a cancelled Abandon left an old one).
 function AU.leaderAbandoned()
   if not AU.isLeader() then return end
   local p = AU.pendingAbandon
   AU.pendingAbandon = nil
-  local id, name
-  if p then id, name = p.id, p.name else id, name = abandonInfo() end
-  if id == 0 and name == "" then return end
+  if p and now() - (p.at or 0) > AU.PENDING_ABANDON_TTL then p = nil end
+  -- still in the leader's log = not what was abandoned now (an Abandon cancelled earlier): never send it
+  if p and AU.questHere(p.id, p.name) then p = nil end
+  local id, name, src = abandonInfo()
+  -- the captured quest, unless the client's own abandon quest says another one (that capture was cancelled)
+  if p and not (src == "abandon" and id > 0 and id ~= p.id) then
+    if id ~= p.id then name = "" end
+    id = p.id
+    if name == "" then name = p.name end
+  end
+  if id > 0 and name == "" then name = AU.titleSeen[id] or "" end -- gone from the log already: the remembered title
+  if id == 0 and name == "" then
+    Core().log("info", "auto: you abandoned a quest, but the game did not say which – the quest log check tells the squad")
+    return
+  end
   local key = id > 0 and tostring(id) or name
   local last = AU.lastAbandonSent
   if last and last.key == key and now() - last.at < 2 then return end -- both hooks fired for one abandon
-  AU.lastAbandonSent = { key = key, at = now() }
+  AU.lastAbandonSent = { key = key, id = id, at = now() }
   AU.send("QA", id, name)
+  Core().log("info", "auto: you abandoned " .. (name ~= "" and name or ("quest " .. id)) .. (id > 0 and (" (" .. id .. ")") or "") .. " – told the squad")
+end
+--- Safety net (owner, 18 Dec: The Karnitol Shipwreck): a quest leaves the leader's log (QUEST_REMOVED) and neither
+--- abandon hook told the squad. A second later: not handed in (no QUEST_TURNED_IN for it, not flagged completed) and no
+--- QA for it just now = an abandon the hooks missed – send it then, with the title remembered from the quest log.
+AU.turnedInAt = {}  -- quest id -> when QUEST_TURNED_IN fired here
+AU.titleSeen = {}   -- quest id -> title, from the quest log while the quest was in it
+AU.REMOVED_WAIT = 1
+function AU.rememberTitles()
+  local QL = G.C_QuestLog
+  if not (QL and QL.GetNumQuestLogEntries and QL.GetInfo) then return end
+  local ok, n = pcall(QL.GetNumQuestLogEntries)
+  for i = 1, (ok and tonumber(n) or 0) do
+    local okI, info = pcall(QL.GetInfo, i)
+    if okI and type(info) == "table" and not info.isHeader and tonumber(info.questID) and C().safe(info.title) then
+      AU.titleSeen[tonumber(info.questID)] = C().safe(info.title)
+    end
+  end
+end
+function AU.onQuestRemoved(id)
+  id = tonumber(C().safe(id))
+  if not id or id <= 0 or not AU.isLeader() then return end
+  local function check()
+    if not AU.isLeader() then return end
+    local tin = AU.turnedInAt[id]
+    if tin and now() - tin < 10 then return end
+    local QL = G.C_QuestLog
+    if QL and QL.IsQuestFlaggedCompleted then
+      local ok, done = pcall(QL.IsQuestFlaggedCompleted, id)
+      if ok and C().safe(done) then return end
+    end
+    if QL and QL.GetLogIndexForQuestID and QL.GetLogIndexForQuestID(id) then return end -- back in the log
+    local last = AU.lastAbandonSent
+    if last and last.id == id and now() - last.at < 10 then return end
+    local name = AU.titleSeen[id] or (QL and QL.GetTitleForQuestID and C().safe(QL.GetTitleForQuestID(id))) or ""
+    AU.lastAbandonSent = { key = tostring(id), id = id, at = now() }
+    AU.send("QA", id, name)
+    Core().log("info", "auto: " .. (name ~= "" and name or ("quest " .. id)) .. " (" .. id .. ") left your quest log without a hand-in – told the squad it was abandoned")
+  end
+  if G.C_Timer and G.C_Timer.After then G.C_Timer.After(AU.REMOVED_WAIT, function() pcall(check) end) else check() end
 end
 --- This character's copy of a quest: {id, idx, title, complete, modern}, or nil when it is not in the quest log.
 function AU.questHere(id, name)
   local QL = G.C_QuestLog
-  if QL and QL.GetLogIndexForQuestID and id and id > 0 then
-    local idx = QL.GetLogIndexForQuestID(id)
-    if not idx then return nil end
-    local title = QL.GetTitleForQuestID and C().safe(QL.GetTitleForQuestID(id)) or nil
-    if not title or title == "" then title = (name and name ~= "") and name or ("quest " .. id) end
-    return { id = id, idx = idx, title = tostring(title), complete = (QL.IsComplete and QL.IsComplete(id)) and true or false, modern = true }
+  local function modern(qid, idx, title)
+    if not title or title == "" then title = QL.GetTitleForQuestID and C().safe(QL.GetTitleForQuestID(qid)) or nil end
+    if not title or title == "" then title = (name and name ~= "") and name or ("quest " .. qid) end
+    return { id = qid, idx = idx, title = tostring(title), complete = (QL.IsComplete and QL.IsComplete(qid)) and true or false, modern = true }
+  end
+  if QL and QL.GetLogIndexForQuestID then
+    if id and id > 0 then
+      local idx = QL.GetLogIndexForQuestID(id)
+      if idx then return modern(id, idx) end
+    end
+    -- by title (the leader's id was 0, or this copy has another id): C_QuestLog.GetInfo rows
+    if name and name ~= "" and QL.GetNumQuestLogEntries and QL.GetInfo then
+      local ok, n = pcall(QL.GetNumQuestLogEntries)
+      for i = 1, (ok and tonumber(n) or 0) do
+        local okI, info = pcall(QL.GetInfo, i)
+        if okI and type(info) == "table" and not info.isHeader and C().safe(info.title) == name and tonumber(info.questID) then
+          return modern(info.questID, i, name)
+        end
+      end
+    end
+    return nil
   elseif G.GetNumQuestLogEntries and G.GetQuestLogTitle then
     for i = 1, (G.GetNumQuestLogEntries() or 0) do
       local title, _, _, header, _, complete, _, qid = G.GetQuestLogTitle(i)
@@ -2181,9 +2262,10 @@ local function dropQuest(q, why)
   local QL = G.C_QuestLog
   if q.modern then
     if pcall(QL.SetSelectedQuest, q.id) and call(QL.SetAbandonQuest) and call(QL.AbandonQuest) then
-      AU.did("Abandoned quest " .. q.id .. " " .. why .. ".")
+      AU.did("Abandoned " .. q.title .. " " .. why .. ".")
       return true
     end
+    Core().log("warn", "auto: could not abandon " .. q.title .. " " .. why)
   elseif pcall(G.SelectQuestLogEntry, q.idx) and call(G.SetAbandonQuest) and call(G.AbandonQuest) then
     AU.did("Abandoned " .. q.title .. " " .. why .. ".")
     return true
@@ -2201,7 +2283,9 @@ function AU.abandonHere(id, name, leader)
   end
   if skipShift("abandon") then return end
   local q = AU.questHere(id, name)
-  if not q or q.complete then return end
+  local what = (name ~= "" and name or ("quest " .. tostring(id)))
+  if not q then Core().log("info", "auto: the leader abandoned " .. what .. " – not in your quest log"); return end
+  if q.complete then Core().log("info", "auto: the leader abandoned " .. what .. " – kept here, it is complete"); return end
   if mode == "auto" then dropQuest(q, "with the leader") return end
   for _, x in ipairs(AU.abandonAsks) do if x.id == id and x.name == name then return end end
   AU.abandonAsks[#AU.abandonAsks + 1] = { id = id, name = name, leader = C().baseName(leader) or "The leader" }
@@ -2890,6 +2974,7 @@ function AU.Init()
     local found = {}
     for _, k in ipairs({ "C_QuestLog.SetAbandonQuest", "SetAbandonQuest", "C_QuestLog.AbandonQuest", "AbandonQuest" }) do if hk[k] then found[#found + 1] = k end end
     Core().log("info", "auto: abandon hooks " .. (#found > 0 and table.concat(found, ", ") or "none"))
+    pcall(AU.rememberTitles)
   end
   if G.C_Timer and G.C_Timer.NewTicker then G.C_Timer.NewTicker(30, function() pcall(AU.inviteMissing) end) end
 end
@@ -2909,6 +2994,7 @@ f:SetScript("OnEvent", function(_, event, a, b, c, d)
       if mine then q.done = true; AU.verify("quest", true) end
       AU.learnFromAccept(b or a, mine, b and a or nil)
       AU.onQuestAccepted(a, b)
+      AU.rememberTitles()
     elseif event == "PLAYER_ALIVE" or event == "PLAYER_UNGHOST" then
       AU.verify("res", true); AU.reviveCheck(true)
       if event == "PLAYER_UNGHOST" then AU.corpseInRange = false end
@@ -2921,7 +3007,7 @@ f:SetScript("OnEvent", function(_, event, a, b, c, d)
     elseif event == "LFG_ROLE_CHECK_ROLE_CHOSEN" or event == "LFG_ROLE_CHECK_HIDE" then
       local r = AU.pending.role
       if r and r.tried and (event == "LFG_ROLE_CHECK_HIDE" or C().sameName(a, C().playerName())) then r.done = true; AU.verify("role", true) end
-    elseif event == "QUEST_REMOVED" then if AU.isLeader() then AU.sendQuestList() end
+    elseif event == "QUEST_REMOVED" then if AU.isLeader() then AU.sendQuestList(); AU.onQuestRemoved(a) end
     elseif event == "QUEST_PROGRESS" then AU.onQuestProgress()
     elseif event == "QUEST_COMPLETE" then AU.onQuestComplete()
     elseif event == "QUEST_FINISHED" then
