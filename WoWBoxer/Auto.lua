@@ -2223,13 +2223,30 @@ function AU.onQuestRemoved(id)
   end
   if G.C_Timer and G.C_Timer.After then G.C_Timer.After(AU.REMOVED_WAIT, function() pcall(check) end) else check() end
 end
+--- Does the quest have objectives? false only when the game says it has none (a talk-to quest like "Greatfather Winter
+--- is Here!" counts as complete from the moment it is taken: nothing to lose, so Abandon together may drop it); nil = unknown.
+local function hasObjectives(qid, idx)
+  local QL = G.C_QuestLog
+  if qid and QL and QL.GetQuestObjectives then
+    local ok, list = pcall(QL.GetQuestObjectives, qid)
+    if ok and type(list) == "table" then return #list > 0 end
+  end
+  if idx and G.GetNumQuestLeaderBoards then
+    local ok, n = pcall(G.GetNumQuestLeaderBoards, idx)
+    if ok and tonumber(n) then return n > 0 end
+  end
+  return nil
+end
 --- This character's copy of a quest: {id, idx, title, complete, modern}, or nil when it is not in the quest log.
+--- complete = finished objectives (progress to keep); a quest without objectives never counts as complete here.
 function AU.questHere(id, name)
   local QL = G.C_QuestLog
   local function modern(qid, idx, title)
     if not title or title == "" then title = QL.GetTitleForQuestID and C().safe(QL.GetTitleForQuestID(qid)) or nil end
     if not title or title == "" then title = (name and name ~= "") and name or ("quest " .. qid) end
-    return { id = qid, idx = idx, title = tostring(title), complete = (QL.IsComplete and QL.IsComplete(qid)) and true or false, modern = true }
+    local done = (QL.IsComplete and QL.IsComplete(qid)) and true or false
+    if done and hasObjectives(qid, nil) == false then done = false end
+    return { id = qid, idx = idx, title = tostring(title), complete = done, modern = true }
   end
   if QL and QL.GetLogIndexForQuestID then
     if id and id > 0 then
@@ -2251,7 +2268,7 @@ function AU.questHere(id, name)
     for i = 1, (G.GetNumQuestLogEntries() or 0) do
       local title, _, _, header, _, complete, _, qid = G.GetQuestLogTitle(i)
       if not header and ((id and id > 0 and qid == id) or (name and name ~= "" and title == name)) then
-        return { id = qid, idx = i, title = tostring(title), complete = complete == 1 }
+        return { id = qid, idx = i, title = tostring(title), complete = complete == 1 and hasObjectives(qid, i) ~= false }
       end
     end
   end

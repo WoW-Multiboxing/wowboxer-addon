@@ -332,6 +332,10 @@ local function foreverQuests(W)
     GetNumQuestLogEntries = function() return #L.quests end,
     GetInfo = function(i) local q = L.quests[i]; if q then return { questID = q[1], title = q[2], isHeader = false } end end,
     IsQuestFlaggedCompleted = function(id) return L.turnedIn and L.turnedIn[id] or false end,
+    -- q[4] = false: a quest without objectives (talk-to); else one objective
+    GetQuestObjectives = function(id) local _, q = byId(id); if not q then return {} end
+      if q[4] == false then return {} end
+      return { { text = "x", finished = q[3] } } end,
     SetSelectedQuest = function(id) L.sel = id end,
     GetSelectedQuest = function() return L.sel end,
     SetAbandonQuest = function() L.abandoning = L.sel end,
@@ -519,6 +523,35 @@ do
     for i, q in ipairs(L.quests) do if q[1] == 1003 then table.remove(L.quests, i) end end
   end)
   for i = 2, #clients do H.ok(logHas(clients[i].ns, "The Karnitol Shipwreck – not in your quest log"), tag .. clients[i].sender .. ": one log line") end
+end
+
+-- ======================================================================== 5c. "Greatfather Winter is Here!" (owner, test.13)
+-- A talk-to quest with no objectives counts as complete from the moment it is taken: followers kept it. It has no
+-- progress to protect, so it goes with the leader; a complete quest WITH objectives is still kept.
+for _, mode in ipairs({ "auto", "ask" }) do
+  local tag = "[Greatfather Winter, " .. mode .. "] "
+  local clients, deliver, beat = cluster(TRIO, true, 19, function(W)
+    local L = foreverQuests(W)
+    L.quests[#L.quests + 1] = { 7022, "Greatfather Winter is Here!", true, false }
+  end)
+  shareSquad(clients, deliver)
+  beat()
+  for i = 2, #clients do clients[i].ns.Auto.setAbandonMode(mode) end
+  local A = clients[1]
+  local QL = A.W.env.C_QuestLog
+  QL.SetSelectedQuest(7022); QL.SetAbandonQuest(); QL.AbandonQuest()
+  QL.SetSelectedQuest(102); QL.SetAbandonQuest(); QL.AbandonQuest() -- Done Deal: complete, with an objective
+  deliver()
+  for i = 2, #clients do
+    local c = clients[i]
+    if mode == "ask" then
+      for _ = 1, 3 do if c.ns.UI.popup and c.ns.UI.popup:IsShown() then c.ns.UI.popup.btns[1]:Click(); c.W.flush() end end
+    end
+    H.ok(not c.W.questLog.has(7022), tag .. c.sender .. ": abandoned it too (no objectives)")
+    H.ok(c.W.questLog.has(102), tag .. c.sender .. ": a complete quest with objectives stays")
+    H.ok(logHas(c.ns, "Done Deal – kept here, it is complete"), tag .. c.sender .. ": the kept one is logged")
+    H.eq(errors(c.ns), "", tag .. c.sender .. ": no errors")
+  end
 end
 
 os.exit(H.report("discord_dec18") and 0 or 1)
