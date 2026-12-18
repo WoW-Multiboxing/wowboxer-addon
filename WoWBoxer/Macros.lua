@@ -521,7 +521,14 @@ function M.apply(plan)
             if Core() and Core().macroTag then Core().macroTag(true) end -- from now on this tag is this character's
             Core().log("info", "macro " .. it.name .. " created in a general slot as " .. gname)
           end
-          if okc and err then res.created = res.created + 1; res.changed[#res.changed + 1] = it.name else res.failed[#res.failed + 1] = { name = it.name, err = tostring(err or "no free macro slot") } end
+          if okc and err then res.created = res.created + 1; res.changed[#res.changed + 1] = it.name
+          else
+            res.failed[#res.failed + 1] = { name = it.name, err = tostring(err or "no free macro slot") }
+            -- the game says full below the limit we counted with: that count is the real limit here (Mhortar, 18 Dec)
+            local n = C.learnMacroLimit(not it.account)
+            if n then Core().log("warn", "the game refused a " .. (it.account and "general" or "character") .. " macro at " .. n ..
+              ": " .. n .. " is the real limit here (" .. tostring(err) .. ")") end
+          end
         end
       else
         local idx = M.findIndex(it.name)

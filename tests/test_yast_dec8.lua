@@ -208,7 +208,14 @@ do
   Cc.W.party, Cc.W.partyInfo = {}, {}
   Cc.ns.Core.cdb.memberId = s3.members[4].id
   local _, me3 = Cc.ns.Core.me()
-  H.eq(me3, s3.members[4], tag .. "solo: the cached member stays (no guess)")
+  -- 18 Dec (Mille mor/far): the class tells them apart even solo – the warlock is the only warlock Yast
+  H.eq(me3, s3.members[3], tag .. "solo: the only member of this class, not the cached mage")
+  H.eq(s3.members[4].cls, "mage", tag .. "solo: the cached mage keeps its class")
+  -- two of the same name and class, solo: nothing tells them apart, the cache stays (no guess)
+  s3.members[4].cls = "warlock"
+  Cc.ns.Core.cdb.memberId = s3.members[4].id
+  local _, me4 = Cc.ns.Core.me()
+  H.eq(me4, s3.members[4], tag .. "solo, same class: the cached member stays (no guess)")
 end
 
 os.exit(H.report("yast_dec8") and 0 or 1)

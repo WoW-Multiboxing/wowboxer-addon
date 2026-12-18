@@ -544,13 +544,21 @@ function S.findMe(db, cdb, playerName)
 end
 --- Two or more members of a squad carry this character's name (Yast, #help 30 Nov: same name on other realms).
 --- 1) this character's realm, when the game tells it; 2) the only one that is not in the party here (the others are
---- party members, so not this character). nil when it stays open.
+--- party members, so not this character); 3) the only one of this character's class (fp5249, 18 Dec: "Mille mor" +
+--- "Mille far" saved as two plain "Mille" by 1.3.0 – the follower took the leader's member and reset its class).
+--- nil when it stays open.
 function S.pickMe(hits, playerName)
   local C = ns.Compat
   local mine = C.myRealm()
   if mine then
     local p = C.realmPick(hits, playerName .. "-" .. mine)
     if p then return p end
+  end
+  local cls = C.playerClass and C.playerClass()
+  if cls then
+    local same = {}
+    for _, mm in ipairs(hits) do if mm.cls == cls then same[#same + 1] = mm end end
+    if #same == 1 then return same[1] end
   end
   if not C.inParty() then return nil end
   local out = {}

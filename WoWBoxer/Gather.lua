@@ -604,7 +604,7 @@ function GA.statusLine()
   }
   local silent = GA.silent()
   if #silent > 0 then parts[#parts + 1] = "no data from " .. table.concat(silent, ", ") end
-  if G.IsTrialAccount and G.IsTrialAccount() then parts[#parts + 1] = "trial account: the game sends no addon messages" end
+  if C().trialAccount() then parts[#parts + 1] = "trial account: the game sends no addon messages" end
   return table.concat(parts, " · ")
 end
 function GA.diag()

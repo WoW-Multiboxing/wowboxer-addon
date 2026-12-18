@@ -119,6 +119,7 @@ SP.register({ key = "ready", more = true, label = "Readiness", tip = "Is everyon
       }
       -- why there is no signal, in plain words (#help 1 Dec: the log knew, the player did not)
       for _, w in ipairs(row.why or {}) do r.lines[#r.lines + 1] = "|cfff0b43c" .. w[2] .. "|r" end
+      if row.me and ns.Compat.trialAccount() then r.lines[#r.lines + 1] = "|cffff6060" .. ns.Compat.TRIAL_LONG .. "|r" end
       if row.me then
         local h = ns.Squad.assistHint()
         if h then r.lines[#r.lines + 1] = "|cfff0b43c" .. h.text .. "|r" end
@@ -145,6 +146,7 @@ SP.register({ key = "ready", more = true, label = "Readiness", tip = "Is everyon
       if w and #notes < 3 then notes[#notes + 1] = "|cfff0b43c" .. row.m.name .. ": no signal – " .. w[1] .. " (hover)|r" end
     end
     for _, x in ipairs(ns.Team.strangers()) do if #notes < 4 then notes[#notes + 1] = "|cfff0b43c" .. x.name .. " sends, but is not in this squad|r" end end
+    if ns.Compat.trialAccount() then table.insert(notes, 1, "|cffff6060" .. ns.Compat.TRIAL_LINE .. "|r") end
     notes[#notes + 1] = "Fix your line here, others on their clients"
     f.note:SetText(table.concat(notes, "\n"))
   end })

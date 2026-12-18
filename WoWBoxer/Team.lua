@@ -44,6 +44,7 @@ function TM.whyHidden()
   if not m then return "This character is not in a squad yet: set it up on the Squad page." end
   if #s.members < 2 then return "It shows when your squad has two or more characters (Squad page)." end
   if not C().inParty() then return "It shows once your squad is in a party together." end
+  if C().trialAccount() then return "Shown while your squad is grouped. " .. C().TRIAL_LINE end
   return "Shown while your squad is grouped."
 end
 local function channel() return (G.IsInRaid and G.IsInRaid()) and "RAID" or "PARTY" end
@@ -362,7 +363,8 @@ function TM.why(m)
       add("no status", m.name .. " sends WoWBoxer messages but no team status: it runs an older WoWBoxer, or its squad there does not hold this character. Update WoWBoxer there, or " .. TM.SEND_IMPORT)
     end
   else
-    add("no WoWBoxer", "Nothing from " .. m.name .. " yet: is WoWBoxer installed and enabled there, with team status on (/wbx team on)?")
+    add("no WoWBoxer", "Nothing from " .. m.name .. " yet: is WoWBoxer installed and enabled there, with team status on (/wbx team on)? " ..
+      "Is " .. m.name .. " on a Starter Edition (free trial) account? The game does not let those send squad messages.")
   end
   return out
 end
@@ -523,6 +525,12 @@ function TM.rows()
       -- this follower's damage macros do not take the leader's target (#help 1 Dec, MetaMikeVR)
       local okH, h = pcall(ns.Squad.assistHint)
       if okH and h then flags[#flags + 1] = { h.short, "warn" }; why = { { h.short, h.text } } end
+      -- a Starter Edition account sends nothing: say so on its own row (Contorted, 15 Dec)
+      if C().trialAccount() then
+        table.insert(flags, 1, { "Starter Edition: sends nothing", "bad" })
+        why = why or {}
+        table.insert(why, 1, { "Starter Edition", C().TRIAL_LONG })
+      end
     elseif st then
       local p = byName(TM.peers, m)
       if p and p.version and p.version ~= TM.version() then

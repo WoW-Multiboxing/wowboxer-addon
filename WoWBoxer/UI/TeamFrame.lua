@@ -1,7 +1,7 @@
 --[[ WoWBoxer – small team panel (display only): one line per squad character with mana and problems from
   ns.Team ("not following", "other target", "low mana", "bags full", "away", "no signal") and each character's gold
   and free bag slots. Shown while in a group with a squad of 2+
-  characters; movable (position saved); /wbx team on|off. It has no buttons that act on other characters. ]]
+  characters; movable (position saved, kept on screen); /wbx team on|off|reset. It has no buttons that act on other characters. ]]
 local _, ns = ...
 local W = ns.Widgets
 local TF = {}
@@ -29,9 +29,13 @@ function TF.Build()
     local point, _, rel, x, y = self:GetPoint()
     if point then settings().teamPos = { point, rel or point, math.floor((x or 0) + 0.5), math.floor((y or 0) + 0.5) } end
   end)
-  local p = settings().teamPos
-  if type(p) == "table" and type(p[1]) == "string" then f:SetPoint(p[1], UIParent, p[2], tonumber(p[3]) or 0, tonumber(p[4]) or 0)
-  else f:SetPoint("TOPRIGHT", UIParent, "TOPRIGHT", -200, -220) end
+  TF.place(f)
+  -- the window or UI scale changed: pull the box back onto the screen (Contorted, 15 Dec: off screen after a resize)
+  pcall(f.RegisterEvent, f, "DISPLAY_SIZE_CHANGED")
+  pcall(f.RegisterEvent, f, "UI_SCALE_CHANGED")
+  f:SetScript("OnEvent", function()
+    if _G.C_Timer and _G.C_Timer.After then _G.C_Timer.After(0.2, TF.clamp) else TF.clamp() end
+  end)
   f.title = W.text(f, "GameFontNormalSmall", nil, W.GOLD)
   f.title:SetPoint("TOPLEFT", 8, -6)
   f.title:SetText("WoWBoxer team")
@@ -43,6 +47,40 @@ function TF.Build()
   f:Hide()
   TF.frame = f
   return f
+end
+
+TF.DEFAULT = { "TOPRIGHT", "TOPRIGHT", -200, -220 }
+--- Anchor the box at its saved place (or the default).
+function TF.place(f)
+  local p = settings().teamPos
+  f:ClearAllPoints()
+  if type(p) == "table" and type(p[1]) == "string" then f:SetPoint(p[1], UIParent, p[2], tonumber(p[3]) or 0, tonumber(p[4]) or 0)
+  else f:SetPoint(TF.DEFAULT[1], UIParent, TF.DEFAULT[2], TF.DEFAULT[3], TF.DEFAULT[4]) end
+end
+--- Keep the whole box on the screen: when any edge is outside UIParent, move it in and save that place.
+--- Returns true when it moved.
+function TF.clamp()
+  local f = TF.frame
+  if not f then return false end
+  local l, t = f:GetLeft(), f:GetTop()
+  local w, h = f:GetWidth(), f:GetHeight()
+  local sw, sh = UIParent:GetWidth(), UIParent:GetHeight()
+  if not (l and t and w and h and sw and sh) or sw <= 0 or sh <= 0 then return false end
+  local nl = math.max(0, math.min(l, sw - w))
+  local nt = math.min(sh, math.max(t, h))
+  if math.abs(nl - l) < 1 and math.abs(nt - t) < 1 then return false end
+  nl, nt = math.floor(nl + 0.5), math.floor(nt + 0.5)
+  f:ClearAllPoints()
+  f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", nl, nt)
+  settings().teamPos = { "TOPLEFT", "BOTTOMLEFT", nl, nt }
+  if ns.Core.log then ns.Core.log("info", "team box was off screen; moved back to " .. nl .. ", " .. nt) end
+  return true
+end
+--- /wbx team reset: back to the default place (top right).
+function TF.Reset()
+  settings().teamPos = nil
+  if TF.frame then TF.place(TF.frame) end
+  TF.Refresh()
 end
 
 local function row(f, i)
@@ -114,8 +152,10 @@ function TF.Refresh()
   for i = #rows + 1, #f.rows do f.rows[i]:Hide() end
   -- only touch the size when it changes, and Show only when hidden: a refresh never re-lays the panel out
   local h = 28 + #rows * ROW_H
-  if f.wbxHeight ~= h then f.wbxHeight = h; f:SetHeight(h) end
-  if not f:IsShown() then f:Show() end
+  local grew = f.wbxHeight ~= h
+  if grew then f.wbxHeight = h; f:SetHeight(h) end
+  -- kept on screen when it appears and when it gets taller (a saved place may be off screen after a resize)
+  if not f:IsShown() then f:Show(); TF.clamp() elseif grew then TF.clamp() end
 end
 
 --- The team status switch (one for sending and the window): on = nil (the default), off = false.

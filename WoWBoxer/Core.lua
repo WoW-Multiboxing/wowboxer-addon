@@ -1184,7 +1184,8 @@ function Core.selftest(quiet)
     local peers = {}
     for k, p in pairs(ns.Team.peers) do peers[k] = { level = p.level, version = p.version, keys = p.ready and p.ready.keys or nil } end
     r.team = { active = ns.Team.active(), version = ns.Team.version(), members = s and #s.members or 0, presets = s and #(s.presets or {}) or 0,
-      me = me and me.name or nil, peers = peers, sends = { ok = C.sendStats.ok, failed = C.sendStats.failed, last = C.sendStats.last } }
+      me = me and me.name or nil, peers = peers, sends = { ok = C.sendStats.ok, failed = C.sendStats.failed, last = C.sendStats.last },
+      trial = C.trialAccount() }
     -- names exactly as the game gives them (Forever two-part names): player + party units, with realm
     local raw = {}
     for _, u in ipairs({ "player", "party1", "party2", "party3", "party4" }) do
@@ -1309,7 +1310,7 @@ local HELP = {
   "/wbx guide – start the first-run guide again at step 1",
   "/wbx bars – list where each macro is and its keybind",
   "/wbx keys – open the game's key bindings (Quick Keybind mode where available)",
-  "/wbx team – is the team box on, why it shows or not, and who reports; /wbx team on|off switches it (display only: follow, target, mana of your other clients)",
+  "/wbx team – is the team box on, why it shows or not, and who reports; /wbx team on|off switches it, /wbx team reset brings the box back to the top right (display only: follow, target, mana of your other clients)",
   "/wbx gather – gather sharing status (herbs and veins on the minimap); /wbx gather clear – forget the known spots",
   "/wbx sell [add|remove] [item] – your sell list (sold with Sell junk; shared with Share sell list)",
   "/wbx scale 0.9 – window size (0.7–1.3); /wbx reset – window back to the middle; /wbx reset all – Reset to default…",
@@ -1406,6 +1407,11 @@ function Core.slash(msg)
     -- is always false in Lua, and the window had a second switch of its own)
     -- "/wbx team" (or status): only prints, with the reason per member (#help 1 Dec). It never switches: Contorted
     -- typed it to get the box back and it went away (#general Dec 2026).
+    if rest == "reset" then
+      if ns.TeamFrame then ns.TeamFrame.Reset() else Core.db.settings.teamPos = nil end
+      chat("Team box back at its default place (top right of the screen)." .. (ns.Team.active() and "" or (" " .. ns.Team.whyHidden())))
+      return
+    end
     if rest ~= "on" and rest ~= "off" then
       local enabled = ns.Team.enabled()
       chat("Team status is " .. (enabled and "on. " .. ns.Team.whyHidden() or "off: nothing is sent or shown.") ..

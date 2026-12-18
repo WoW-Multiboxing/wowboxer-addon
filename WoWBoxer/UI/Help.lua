@@ -369,7 +369,9 @@ Help.SQUAD_STEPS = {
         local _, me = Core().me(); SP().makeLeader(me) end }
     end },
   { "Send to your other characters", "Each one: Review, Import, then Place all.", function()
-      return { "Send squad", "Offers this squad to your party. Nothing changes there until you click Review and Import on that client.",
+      return { "Send squad", "Offers this squad to your party. Nothing changes there until you click Review and Import on that client. " ..
+        "Starter Edition (free trial) accounts: the game does not let them send squad messages, so the others show them as \"no signal\". " ..
+        "Game time or a subscription on that account fixes it.",
         function() if ns.Sync then ns.Sync.sendSquad(ns.State.activeSquad(Core().db)) end end }
     end },
 }

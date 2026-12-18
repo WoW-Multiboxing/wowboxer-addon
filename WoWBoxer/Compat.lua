@@ -220,8 +220,69 @@ function C.bestRankId(spell)
 end
 
 -- ------------------------------------------------------------------ macros
+-- Mhortar, #help 18 Dec: "No free macro slot" while the AddOn said 10 of 18. On Forever MAX_ACCOUNT_MACROS and
+-- MAX_CHARACTER_MACROS are not globals (Blizzard_MacroUI is load-on-demand; every diagnose said "missing"), so the
+-- AddOn used its fallback 120/18. The game's own numbers are in Constants.MacroConsts (other Forever addons read them).
+-- Order: Constants.MacroConsts, the globals, the general-slot count read from where the character macros start,
+-- the fallback. When the game refuses a character macro below that limit, the count at that moment is the real
+-- limit here (C.learnMacroLimit, kept in WoWBoxerDB.macroLimit). [AFKLAR: Forever's numbers; diag.probe.macroSrc]
+C.MACRO_FALLBACK = { 120, 18 }
+local accBase -- general slots, once known (constant for the session)
+local function posNum(v) v = C.safe(v); return type(v) == "number" and v > 0 and v or nil end
+--- The general-slot count from the macro indexes: character macros start right after it (needs one character macro).
+function C.inferAccountMax()
+  if type(GetNumMacros) ~= "function" or type(GetMacroInfo) ~= "function" then return nil end
+  local ok, numAcc, numChar = pcall(GetNumMacros)
+  if not ok or not (tonumber(numChar) and numChar > 0) then return nil end
+  for i = (numAcc or 0) + 1, 400 do
+    local okI, name = pcall(GetMacroInfo, i)
+    if okI and C.safe(name) then return i - 1 end
+  end
+  return nil
+end
+--- general max, character max, source "<general>/<character>": consts, globals, index (general only), fallback;
+--- "+learned" when a refusal cut a fallback/global number.
 function C.macroLimits()
-  return G.MAX_ACCOUNT_MACROS or 120, G.MAX_CHARACTER_MACROS or 18
+  local K = type(G.Constants) == "table" and type(G.Constants.MacroConsts) == "table" and G.Constants.MacroConsts or nil
+  local function pick(constKey, globalKey)
+    local v = posNum(K and K[constKey])
+    if v then return v, "consts" end
+    v = posNum(G[globalKey])
+    if v then return v, "globals" end
+    return nil, nil
+  end
+  local acc, sa = pick("MAX_ACCOUNT_MACROS", "MAX_ACCOUNT_MACROS")
+  local ch, sc = pick("MAX_CHARACTER_MACROS", "MAX_CHARACTER_MACROS")
+  if not acc then
+    accBase = accBase or C.inferAccountMax()
+    if accBase then acc, sa = accBase, "index" end
+  end
+  if not acc then acc, sa = C.MACRO_FALLBACK[1], "fallback" end
+  if not ch then ch, sc = C.MACRO_FALLBACK[2], "fallback" end
+  local learned = false
+  local db = ns.Core and ns.Core.db
+  local L = db and type(db.macroLimit) == "table" and db.macroLimit or nil
+  if L then
+    if sc ~= "consts" and tonumber(L.char) and L.char >= 1 and L.char < ch then ch, learned = L.char, true end
+    if sa ~= "consts" and sa ~= "index" and tonumber(L.acc) and L.acc >= 1 and L.acc < acc then acc, learned = L.acc, true end
+  end
+  return acc, ch, sa .. "/" .. sc .. (learned and "+learned" or "")
+end
+--- The game refused to make a macro (perChar = a character slot): the number in use now is the real limit there.
+--- Not when the limit comes from the game's own constants. Returns the new limit or nil.
+function C.learnMacroLimit(perChar)
+  local db = ns.Core and ns.Core.db
+  if not db then return nil end
+  local _, _, src = C.macroLimits()
+  if src:match(perChar and "/consts" or "^consts/") then return nil end
+  local numAcc, numChar = C.numMacros()
+  local n = perChar and numChar or numAcc
+  if n < 1 then return nil end
+  db.macroLimit = type(db.macroLimit) == "table" and db.macroLimit or {}
+  local key = perChar and "char" or "acc"
+  if db.macroLimit[key] == n then return nil end
+  db.macroLimit[key] = n
+  return n
 end
 function C.numMacros() local a, c = GetNumMacros(); return a or 0, c or 0 end
 --- name, icon, body for a macro index (nil when empty)
@@ -1227,6 +1288,24 @@ function C.waitNotice(loud)
   local Core = ns.Core
   if Core and Core.print then Core.print("WoWBoxer waits: the game holds addon messages back right now (often in a fight). It sends them as soon as it can.") end
 end
+--- Starter Edition / free trial (Veteran trial too): since Forever 1.60.1 (4 Nov 2026) and Retail 12.1.7 the game does
+--- not let these accounts send addon messages (warcraft.wiki.gg, C_ChatInfo.SendAddonMessage). They still receive
+--- them (Contorted, #general 15 Dec: the starter account showed "ok" for everyone, the leader never heard it).
+--- Returns a short label or nil. [AFKLAR: the result code such a send gets on Forever – logged as it comes.]
+C.TRIAL_LINE = "Starter Edition account: the game does not let it send squad messages."
+C.TRIAL_LONG = "This is a Starter Edition (free trial) account. The game does not let trial accounts send addon messages, so " ..
+  "your other characters see it as \"no signal\". It still receives theirs. Game time or a subscription on this account fixes it."
+function C.trialAccount()
+  local function yes(f)
+    if type(f) ~= "function" then return false end
+    local ok, v = pcall(f)
+    return ok and C.safe(v) and true or false
+  end
+  if yes(G.IsVeteranTrialAccount) then return "veteran trial" end
+  if yes(G.IsTrialAccount) then return "Starter Edition" end
+  if yes(G.GameLimitedMode_IsActive) then return "Starter Edition" end
+  return nil
+end
 --- True while the game holds our addon messages back (the team panel says "paused" instead of "no signal").
 function C.messagesPaused() return C.lock.on == true end
 
@@ -1362,7 +1441,10 @@ function C.probe()
   r.api = {}
   for _, n in ipairs(names) do local v = G[n]; r.api[n] = v ~= nil and type(v) or "missing" end
   r.projectId = G.WOW_PROJECT_ID
-  r.maxAccount, r.maxCharacter = C.macroLimits()
+  r.maxAccount, r.maxCharacter, r.macroSrc = C.macroLimits()
+  local K = type(G.Constants) == "table" and type(G.Constants.MacroConsts) == "table" and G.Constants.MacroConsts or nil
+  r.macroConsts = K and { acc = C.safe(K.MAX_ACCOUNT_MACROS), char = C.safe(K.MAX_CHARACTER_MACROS) } or "missing"
+  r.numMacros = { C.numMacros() }
   local _, src = C.knownSpellNames()
   r.spellbook = src
   return r
