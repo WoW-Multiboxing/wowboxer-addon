@@ -157,6 +157,31 @@ function M.linesOf(d, keyLines)
   return out
 end
 
+--- The macro name of every spell of member m: {[spell id] = name}. A spell that has a macro (desired) gives its name;
+--- for the others the name its macro would get ("WBX Frostbolt", with a digit when two spells share the first 16
+--- characters). All spells keeps a spell's extra-line choices under that name before the macro exists.
+function M.spellNames(m, desired)
+  local out, taken = {}, {}
+  for _, d in ipairs(desired or {}) do
+    taken[d.name] = true
+    if d.spell then out[d.spell.id] = d.name end
+  end
+  for _, s in ipairs(K.customSpellsOf(m)) do
+    if not out[s.id] and s.action ~= "passive" then
+      local name = M.freeName(M.shortName(s.name), taken)
+      if name then taken[name] = true; out[s.id] = name end
+    end
+  end
+  return out
+end
+--- A spell without a macro as M.linesOf reads it: the macro it would get under `name`, or nil (a plain spell, passive).
+function M.spellLine(m, s, name, lines, keyLines)
+  if not name or s.action == "passive" then return nil end
+  local ctx = K.keyCtx(m, lines, keyLines and keyLines[name])
+  if E.isPlain(s, ctx) then return nil end
+  return { name = name, spell = s, lineCtx = ctx, rebuild = function(c) return E.makeMacro(s, c) end }
+end
+
 --- The icon argument for CreateMacro/EditMacro: the file ID when the client can look it up, else the icon name.
 function M.namedIcon(slug)
   local f = _G.GetFileIDFromPath
@@ -179,6 +204,15 @@ end
 
 local function shortName(name) local s = R.PREFIX .. " " .. name; if #s > R.NAME_LIMIT then s = s:sub(1, R.NAME_LIMIT) end return s end
 M.shortName = shortName
+--- `name`, or with a digit instead of its last character when taken[name] is set; nil when 2-9 are taken too.
+function M.freeName(name, taken)
+  if not taken[name] then return name end
+  for i = 2, 9 do
+    local n = name:sub(1, R.NAME_LIMIT - 1) .. i
+    if not taken[n] then return n end
+  end
+  return nil
+end
 
 -- ------------------------------------------------------------------ non-English clients
 -- The data (and so every macro) uses English spell names. On other locales /cast needs the client's own names: they come
@@ -283,6 +317,18 @@ function M.desired(m, L, opts)
         lineCtx = seqCtx(id), rebuild = rebuild }
     end
   end
+  -- an own macro with the player's own text (Edit text) is that text, also when none of its spells is learned yet
+  if opts.overrides then
+    local made = {}
+    for _, d in ipairs(out) do made[d.name] = true end
+    for i, c in ipairs(m.customSeq or {}) do
+      local key = "C" .. (c.slot or i)
+      local name = R.PREFIX .. " " .. key
+      if not made[name] and opts.overrides[name] and opts.overrides[name].text then
+        out[#out + 1] = { key = key, name = name, group = "custom", label = c.name, body = "" }
+      end
+    end
+  end
   for _, h in ipairs(M.squadKeys(m, opts)) do
     out[#out + 1] = { key = h.key, name = R.PREFIX .. " " .. h.key, group = "helper", label = h.label, body = h.body }
   end
@@ -292,20 +338,12 @@ function M.desired(m, L, opts)
   -- digit instead of its last character. Taken in the order of the extras list, so a name never changes by level.
   local taken = {}
   for _, d in ipairs(out) do taken[d.name] = true end
-  local function unique(name)
-    if not taken[name] then return name end
-    for i = 2, 9 do
-      local n = name:sub(1, R.NAME_LIMIT - 1) .. i
-      if not taken[n] then return n end
-    end
-    return nil
-  end
   -- A spell not learned yet (trainer, or a later level) still gets its macro: /cast does nothing until the spell is
   -- learned, then the same macro just works. pending = "trainer" or the unlock level.
   for _, id in ipairs(opts.extras or {}) do
     for _, s in ipairs(all) do
       if s.id == id and s.action ~= "passive" then
-        local name = unique(shortName(s.name)) -- reserved even when not learned yet, so it never moves
+        local name = M.freeName(shortName(s.name), taken) -- reserved even when not learned yet, so it never moves
         if name then
           taken[name] = true
           local pending = M.pendingOf(m, s, L, live)

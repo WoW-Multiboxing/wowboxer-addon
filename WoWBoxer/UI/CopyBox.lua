@@ -9,6 +9,10 @@ ns.CopyBox = CB
 
 local WIDTH, HEIGHT = 470, 330
 
+--- One log line per open and use (read_log.py shows them with the other own-macro steps).
+local function flow(step) if ns.Core and ns.Core.log then ns.Core.log("info", "own macro: " .. step) end end
+local function where(f, focus) return " (" .. tostring(f:GetFrameStrata()) .. ", cursor in the box: " .. (focus and "yes" or "NO") .. ")" end
+
 local function frame()
   if CB.frame then return CB.frame end
   local f = W.box(UIParent, 0.09, 0.07, 0.045, 0.98)
@@ -20,9 +24,9 @@ local function frame()
   f.title = W.text(f, "GameFontNormal", nil, W.GOLD)
   f.title:SetPoint("TOPLEFT", 12, -10)
   f.title:SetPoint("TOPRIGHT", -12, -10)
-  f.sel1 = W.button(f, "Select", 70, 20, function() f.e1:SetFocus(); f.e1:HighlightText() end, "Selects this text, so Ctrl+C copies it.")
+  f.sel1 = W.button(f, "Select", 70, 20, function() W.focusEdit(f.e1, true) end, "Selects this text, so Ctrl+C copies it.")
   f.sel1:SetPoint("TOPRIGHT", -12, -30)
-  f.sel2 = W.button(f, "Select", 70, 20, function() f.e2:SetFocus(); f.e2:HighlightText() end, "Selects this text, so Ctrl+C copies it.")
+  f.sel2 = W.button(f, "Select", 70, 20, function() W.focusEdit(f.e2, true) end, "Selects this text, so Ctrl+C copies it.")
   f.sel2:SetPoint("TOPRIGHT", -12, -162)
   f.l1 = W.text(f, "GameFontHighlightSmall", nil, W.MUTED)
   f.l1:SetPoint("TOPLEFT", 12, -30)
@@ -44,17 +48,23 @@ local function frame()
   if f.result.SetMaxLines then f.result:SetMaxLines(4) end
   f.close = W.button(f, "Close", 80, 22, function() f:Hide() end, "Closes this box. Nothing changes.")
   f.close:SetPoint("BOTTOMRIGHT", -10, 10)
-  f.use = W.button(f, "Use it", 80, 22, function() if f.parsed and f.onUse then local d = f.parsed; f:Hide(); f.onUse(d) end end,
+  f.use = W.button(f, "Use it", 80, 22, function() if f.parsed and f.onUse then local d = f.parsed; flow("paste: Use it, " .. #d.steps .. " step(s)"); f:Hide(); f.onUse(d) end end,
     "Puts the spells into the macro editor. Nothing is saved until you press Save macro.")
   f.use:SetPoint("RIGHT", f.close, "LEFT", -6, 0)
   -- copy mode: the text cannot be changed by typing
   local function keep(self, user) if user and f.mode == "copy" and self.fixed then self:SetText(self.fixed); self:HighlightText() end end
-  f.e1:SetScript("OnTextChanged", function(self, user) if f.mode == "paste" then if user then CB.parse(self:GetText()) end else keep(self, user) end end)
+  f.e1:SetScript("OnTextChanged", function(self, user) if f.mode == "paste" then
+    -- whatever put the text there (typing, Ctrl+V): only the empty box of a fresh Paste keeps the hint
+    local t = self:GetText() or ""
+    if user or t ~= "" then CB.parse(t) end
+  else keep(self, user) end
+  end)
   f.e2:SetScript("OnTextChanged", keep)
   f:Hide()
   _G.WoWBoxerCopyFrame = f
   table.insert(UISpecialFrames, "WoWBoxerCopyFrame")
   CB.frame = f
+  f.wbxKeep = true
   W.dialog(f, "WoWBoxerCopyFrame")
   return f
 end
@@ -75,7 +85,7 @@ function CB.ShowCopy(title, macroText, keyString)
   f.result:SetText("Select the text, then Ctrl+C. Nothing in the game changes.")
   f.sel1:Show(); f.use:Hide()
   f:Show()
-  f.e1:SetFocus(); f.e1:HighlightText()
+  W.focusEdit(f.e1, true, function(ok) flow("copy opened: " .. tostring(title) .. ", " .. #f.e1.fixed .. " characters" .. where(f, ok)) end)
   return f
 end
 
@@ -91,7 +101,7 @@ function CB.ShowPaste(onUse)
   f.result:SetText("|cffa89a7eOnly the spell names are used – WoWBoxer writes the macro itself.|r")
   f.use:Show(); f.use:SetEnabled(false)
   f:Show()
-  f.e1:SetFocus()
+  W.focusEdit(f.e1, false, function(ok) flow("paste opened" .. where(f, ok)) end)
   return f
 end
 

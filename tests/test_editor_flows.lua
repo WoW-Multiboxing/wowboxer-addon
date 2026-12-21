@@ -257,7 +257,8 @@ local r2b = KE.preview(me, old, 20)
 H.ok(not r2b.macro:find("Shoot, Shoot", 1, true) and r2b.macro:find("!Shoot", 1, true), "§2 a Shoot filler never reaches /castsequence")
 A.ef.save:Click()
 local savedSeq = me.customSeq[1]
-H.ok(savedSeq and savedSeq.wand == true and savedSeq.filler == "" and #savedSeq.steps == 2, "§2 saved: steps without Shoot, wand line on")
+H.ok(savedSeq and savedSeq.wand == nil and savedSeq.filler == "" and #savedSeq.steps == 2, "§2 saved: steps without Shoot, no second wand setting in the macro")
+H.eq(Core.cdb.keyLines and Core.cdb.keyLines["WBX C1"] and Core.cdb.keyLines["WBX C1"].wand, true, "§2 … the wand line is on in the one setting")
 me.lines = { wand = false } -- the wand switch off: this macro still shoots after its sequence
 H.ok(desired("WBX C1") and desired("WBX C1").body:find("!Shoot", 1, true), "§2 the wand line stays with the switch off")
 me.lines = nil
@@ -465,6 +466,145 @@ local recName = rec.cell.name
 A.openEditor(UI.panels.keys, recName, rec.cell.label)
 flip("recommended macro")
 A.closeEditor()
+
+-- ------------------------------------------------------------------ 21 Dec 2026: one wand setting, chips, text windows
+local function wandIcon(page, pred)
+  local b = cellIn(page, pred)
+  for _, lb in ipairs(b and b.lineBtns or {}) do if lb:IsShown() and lb.key == "wand" then return lb, b end end
+end
+local function hasWand(name) local d = desired(name); return d and d.body:find("!Shoot", 1, true) ~= nil or false end
+local function press(icon) icon:Click(); if UI.footer.save:IsShown() then UI.footer.save:Click() end end
+local function ownC1(c) return c.name == "WBX C1" end
+local names = function(s) return function(c) return c.kind == "spell" and c.spell.name == s end end
+fresh()
+Core.cdb.keyLines = nil
+A.openNew(P); KE.frame.choice.seq:Click()
+H.ok(KE.frame.wand:IsShown() and KE.frame.wand:GetChecked(), "wand: New macro, Sequence shows the tick, on by default")
+KE.addStep("Mind Blast"); KE.addStep("Smite")
+H.ok(KE.frame.wandChip:IsShown() and KE.frame.wandChip.x:IsShown(), "wand: the last chip is Shoot, with an x")
+KE.frame.draft.aim = "help"; KE.frame.draft.steps = { "Renew" }; KE.Refresh()
+H.ok(not KE.frame.wand:IsShown() and not KE.frame.wandChip:IsShown(), "wand: no tick and no chip in a friendly macro")
+KE.frame.draft.aim = "harm"; KE.frame.draft.steps = { "Mind Blast", "Smite" }
+for _, k in ipairs({ "priority", "single", "sequence" }) do KE.setKind(k); H.ok(KE.frame.wand:IsShown(), "wand: the tick for " .. k) end
+KE.frame.wand:Click()
+H.ok(not KE.frame.wandChip:IsShown() and not KE.frame.body._text:find("!Shoot", 1, true), "wand: unticked = the line and the chip go at once")
+A.ef.save:Click()
+H.eq(me.customSeq[1].wand, nil, "wand: nothing kept in the macro itself")
+H.ok(Core.cdb.keyLines["WBX C1"].wand == false and not hasWand("WBX C1"), "wand: saved off")
+local ic = wandIcon("keys", ownC1) or wandIcon("custom", ownC1)
+H.ok(ic and not ic.on, "wand: the My macros icon says off")
+press(ic)
+H.ok(hasWand("WBX C1"), "wand: the card's icon turns it on")
+A.openEditor(P, "WBX C1")
+H.ok(KE.frame.wand:GetChecked() and KE.frame.wandChip:IsShown(), "wand: the editor's tick is on now")
+KE.frame.wandChip.x:Click()
+H.ok(not KE.frame.wand:GetChecked() and A.unsaved(), "wand: the chip's x unticks it (unsaved)")
+KE.addStep("Shoot")
+H.ok(KE.frame.wand:GetChecked(), "wand: Add on Shoot ticks it again")
+KE.setWand(false)
+A.ef.save:Click()
+H.ok(not hasWand("WBX C1") and not Core.wandOn("WBX C1"), "wand: Save writes the same setting")
+
+-- All spells: the same icon and setting; a spell without a macro keeps the choice under its macro name
+local si, sb = wandIcon("spells", function(c) return c.kind == "spell" and c.name and c.name:find("^WBX K") end)
+if si then
+  local n, was = sb.cell.name, si.on
+  press(si)
+  H.eq(Core.wandOn(n), not was, "All spells: the icon turns the macro's wand line")
+  local kc = wandIcon("keys", function(c) return c.name == n end)
+  H.ok(kc and kc.on == not was, "All spells and My macros agree")
+end
+local free, fb = wandIcon("spells", function(c) return c.kind == "spell" and not c.name and not c.pending and c.lineD and #ns.Macros.linesOf(c.lineD) > 0 end)
+if H.ok(free ~= nil and free.on, "All spells: a spell without a macro shows the wand icon") then
+  local id, n = fb.cell.spell.id, fb.cell.lineD.name
+  press(free)
+  H.eq(Core.cdb.keyLines[n] and Core.cdb.keyLines[n].wand, false, "… the choice waits under " .. n)
+  Core.cdb.extras[#Core.cdb.extras + 1] = id
+  H.ok(desired(n) and not hasWand(n), "… and the macro is built with it later")
+  table.remove(Core.cdb.extras)
+end
+
+-- migration of c.wand: the same macros as before, then one setting
+fresh()
+local function cust(n, w, k) return { name = n, kind = k or "sequence", aim = "harm", steps = { "Mind Blast", "Smite" }, filler = "", fills = 1, reset = "combat", wand = w } end
+me.customSeq = ns.State.cleanCustom({ cust("Dot Wand", true), cust("AddonOne", nil), cust("Test", true), cust("Prio", nil, "priority") })
+Core.cdb.keyLines = { ["WBX C1"] = { wand = false }, ["WBX C2"] = { wand = false }, ["WBX Mind Blast"] = { wand = true } }
+H.eq(table.concat(Core.migrateWandLines(), ","), "WBX C1,WBX C3", "migration: the macros that had the wand forced on")
+H.ok(hasWand("WBX C1") and not hasWand("WBX C2") and hasWand("WBX C3") and hasWand("WBX C4"), "migration: each builds what it built")
+H.ok(me.customSeq[1].wand == nil and Core.cdb.keyLines["WBX Mind Blast"].wand == true, "migration: nothing else changes")
+H.eq(#Core.migrateWandLines(), 0, "migration: once")
+Core.cdb.keyLines = nil
+
+-- the strip: drag a step, x a step, x the filler
+fresh()
+A.openNew(P); KE.frame.choice.seq:Click()
+for _, n in ipairs({ "Shadow Word: Pain", "Mind Blast", "Smite" }) do KE.addStep(n) end
+KE.frame.draft.filler = "Mind Flay"; KE.Refresh()
+local st = KE.frame.strip
+local function steps() return table.concat(KE.frame.draft.steps, ",") end
+local function drag(i, gap)
+  local b, k = KE.frame.stepBtns[i], st:GetEffectiveScale()
+  b._scripts.OnDragStart(b)
+  if gap then W.cursorPos = { (st:GetLeft() + 5 + (gap - 1) * KE.frame.pitch) * k, (st:GetTop() - 17) * k } else W.cursorPos = { 1, 1 } end
+  b._scripts.OnDragStop(b)
+end
+drag(3, 1); H.eq(steps(), "Smite,Shadow Word: Pain,Mind Blast", "chips: drag the last step first")
+drag(1, 3); H.eq(steps(), "Shadow Word: Pain,Smite,Mind Blast", "chips: drop between two steps")
+drag(2, 2); H.eq(steps(), "Shadow Word: Pain,Smite,Mind Blast", "chips: dropped where it was")
+drag(1, nil); H.eq(steps(), "Smite,Mind Blast", "chips: dragged out = removed")
+KE.frame.stepBtns[1]:Click(); H.eq(steps(), "Smite,Mind Blast", "chips: a click removes nothing")
+KE.frame.stepBtns[1].x:Click(); H.eq(steps(), "Mind Blast", "chips: the x does")
+H.ok(KE.frame.fillChip:IsShown(), "chips: the filler has a chip")
+KE.frame.fillChip.x:Click(); H.ok(KE.frame.draft.filler == "" and not KE.frame.fillChip:IsShown(), "chips: its x takes the filler out")
+for _ = 1, 11 do KE.addStep("Smite") end
+KE.frame.draft.filler = "Mind Flay"; KE.Refresh()
+H.ok(KE.frame.wandChip:GetRight() <= st:GetRight(), "chips: 12 steps, filler and wand fit in the strip")
+
+-- Copy, Paste, Edit text: on top, take text
+local LV = { BACKGROUND = 1, LOW = 2, MEDIUM = 3, HIGH = 4, DIALOG = 5, FULLSCREEN = 6, FULLSCREEN_DIALOG = 7, TOOLTIP = 8 }
+local function onTop(f, eb, what)
+  H.ok(f:IsVisible() and LV[f:GetFrameStrata()] > LV[A.ef:GetFrameStrata()], what .. ": above the editor")
+  H.ok(eb:HasFocus() and eb._mouse and eb._scripts.OnMouseDown, what .. ": the cursor is in the box, a click puts it there")
+  W.focus = nil; eb._scripts.OnMouseDown(eb); H.ok(eb:HasFocus(), what .. ": click = cursor")
+  W.flush()
+  UI.Popup("a reminder", { { "OK", function() end } }); H.ok(f:IsVisible(), what .. ": a reminder does not close it"); UI.popup:Hide()
+end
+KE.frame.draft.steps = { "Mind Blast", "Smite" }; KE.frame.draft.filler = ""; KE.Refresh()
+KE.frame.copy:Click()
+local cb = ns.CopyBox.frame
+onTop(cb, cb.e1, "Copy")
+H.ok(cb.e1._selected and cb.e1:GetText():find("/castsequence", 1, true), "Copy: the text is selected")
+cb:Hide()
+KE.frame.paste:Click()
+onTop(cb, cb.e1, "Paste")
+cb.e1:SetText("/castsequence reset=combat Renew, Smite, Mind Blast\n/cast !Shoot"); cb.e1._scripts.OnTextChanged(cb.e1, false)
+H.ok(cb.use:IsEnabled(), "Paste: the text is read however it got there")
+cb.use:Click()
+H.eq(steps(), "Renew,Smite,Mind Blast", "Paste: Use it fills the steps")
+H.ok(KE.frame.draft.wand and not KE.frame.choice:IsShown(), "Paste: the wand line too")
+KE.frame.paste:Click(); A.closeEditor()
+cb.e1:SetText("/castsequence reset=combat Smite, Mind Blast"); cb.e1._scripts.OnTextChanged(cb.e1, true); cb.use:Click()
+H.ok(A.ef:IsShown() and steps() == "Smite,Mind Blast", "Paste: the editor was closed meanwhile = a new macro with the steps")
+A.ef.save:Click()
+Core.db.settings.advanced = true
+A.openEditor(P, "WBX C1")
+A.ef.text:Click()
+onTop(A.xf, A.xf.edit, "Edit text (just saved)")
+A.xf.edit:SetText("#showtooltip\n/cast Smite"); A.refreshText(); A.xf.save:Click()
+H.eq(desired("WBX C1").body, "#showtooltip\n/cast Smite", "Edit text: Save writes it")
+A.openEditor(P, "WBX C1"); KE.addStep("Holy Fire"); KE.addStep("Mind Blast"); A.ef.save:Click()
+H.ok(UI.popup:IsShown() and A.ef:IsShown(), "changed spells under an own text: asked")
+UI.popup.btns[1]:Click()
+H.ok(not Core.cdb.overrides["WBX C1"] and desired("WBX C1").body:find("/castsequence", 1, true), "… Use the spells: built from the spells again")
+me.customSeq = ns.State.cleanCustom({ { name = "Later", kind = "sequence", aim = "harm", steps = { "Vampiric Embrace" }, filler = "", fills = 1, reset = "combat" } })
+H.ok(A.openText(P, "WBX C1", "Later"), "Edit text opens for a macro whose spells are not learned yet")
+A.xf.edit:SetText("#showtooltip\n/cast Renew"); A.refreshText(); A.xf.save:Click()
+H.eq(desired("WBX C1") and desired("WBX C1").body, "#showtooltip\n/cast Renew", "… and its text is the macro")
+W.flush()
+local lg = {}
+for _, e in ipairs(Core.db.log) do lg[#lg + 1] = e.m end
+lg = table.concat(lg, "\n")
+for _, x in ipairs({ "copy opened", "paste opened", "paste: Use it", "pasted into", "edit text WBX C1", "edit text saved" }) do H.ok(lg:find("own macro: " .. x, 1, true), "log: " .. x) end
 
 H.eq(errors(), "", "no Lua errors in the log")
 os.exit(H.report("editor flows") and 0 or 1)

@@ -140,6 +140,8 @@ function Sh.decodeKey(str)
   if type(v) ~= "table" or v.f ~= Sh.KEY_FORMAT or type(v.key) ~= "table" then return nil, "Unknown macro format." end
   local c = S.cleanCustom({ v.key })[1]
   if not c then return nil, "The macro is empty." end
+  c.wand = nil
+  if type(v.key.wand) == "boolean" then c.wand = v.key.wand end -- the wand line on or off; nil = as this character's switch
   return c, (type(v.cls) == "string" and v.cls or nil)
 end
 
@@ -165,13 +167,15 @@ function Sh.parseMacro(text)
     if n == "" or #n > 40 or n:find("[%[%]/]") then return nil end
     return n
   end
-  local seqLine, casts, help, dropped = nil, {}, false, {}
+  local seqLine, casts, help, dropped, shoot = nil, {}, false, {}, false
   for line in (text:gsub("\r", "") .. "\n"):gmatch("([^\n]*)\n") do
     local rest = line:match("^%s*/castsequence%s+(.*)$")
     if rest then seqLine = seqLine or rest
     else
       local r2 = line:match("^%s*/cast%s+(.*)$")
-      if r2 then casts[#casts + 1] = r2
+      if r2 then
+        casts[#casts + 1] = r2
+        if r2:find("!%s*Shoot%s*$") then shoot = true end
       else
         -- other lines (/assist, /targetenemy, /startattack …) are not taken over: named in out.dropped, so the paste
         -- box can say so instead of dropping them silently (#help 10 Nov)
@@ -186,6 +190,7 @@ function Sh.parseMacro(text)
   end
   local out = { name = "Pasted macro", kind = "sequence", aim = "harm", steps = {}, filler = "", fills = 1, reset = "combat" }
   if seqLine then
+    if shoot then out.wand = true end -- "/cast !Shoot" under the sequence: the wand line
     local c, tail = conds(seqLine)
     help = c:find("help", 1, true) ~= nil and not c:find("harm", 1, true)
     local reset, list = tail:match("^reset=(%S+)%s+(.*)$")

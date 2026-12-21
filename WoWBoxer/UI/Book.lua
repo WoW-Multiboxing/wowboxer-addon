@@ -328,6 +328,14 @@ function Book.spellSections(ctx, q)
   local talents = ns.Kit.liveTalents(m)
   local byId = {}
   for _, s in ipairs(ns.Kit.spellsOf(m)) do byId[s.id] = s end
+  -- the extra lines on every learned spell: of its macro, or of the macro it would get (the choice waits under its name)
+  local names = M.spellNames(m, ctx.desired)
+  local keyLines = Core().cdb.keyLines
+  local function lineOf(s, d)
+    if d then return d end
+    local ok, x = pcall(M.spellLine, m, s, names[s.id], m.lines, keyLines)
+    return ok and x or nil
+  end
   local function cell(s, pending)
     local d = keyOf[s.id]
     local key = d and d.name
@@ -346,7 +354,7 @@ function Book.spellSections(ctx, q)
       sub = "|cffb7f07aNew at " .. ctx.level .. "|r" .. (sub ~= "" and (" · " .. sub) or "")
       word = "New at level " .. ctx.level .. " · " .. word
     end
-    return { kind = "spell", label = s.name, sub = sub, color = col, icon = s.icon, spell = s, name = key or false, st = { word = word, color = col },
+    return { kind = "spell", label = s.name, sub = sub, color = col, icon = s.icon, spell = s, name = key or false, st = { word = word, color = col }, lineD = lineOf(s, d),
       fromTalents = (s.fromTalents or talents.names[s.name]) and true or nil }
   end
   local lists = ns.Kit.kitLists(m)
@@ -676,7 +684,7 @@ function Book.copyKey(c)
   local _, m = Core().me()
   local i = c.name and tonumber(c.name:match("^WBX C(%d)$"))
   local own = i and m and ns.State.customAt(m.customSeq, i)
-  ns.CopyBox.ShowCopy("Copy \"" .. (c.label or "key") .. "\"", c.d.body, own and ns.Share.encodeKey(own, m.cls) or nil)
+  ns.CopyBox.ShowCopy("Copy \"" .. (c.label or "key") .. "\"", c.d.body, own and ns.KeyEditor.shareKey(m, own, c.name) or nil)
 end
 
 --- Tooltip of a book button: name, status word, one sentence, steps, macro text, how to use it.
@@ -687,7 +695,7 @@ local function cellTooltip(GT, c)
   if c.kind == "squadkey" then GT:AddLine(Book.helperShort(c.squadKey) .. " Tick the box to make this macro.", 1, 1, 1, true); return end
   local d = c.d
   if c.kind == "spell" and not d then
-    local mctx = ns.Kit.memberCtx(ns.Core.compute().member)
+    local mctx = c.lineD and c.lineD.lineCtx or ns.Kit.memberCtx(ns.Core.compute().member)
     local plain = ns.Engine.isPlain(c.spell, mctx)
     d = { group = "extra", label = c.spell.name, plain = plain or nil, body = plain and "" or ns.Engine.makeMacro(c.spell, mctx) }
   end
@@ -867,9 +875,11 @@ local function makeCell(p, parent, small)
       lb.mark:Hide()
       lb:SetScript("OnClick", function(self)
         local c = b.cell
-        if not (c and c.name and self.key) then return end
+        local d = c and (c.d or c.lineD)
+        if not (c and (c.name or d) and self.key) then return end
+        local name = c.name or d.name
         -- a draft until Save, like every setting (Draft.lua); the icon is marked as changed
-        ns.Draft.wrap(function() Core().toggleKeyLine(c.name, self.key) end)
+        ns.Draft.wrap(function() Core().toggleKeyLine(name, self.key, not c.name and d or nil) end)
         UI.Refresh()
       end)
       W.tooltip(lb, function(GT, self)
@@ -904,28 +914,36 @@ local function makeCell(p, parent, small)
   return b
 end
 
---- The extra-line icons of a My macros card (only the lines this macro really has, at most three).
+--- The extra-line icons of a My macros card or an All spells cell (only the lines this macro really has, at most three).
 Book.LINE_ICON = 13
 function Book.paintLines(p, b, c)
   if not b.lineBtns then return end
   local list = {}
-  if p.mode == "keys" and c.name and c.d and c.d.rebuild and not c.d.plain then
-    local ok, l = pcall(ns.Macros.linesOf, c.d, Core().cdb.keyLines)
+  local d = c.d or c.lineD
+  local name = c.name or (d and d.name)
+  if not c.pending and name and d and d.rebuild and not d.plain then
+    local ok, l = pcall(ns.Macros.linesOf, d, Core().cdb.keyLines)
     if ok then list = l end
   end
+  -- All spells: the long spell names need the width, so the icons stand under each other there
+  local column = p.mode == "spells" and #list > 1
+  local step = column and Book.LINE_ICON or Book.LINE_ICON + 2
   for i, lb in ipairs(b.lineBtns) do
+    lb:SetSize(step - (column and 1 or 2), step - (column and 1 or 2))
+    lb:ClearAllPoints()
+    lb:SetPoint("TOPRIGHT", b, "TOPRIGHT", -3 - (column and 0 or (i - 1) * step), (column and -1 or -3) - (column and (i - 1) * step or 0))
     local x = list[i]
     lb.key, lb.on = x and x.key or nil, x and x.on or false
     if x then
       W.setIcon(lb.tex, ns.Macros.LINE_BY[x.key].icon)
       if lb.tex.SetDesaturated then lb.tex:SetDesaturated(not x.on) end
       lb.tex:SetAlpha(x.on and 1 or 0.45)
-      lb.changed = ns.Draft and c.name and ns.Draft.keyChanged(c.name, x.key) or false
+      lb.changed = ns.Draft and ns.Draft.keyChanged(name, x.key) or false
       if lb.mark then lb.mark:SetShown(lb.changed and true or false) end
       lb:Show()
     else lb.changed = false; if lb.mark then lb.mark:Hide() end; lb:Hide() end
   end
-  local n = math.min(#list, #b.lineBtns)
+  local n = column and 1 or math.min(#list, #b.lineBtns)
   local S = b.iconSize or 35
   b.name:SetWidth(CELL_W - S - 13 - (n > 0 and (n * (Book.LINE_ICON + 2) + 2) or 0))
 end

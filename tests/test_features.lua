@@ -498,12 +498,14 @@ do
   W.env.GetCursorInfo = function() return W.cursor and W.cursor.kind or nil end
   H.eq(#f.draft.steps, 3, "dropped spell added")
   f.stepBtns[3]:Click()
-  H.eq(#f.draft.steps, 2, "click removes a step")
+  H.eq(#f.draft.steps, 3, "a click on a step does not remove it")
+  f.stepBtns[3].x:Click()
+  H.eq(#f.draft.steps, 2, "its x does")
   H.ok((f.body._text or ""):find("/castsequence", 1, true) ~= nil, "preview shows the castsequence")
   H.ok((f.body._text or ""):find("/petattack", 1, true) ~= nil, "warlock key sends the pet")
   H.ok(#(f.body._text or "") <= 255, "within 255 characters")
   pick("Conflagrate")
-  if f.draft.steps[3] == "Conflagrate" then H.ok((f.warnFull or ""):find("Immolate") ~= nil, "Conflagrate warning shown") ; f.stepBtns[3]:Click() end
+  if f.draft.steps[3] == "Conflagrate" then H.ok((f.warnFull or ""):find("Immolate") ~= nil, "Conflagrate warning shown") ; f.stepBtns[3].x:Click() end
   f.name:SetText("Dots"); f.name._scripts.OnTextChanged(f.name, true)
   ns.Advanced.ef.save:Click()
   local _, m = Core.me()

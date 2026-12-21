@@ -514,9 +514,28 @@ function W.editBox(parent, width, height)
   bg:SetPoint("TOPLEFT", sf, "TOPLEFT", -4, 4)
   bg:SetPoint("BOTTOMRIGHT", sf, "BOTTOMRIGHT", 4, -4)
   bg:SetFrameLevel(math.max(0, (sf:GetFrameLevel() or 1) - 1))
-  sf:EnableMouse(true)
-  sf:SetScript("OnMouseDown", function() eb:SetFocus() end)
+  -- a click anywhere in the box puts the cursor in it: on the text, under a short text and on the rim
+  local function focus() eb:SetFocus() end
+  for _, x in ipairs({ eb, sf, bg }) do
+    x:EnableMouse(true)
+    x:SetScript("OnMouseDown", focus)
+  end
   return eb, sf
+end
+--- Put the cursor in an edit box that was just shown (select = its text is selected, so Ctrl+C copies it), now and once
+--- more on the next frame: the click that opened the window can take the focus away again. after(hasFocus) (optional).
+function W.focusEdit(eb, select, after)
+  local function go()
+    eb:SetFocus()
+    if select then eb:HighlightText() elseif eb.SetCursorPosition then eb:SetCursorPosition(#(eb:GetText() or "")) end
+  end
+  go()
+  local function again()
+    if not eb:IsVisible() then return end
+    if not eb:HasFocus() then go() end
+    if after then after(eb:HasFocus() and true or false) end
+  end
+  if _G.C_Timer and _G.C_Timer.After then _G.C_Timer.After(0, again) else again() end
 end
 
 --- Spell-style icon. border=true adds the 1-unit black outline (§2 icons); with it the icon gets rounded corners
@@ -741,7 +760,12 @@ function W.dialog(f, name)
   if name then if not _G[name] then _G[name] = f end; special(name, true) end
   W.dialogs[#W.dialogs + 1] = f
   f:HookScript("OnShow", function(self)
-    for _, d in ipairs(W.dialogs) do if d ~= self and d:IsShown() then d:Hide() end end
+    -- a reminder or question that comes up by itself (wbxPassive) never closes a window with text in it (wbxKeep:
+    -- Copy, Paste, Edit text): what you were copying or typing stays
+    for _, d in ipairs(W.dialogs) do
+      if d ~= self and d:IsShown() and not (self.wbxPassive and d.wbxKeep) then d:Hide() end
+    end
+    self:SetFrameStrata("FULLSCREEN_DIALOG") -- again: SetParent gives a frame its parent's (lower) layer
     if self.Raise then self:Raise() end
     W.closeMenus()
     special(MAIN, false)

@@ -34,7 +34,9 @@ function KE.spellChoices(m, L)
 end
 
 --- The wand's Shoot (mage, priest, warlock): in a sequence it is never a step or the filler – a second press while the
---- wand shoots stops it (/castsequence can't use !Shoot) – so it becomes the wand line after the sequence (c.wand).
+--- wand shoots stops it (/castsequence can't use !Shoot) – so it becomes the wand line after the sequence.
+--- The wand line is one setting: cdb.keyLines[name].wand (Core.wandOn), the same one the wand icon on My macros and All
+--- spells turns. The draft holds it while the editor is open (draft.wand); Save writes it back (KE.commit).
 local WAND = "Shoot"
 function KE.isWand(name) return name == WAND end
 --- One set of the spells an own macro can take (the picker, Add, a drop from the spellbook and Paste use the same).
@@ -55,9 +57,9 @@ function KE.engineDraft(c)
   x.steps = {}
   for i, n in ipairs(c.steps or {}) do x.steps[i] = n end
   if c.kind == "single" then
-    x.kind, x.steps, x.filler, x.single, x.wand = "priority", { x.steps[1] }, "", true, nil
+    x.kind, x.steps, x.filler, x.single = "priority", { x.steps[1] }, "", true
   elseif c.kind == "priority" then
-    x.filler, x.wand = "", nil
+    x.filler = ""
     if #x.steps == 1 then x.single = false else x.single = nil end
   else
     x.single = nil
@@ -65,9 +67,38 @@ function KE.engineDraft(c)
     for _, n in ipairs(x.steps) do if KE.isWand(n) then x.wand = true else steps[#steps + 1] = n end end
     x.steps = steps
     if KE.isWand(x.filler) then x.filler, x.wand = "", true end
-    x.wand = x.wand and true or nil
   end
+  x.wandSet = nil
   return x
+end
+--- Does this draft have a wand line to turn on or off (a wand class, an enemy macro, Shoot not one of its spells)?
+--- A single spell needs its spell first.
+function KE.wandApplies(m, d)
+  if not d or (d.kind == "single" and #(d.steps or {}) == 0) then return false end
+  return ns.Kit.wandApplies(m, KE.engineDraft(d))
+end
+--- The wand line on or off in the open draft (the tick, the wand chip's x, Add on Shoot, the Macro editor's tick).
+function KE.setWand(on)
+  local d = KE.frame and KE.frame.draft
+  if not d then return end
+  d.wand, d.wandSet = on and true or false, true
+  KE.Refresh()
+end
+--- Sequence / Priority / Single spell. Shoot as a step of a Priority macro becomes the wand line in a sequence.
+function KE.setKind(kind)
+  local d = KE.frame.draft
+  d.kind = kind
+  if kind == "sequence" then
+    for i = #d.steps, 1, -1 do if KE.isWand(d.steps[i]) then table.remove(d.steps, i); d.wand, d.wandSet = true, true end end
+  end
+  KE.Refresh()
+end
+--- An own macro as it is shared (Copy…): with its wand line on or off, when it has one. on = the draft's own state.
+function KE.shareKey(m, c, name, on)
+  local x = KE.engineDraft(c)
+  if on == nil then on = Core().wandOn(name) end
+  if ns.Kit.wandApplies(m, x) then x.wand = on and true or false else x.wand = nil end
+  return ns.Share.encodeKey(x, m.cls)
 end
 --- Macro + warnings for the draft key (what the book will show after saving).
 --- per (optional): the Macro editor's extra-line ticks {key = on}; else this macro's saved choice (and the switches).
@@ -79,7 +110,13 @@ function KE.preview(m, c, L, per)
     local name = f and f.index and ("WBX C" .. f.index)
     per = name and cdb.keyLines and cdb.keyLines[name] or nil
   end
-  local ctx = ns.Kit.customCtx(c, ns.Kit.keyCtx(m, m.lines, per))
+  if c.wand ~= nil then -- the draft's own tick
+    local p = {}
+    for k, v in pairs(per or {}) do p[k] = v end
+    p.wand = c.wand
+    per = p
+  end
+  local ctx = ns.Kit.keyCtx(m, m.lines, per)
   local has = ns.Kit.seqHas(m, L, nil)
   local r = E().buildCustom(m.cls, c, ctx, has, { melee = ns.Kit.isMelee(m) })
   local sp = {}
@@ -136,6 +173,7 @@ function KE.save(m, c, slot)
   if #x.steps == 0 and (x.filler or "") == "" then
     return nil, (x.wand and "A sequence needs a spell besides Shoot (Shoot runs after it). Or make it a Priority macro." or "Add at least one spell.")
   end
+  x.wand = nil -- one setting: cdb.keyLines[name].wand
   local copy = {}
   for i, v in ipairs(list) do copy[i] = v end
   if slot then
@@ -206,7 +244,7 @@ function KE.Build(parent)
 
   local function cyc(width, values, key)
     return W.dropdown(f, { width = width, values = function() return values end, get = function() return f.draft and f.draft[key] end,
-      set = function(v) f.draft[key] = v; KE.Refresh() end })
+      set = function(v) if key == "kind" then KE.setKind(v) else f.draft[key] = v; KE.Refresh() end end })
   end
   f.kind = cyc(190, KINDS, "kind")
   f.kind:SetPoint("TOPLEFT", 10, -58)
@@ -241,7 +279,7 @@ function KE.Build(parent)
   ch.q:SetPoint("TOP", 0, -80)
   ch.q:SetText("What should the new macro do?")
   ch.q.wbxCopy = "hint"
-  local function choose(kind) f.draft.kind = kind; ch:Hide(); KE.Refresh() end
+  local function choose(kind) ch:Hide(); KE.setKind(kind) end
   ch.single = W.button(ch, "Single spell", 150, 34, function() choose("single") end, "One spell, cast on the target you choose (enemy, friend, yourself or a squad pet).")
   ch.single:SetPoint("TOPRIGHT", ch, "TOP", -8, -120)
   ch.seq = W.button(ch, "Sequence", 150, 34, function() choose("sequence") end, "Several spells: each press casts the next one (DoTs first, then a filler).")
@@ -255,14 +293,21 @@ function KE.Build(parent)
   W.ddTip(f.reset, "Starts over", "When the sequence starts again from the first step.")
   W.ddTip(f.fills, "Filler", "How many times the filler spell is cast between the other steps.")
 
-  -- steps strip: icons in order; click removes; drop a spell from the spellbook to add it
+  -- steps strip: the spells as chips in order, each with a small x; drag a chip to a new place, or out to remove it;
+  -- then the filler and the wand line as chips of their own (KE.layoutStrip)
   local sl = W.text(f, "GameFontNormalSmall", nil, W.GOLD)
   sl:SetPoint("TOPLEFT", 10, -112)
   sl:SetText("Steps")
   sl.wbxCopy = "label"
   local slHit = CreateFrame("Frame", nil, f)
   slHit:SetAllPoints(sl)
-  W.tip(slHit, "Steps", "The spells of this macro in order. Click a step to remove it; drop a spell from your spellbook here to add it.")
+  W.tip(slHit, "Steps", "The spells of this macro in order. Drag a step to a new place, or out of the strip to remove it (or click its x). Drop a spell from your spellbook here to add it. The filler and the wand come last.")
+  -- the wand line, one tick for every kind of enemy macro (mage, priest, warlock)
+  f.wand = W.check(f, "Wand: shoot your wand after", function(_, v) KE.setWand(v) end)
+  f.wand.wbxNoDraft = true -- part of the editor's own Save, not of the page's
+  f.wand:SetPoint("TOPLEFT", 124, -105)
+  f.wand:Hide()
+  W.tip(f.wand, "Wand", "Ends the macro with /cast !Shoot: when the spells can't be cast (no mana, cooldown, moving), the press shoots your wand. The same choice as the wand icon on My macros.")
   f.strip = W.box(f, 0.05, 0.04, 0.025, 0.95)
   f.strip:SetPoint("TOPLEFT", 10, -128)
   f.strip:SetSize(312, 34)
@@ -271,40 +316,78 @@ function KE.Build(parent)
     local name = spellFromCursor()
     if not name then return end
     ns.Bars.clearCursor("macro editor: spell dropped")
-    KE.addStep(name)
+    KE.addStep(name, KE.dropIndex())
   end
   f.strip:SetScript("OnReceiveDrag", drop)
   f.strip:SetScript("OnMouseUp", drop)
-  f.stepBtns = {}
-  for i = 1, MAX_STEPS do
+  --- One chip: an icon with a small x in its corner. onX = what the x does.
+  local function chip(onX, xTitle, xTip)
     local b = CreateFrame("Button", nil, f.strip)
-    b:SetSize(24, 24)
-    b:SetPoint("LEFT", 5 + (i - 1) * 25, 0)
     b.icon = W.icon(b, 22, true)
     b.icon:SetPoint("CENTER")
-    b:SetScript("OnClick", function(self)
-      if spellFromCursor() then drop(); return end -- a spell on the cursor: a click on a step adds it, never removes
-      table.remove(f.draft.steps, self.i); KE.Refresh()
-    end)
+    b:SetScript("OnClick", function() if spellFromCursor() then drop() end end) -- a spell on the cursor is added
     b:SetScript("OnReceiveDrag", drop)
-    W.tooltip(b, function(GT) GT:AddLine(f.draft.steps[b.i] or "", 1, 0.82, 0); GT:AddLine("Click to remove", 0.66, 0.6, 0.49) end)
+    b.count = W.text(b, "GameFontNormalSmall", 9, { 1, 1, 1 })
+    b.count:SetPoint("BOTTOMRIGHT", 0, 0)
+    b.count.wbxCopy = "data"
+    local x = CreateFrame("Button", nil, b)
+    x:SetSize(11, 11)
+    x:SetPoint("TOPRIGHT", 2, 3)
+    x.bg = x:CreateTexture(nil, "BACKGROUND")
+    x.bg:SetAllPoints()
+    x.bg:SetColorTexture(0.45, 0.07, 0.05, 0.95)
+    x.t = W.text(x, "GameFontNormalSmall", 9, { 1, 1, 1 }, "CENTER")
+    x.t:SetPoint("CENTER", 0, 0)
+    x.t:SetText("x")
+    x.t.wbxCopy = "data"
+    x:SetScript("OnClick", onX)
+    W.tip(x, xTitle, xTip)
+    b.x = x
+    b:Hide()
+    return b
+  end
+  f.stepBtns = {}
+  for i = 1, MAX_STEPS do
+    local b
+    b = chip(function() KE.removeStep(b.i) end, "Remove", "Takes this step out of the macro.")
+    b.i = i
+    b:RegisterForDrag("LeftButton")
+    b:SetScript("OnDragStart", function(self) KE.drag = self.i; self:SetAlpha(0.4); f.mark:Show() end)
+    b:SetScript("OnDragStop", function(self) self:SetAlpha(1); f.mark:Hide(); KE.dropStep() end)
+    W.tooltip(b, function(GT)
+      GT:AddLine(f.draft and f.draft.steps[b.i] or "", 1, 0.82, 0)
+      GT:AddLine("Drag to move it, drag it out to remove it", 0.66, 0.6, 0.49)
+    end)
     f.stepBtns[i] = b
   end
+  f.fillChip = chip(function() f.draft.filler = ""; KE.Refresh() end, "No filler", "Takes the filler out of the sequence.")
+  W.tooltip(f.fillChip, function(GT)
+    GT:AddLine("Filler: " .. (f.draft and f.draft.filler or ""), 1, 0.82, 0)
+    GT:AddLine("Cast between the other steps. How often: Filler × N.", 0.66, 0.6, 0.49, true)
+  end)
+  f.wandChip = chip(function() KE.setWand(false) end, "Wand off", "Takes the wand line out of this macro (the same as the Wand tick).")
+  W.setIcon(f.wandChip.icon, "INV_Wand_01")
+  W.tip(f.wandChip, "then Shoot (wand)", "The last line of the macro: when the spells can't be cast, the press shoots your wand.")
+  -- where a dragged step lands: a gold line between two chips
+  f.mark = CreateFrame("Frame", nil, f.strip)
+  f.mark:SetSize(2, 28)
+  f.mark.t = f.mark:CreateTexture(nil, "OVERLAY")
+  f.mark.t:SetAllPoints()
+  f.mark.t:SetColorTexture(1, 0.82, 0, 1)
+  f.mark:SetScript("OnUpdate", function(self)
+    local at = KE.dropIndex()
+    self.t:SetShown(at ~= nil)
+    if at then self:ClearAllPoints(); self:SetPoint("LEFT", 4 + (at - 1) * (f.pitch or 25), 0) end
+  end)
+  f.mark:Hide()
   f.fillerText = W.line(f, "GameFontHighlightSmall", nil, W.TEXT)
   f.fillerText:SetPoint("TOPLEFT", f.strip, "BOTTOMLEFT", 0, -6)
   f.fillerText:SetWidth(312)
   f.fillerText.wbxCopy = "hint"
-  local fHit = CreateFrame("Button", nil, f)
+  local fHit = CreateFrame("Frame", nil, f)
   fHit:SetAllPoints(f.fillerText)
-  fHit:SetScript("OnClick", function()
-    local d = f.draft
-    if not (d and d.kind == "sequence") then return end
-    if d.wand then d.wand = nil elseif d.filler ~= "" then d.filler = "" else return end
-    KE.Refresh()
-  end)
-  f.fillerHit = fHit
   W.tip(fHit, "Filler", "A sequence macro can repeat one spell between the other steps. Pick it with Filler in the spell list; set how often with Filler × N. " ..
-    "Shoot (wand) is never the filler: Add it and it runs after the sequence. Click here to take the wand line, then the filler, out.")
+    "Shoot (wand) is never a step or the filler of a sequence: tick Wand and it runs after it. The x on a chip takes it out.")
 
   -- spell picker (right)
   local pl = W.text(f, "GameFontNormal", nil, W.GOLD)
@@ -320,7 +403,8 @@ function KE.Build(parent)
     r.icon = W.icon(r, 18)
     r.icon:SetPoint("LEFT", 2, 0)
     r.fill = W.button(r, "Filler", 48, 18, function()
-      if KE.isWand(r.spell.name) then f.draft.wand = true else f.draft.filler = r.spell.name end
+      if KE.isWand(r.spell.name) then KE.setWand(true); return end
+      f.draft.filler = r.spell.name
       KE.Refresh()
     end,
       "Makes this spell the filler: it is cast between the steps (sequence macros only).")
@@ -407,8 +491,13 @@ function KE.Build(parent)
   f.copy = W.button(f, "Copy…", 70, 24, function()
     local _, m = Core().me()
     if not (m and f.draft) then return end
-    local r = KE.preview(m, f.draft, ns.Compat.playerLevel())
-    ns.CopyBox.ShowCopy("Copy \"" .. (f.draft.name or "My macro") .. "\"", r.macro, ns.Share.encodeKey(KE.engineDraft(f.draft), m.cls))
+    -- the text the editor shows (with its targeting and extra lines); a frozen macro: the player's own text
+    local A = ns.Advanced
+    local ov = f.index and Core().cdb.overrides["WBX C" .. f.index]
+    local text = ov and ov.text and not KE.dirty() and ov.text or nil
+    if not text and A.ef and A.ef:IsShown() and A.ef.own then A.refreshEditor(); text = A.ef.body end
+    if not text or text == "" then text = KE.preview(m, f.draft, ns.Compat.playerLevel()).macro end
+    ns.CopyBox.ShowCopy("Copy \"" .. (f.draft.name or "My macro") .. "\"", text, KE.shareKey(m, f.draft, nil, f.draft.wand))
   end, "Shows the macro text and a WoWBoxer macro, ready to copy and give to others.")
   f.copy:SetPoint("TOPRIGHT", pv, "BOTTOMRIGHT", 0, -4)
   f.paste:ClearAllPoints(); f.paste:SetPoint("RIGHT", f.copy, "LEFT", -6, 0)
@@ -424,7 +513,14 @@ end
 function KE.usePasted(d)
   local f = KE.frame
   local _, m = Core().me()
-  if not (f and f.draft and m) then return end
+  if not m then return end
+  if not (f and f.draft) then -- the editor was closed while the paste box was open: the spells go into a new macro
+    UI.Open("custom")
+    ns.Advanced.openNew(UI.panels.custom)
+    f = KE.frame
+    if not (f and f.draft) then return end
+  end
+  f.choice:Hide()
   local known = KE.choiceSet(m)
   local steps, dropped = {}, {}
   for _, n in ipairs(d.steps or {}) do if known[n] and #steps < MAX_STEPS then steps[#steps + 1] = n else dropped[#dropped + 1] = n end end
@@ -434,22 +530,60 @@ function KE.usePasted(d)
   local kind = d.kind
   if kind == "priority" and #steps == 1 and d.single ~= false then kind = "single" end
   x.kind, x.aim, x.steps, x.filler, x.fills, x.reset = kind, d.aim, steps, filler, d.fills or 1, d.reset or "combat"
-  x.wand = (d.wand == true and known[WAND]) and true or nil
+  if type(d.wand) == "boolean" then x.wand, x.wandSet = d.wand, true end -- else the tick stays as it is
   if kind == "sequence" then -- Shoot in a pasted sequence: the wand line, never a step or the filler
     local keep = {}
-    for _, n in ipairs(x.steps) do if KE.isWand(n) then x.wand = true else keep[#keep + 1] = n end end
+    for _, n in ipairs(x.steps) do if KE.isWand(n) then x.wand, x.wandSet = true, true else keep[#keep + 1] = n end end
     x.steps = keep
-    if KE.isWand(x.filler) then x.filler, x.wand = "", true end
+    if KE.isWand(x.filler) then x.filler, x.wand, x.wandSet = "", true, true end
   end
   if d.name and d.name ~= "" and d.name ~= "Pasted macro" then x.name = d.name; f.name:SetText(d.name) end
   if #dropped > 0 then Core().print("|cfff0b43cLeft out (not a " .. (ns.Data.classes[m.cls] and ns.Data.classes[m.cls].n or m.cls) .. " spell):|r " .. table.concat(dropped, ", ")) end
   local note = ns.CopyBox and ns.CopyBox.droppedNote and ns.CopyBox.droppedNote(d)
   if note then Core().print("|cfff0b43c" .. note .. "|r") end
-  Core().log("info", "pasted macro: " .. #steps .. " steps")
+  ns.Advanced.flow("pasted into " .. (f.index and ("C" .. f.index) or "a new macro") .. ": " .. #x.steps .. " step(s), " .. #dropped .. " left out")
   KE.Refresh()
 end
 
-function KE.addStep(name)
+--- Where the cursor is over the strip: the place 1..#steps+1 a step dropped now would get, nil outside the strip.
+function KE.dropIndex()
+  local f = KE.frame
+  if not (f and f.draft and _G.GetCursorPosition) then return nil end
+  local x, y = _G.GetCursorPosition()
+  local k = f.strip:GetEffectiveScale() or 1
+  x, y = x / k, y / k
+  local l, r, top, bottom = f.strip:GetLeft(), f.strip:GetRight(), f.strip:GetTop(), f.strip:GetBottom()
+  local slack = 6 -- a little beside the strip still counts: only a clear drag out removes
+  if not (l and r and top and bottom) or x < l - slack or x > r + slack or y > top + slack or y < bottom - slack then return nil end
+  local at = math.floor((x - l - 5) / (f.pitch or 25) + 0.5) + 1
+  return math.max(1, math.min((f.shownSteps or 0) + 1, at))
+end
+--- Take step i out. Shoot as a step (Priority): the wand is off then, no wand line comes in its place.
+function KE.removeStep(i)
+  local d = KE.frame and KE.frame.draft
+  if not (d and d.steps[i]) then return end
+  if KE.isWand(table.remove(d.steps, i)) then d.wand, d.wandSet = false, true end
+  KE.Refresh()
+end
+--- Move step i to the gap `at` (1 = before the first, #steps+1 = after the last).
+function KE.moveStep(i, at)
+  local d = KE.frame and KE.frame.draft
+  if not (d and d.steps[i]) then return end
+  if at > i then at = at - 1 end
+  if at ~= i then table.insert(d.steps, math.max(1, math.min(#d.steps, at)), table.remove(d.steps, i)) end
+  KE.Refresh()
+end
+--- A dragged step is let go: between two steps = there, outside the strip = removed.
+function KE.dropStep()
+  local i = KE.drag
+  KE.drag = nil
+  if not i then return end
+  local at = KE.dropIndex()
+  if at then KE.moveStep(i, at) else KE.removeStep(i) end
+end
+
+--- Add a spell as a step: last, or at place `at`.
+function KE.addStep(name, at)
   local f = KE.frame
   if not f or not f.draft then return end
   local _, m = Core().me()
@@ -458,10 +592,10 @@ function KE.addStep(name)
     Core().print("|cffff8a80" .. tostring(name) .. " can't go into a macro: not one of your spells at this level.|r"); return false
   end
   local d = f.draft
-  if d.kind == "sequence" and KE.isWand(name) then d.wand = true; KE.Refresh(); return true end -- the wand line
+  if d.kind == "sequence" and KE.isWand(name) then KE.setWand(true); return true end -- the wand line
   if d.kind == "single" then d.steps[1] = name; KE.Refresh(); return true end -- the other steps stay for Sequence
   if #d.steps >= MAX_STEPS then Core().print("A macro holds at most " .. MAX_STEPS .. " steps."); return false end
-  d.steps[#d.steps + 1] = name
+  table.insert(d.steps, math.min(#d.steps + 1, at or (#d.steps + 1)), name)
   KE.Refresh()
   return true
 end
@@ -508,7 +642,7 @@ function KE.Open(parent, slot)
   local index = f.index
   f.draft = { id = src and src.id or nil, name = src and src.name or "My macro", kind = src and KE.kindOf(src) or "sequence",
     aim = src and src.aim or "harm", steps = {}, filler = src and src.filler or "", fills = src and src.fills or 2,
-    reset = src and src.reset or "combat", wand = src and src.wand or nil }
+    reset = src and src.reset or "combat", wand = Core().wandOn(index and ("WBX C" .. index) or nil) and true or false }
   for i, s in ipairs(src and src.steps or {}) do f.draft.steps[i] = s end
   f.draft.preset = index and src and KE.presetOf(index, src.aim) or "enemy"
   f.choice:SetShown(f.index == nil) -- a new macro starts with the choice
@@ -535,6 +669,12 @@ function KE.commit()
   if not idx then return nil, err end
   KE.applyPreset(idx, f.draft.preset)
   f.index = idx
+  -- the wand tick becomes this macro's own choice when it was clicked, or when it is not what the macro has now
+  local name, x = "WBX C" .. idx, KE.engineDraft(f.draft)
+  if ns.Kit.wandApplies(m, x) and (f.draft.wandSet or x.wand ~= Core().wandOn(name)) then
+    Core().setKeyLine(name, "wand", x.wand)
+    if ns.Draft then ns.Draft.forgetKey(name) end -- saved here: not part of the page's draft
+  end
   Core().log("info", "own macro: C" .. idx .. " saved as " .. tostring((ns.State.customAt(m.customSeq, idx) or {}).name) .. " (" .. tostring((ns.State.customAt(m.customSeq, idx) or {}).kind) .. ")")
   return idx
 end
@@ -543,7 +683,7 @@ function KE.IsOpen() return KE.frame ~= nil and KE.frame:IsShown() end
 function KE.sig(d)
   if not d then return "" end
   return table.concat({ tostring(d.name), tostring(d.kind), tostring(d.aim), tostring(d.filler), tostring(d.fills), tostring(d.reset),
-    tostring(d.preset), tostring(d.wand and true or nil), table.concat(d.steps or {}, ";") }, "|")
+    tostring(d.preset), tostring(d.wand and true or false), table.concat(d.steps or {}, ";") }, "|")
 end
 --- Can this draft be saved (at least one spell besides the wand line)?
 function KE.canSave(d)
@@ -568,42 +708,64 @@ function KE.Refresh()
   for _, s in ipairs(ns.Kit.customSpellsOf(m)) do byName[s.name] = byName[s.name] or s end
   -- Single spell shows (and saves) the first step only; the other steps stay in the draft for Sequence / Priority
   local shownSteps = d.kind == "single" and math.min(1, #d.steps) or #d.steps
-  for i, b in ipairs(f.stepBtns) do
-    local n = i <= shownSteps and d.steps[i] or nil
-    b.i = i
-    if n then W.setIcon(b.icon, byName[n] and byName[n].icon or nil); b:Show() else b:Hide() end
+  local wandCan = KE.wandApplies(m, d)
+  local wandOn = wandCan and d.wand or false
+  f.wand:SetShown(wandCan)
+  f.wand:SetChecked(d.wand and true or false)
+  -- the chips: steps, filler, wand; closer together when there are many
+  local fillOn = seq and d.filler ~= ""
+  local n = shownSteps + (fillOn and 1 or 0) + (wandOn and 1 or 0)
+  local pitch = math.min(26, math.floor(304 / math.max(1, n)))
+  f.pitch, f.shownSteps = pitch, shownSteps
+  local at = 0
+  local function put(b, icon)
+    b:SetSize(pitch - 2, pitch - 2)
+    b.icon:SetSize(pitch - 4, pitch - 4)
+    b:ClearAllPoints()
+    b:SetPoint("LEFT", 5 + at * pitch, 0)
+    if icon then W.setIcon(b.icon, icon) end
+    at = at + 1
+    b:Show()
   end
+  for i, b in ipairs(f.stepBtns) do
+    local s = i <= shownSteps and d.steps[i] or nil
+    if s then put(b, byName[s] and byName[s].icon or "INV_Misc_QuestionMark") else b:Hide() end
+  end
+  if fillOn then put(f.fillChip, byName[d.filler] and byName[d.filler].icon or "INV_Misc_QuestionMark"); f.fillChip.count:SetText("×" .. d.fills) else f.fillChip:Hide() end
+  if wandOn then put(f.wandChip) else f.wandChip:Hide() end
+  -- the macro as it is now: the wand line is the first thing left out when it gets too long
+  local r, warn = KE.preview(m, d, L)
+  local wandIn = wandOn and (r.kind == "empty" or r.macro:find("!Shoot", 1, true) ~= nil)
   local ft
   if seq then
     ft = (d.filler ~= "" and ("Filler: |cffffd100" .. d.filler .. "|r ×" .. d.fills)) or "|cff9d9d9dNo filler|r"
-    if d.wand then ft = ft .. " · then |cffffd100Shoot|r (wand)" end
   elseif d.kind == "single" then
     ft = #d.steps > 1 and "|cfff0b43cSingle uses the first spell|r (Sequence keeps the others)" or "One spell"
   else ft = "Top spell first" end
+  if wandOn then ft = ft .. (wandIn and " · then |cffffd100Shoot|r (wand)" or " · |cfff0b43cno room for Shoot (wand)|r") end
   f.fillerText:SetText(ft)
   -- picker
   f.pickPool:reset()
   local inKey = {}
-  for i, n in ipairs(d.steps) do if i <= shownSteps then inKey[n] = true end end
+  for i, s in ipairs(d.steps) do if i <= shownSteps then inKey[s] = true end end
   if seq and d.filler ~= "" then inKey[d.filler] = true end -- Priority / Single have no filler: no gold tick for it
-  if seq and d.wand then inKey[WAND] = true end
+  if wandOn then inKey[WAND] = true end
   local y = 0
   for _, s in ipairs(KE.spellChoices(m, L)) do
-    local r = f.pickPool:get()
-    r.spell, r.inKey = s, inKey[s.name] or false
-    r:SetPoint("TOPLEFT", 0, -y)
+    local row = f.pickPool:get()
+    row.spell, row.inKey = s, inKey[s.name] or false
+    row:SetPoint("TOPLEFT", 0, -y)
     y = y + 23
-    W.setIcon(r.icon, s.icon)
-    r.name:SetText(s.name)
-    local c = r.inKey and W.GOLD or W.TEXT
-    r.name:SetTextColor(c[1], c[2], c[3])
-    r.check:SetShown(r.inKey)
-    r.fill:SetShown(seq and not KE.isWand(s.name)) -- Shoot is never the filler (it would stop the wand)
+    W.setIcon(row.icon, s.icon)
+    row.name:SetText(s.name)
+    local c = row.inKey and W.GOLD or W.TEXT
+    row.name:SetTextColor(c[1], c[2], c[3])
+    row.check:SetShown(row.inKey)
+    row.fill:SetShown(seq and not KE.isWand(s.name)) -- Shoot is never the filler (it would stop the wand)
   end
   f.pick:SetHeight(math.max(y, 10))
   W.tidyScroll(f.pickSf, y)
   -- preview
-  local r, warn = KE.preview(m, d, L)
   if r.kind == "empty" then f.body:SetText("|cff9d9d9dAdd spells|r"); f.info:SetText(""); f.infoTip = nil
   else
     f.body:SetText(W.wrapMacro(r.macro, f.bodyW, 10))

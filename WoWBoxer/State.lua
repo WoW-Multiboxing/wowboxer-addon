@@ -86,7 +86,8 @@ function S.cleanCustom(list)
       if sl and sl == floor(sl) and sl >= 1 and sl <= S.CUSTOM_MAX then x.slot = sl end
       -- a one-step Priority made as "Single spell" (true) or as "Priority" (false); nil = saved before 1.3.0
       if x.kind == "priority" and #steps == 1 and type(c.single) == "boolean" then x.single = c.single end
-      -- a sequence whose wand runs after it (/cast !Shoot line), whatever the wand switch says
+      -- saved before 21 Dec 2026: "the wand line is on". Core.migrateWandLines moves it to the character's one setting
+      -- (cdb.keyLines) at login; it stays here for members that are other characters until they log in
       if c.wand == true then x.wand = true end
       out[#out + 1] = x
     end

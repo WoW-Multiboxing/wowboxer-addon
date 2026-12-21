@@ -326,15 +326,21 @@ function K.seqHas(m, L, live)
   end
 end
 
---- An own sequence with c.wand: the wand line after the sequence is always there (Shoot is never a step or filler of a
---- /castsequence: a second press would stop the wand). Other macros: ctx as it is.
-function K.customCtx(c, ctx)
-  if not (c and c.wand and c.kind == "sequence" and ctx and ctx.wand) then return ctx end
-  local x = {}
-  for k, v in pairs(ctx) do x[k] = v end
-  x.no = {}
-  for k, v in pairs(ctx.no or {}) do if k ~= "wand" then x.no[k] = v end end
-  return x
+--- Can own macro c of member m end with the wand line (/cast !Shoot)? A mage, priest or warlock, an enemy macro, and
+--- Shoot is not already one of its spells. A macro without spells yet: as its aim says. Whether the line is ON is one
+--- setting for every macro: cdb.keyLines[name].wand, else the character's switch (K.keyCtx).
+function K.wandApplies(m, c)
+  if not (m and c and E.WAND_CLASSES[m.cls]) then return false end
+  local want, spells = {}, {}
+  for _, n in ipairs(c.steps or {}) do want[n] = true end
+  if c.kind == "sequence" and c.filler and c.filler ~= "" then want[c.filler] = true end
+  for _, s in ipairs(K.customSpellsOf(m)) do
+    if want[s.name] then
+      if s.action == "wand" then return false end
+      spells[#spells + 1] = s
+    end
+  end
+  return E.keyAim(spells, c.aim) == "harm"
 end
 
 --- ctxFor(id) (optional): the context of one key ("dps", "heal", "c<id>") with its own extra-line choices.
@@ -346,7 +352,7 @@ function K.seqOf(m, L, live, ctxFor, only)
   for _, c in ipairs(m.customSeq or {}) do
     local id = "c" .. tostring(c.id)
     if not only or only == id then
-      local r = E.buildCustom(m.cls, c, K.customCtx(c, ctxFor and ctxFor(id) or K.memberCtx(m)), has, { melee = K.isMelee(m) })
+      local r = E.buildCustom(m.cls, c, ctxFor and ctxFor(id) or K.memberCtx(m), has, { melee = K.isMelee(m) })
       if r.kind ~= "empty" then gen[#gen + 1] = r end
     end
   end

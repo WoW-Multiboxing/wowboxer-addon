@@ -179,6 +179,7 @@ function Mock.new(H, opts)
     W.frames[#W.frames + 1] = f
     if name then env[name] = f end
     if parent and parent._children then parent._children[#parent._children + 1] = f end
+    if kind == "ScrollFrame" then for _, n in ipairs({ "SetText", "GetText", "SetMaxLetters", "SetFocus", "HighlightText" }) do rawset(f, n, false) end end -- an EditBox method on one is an error in the game
     return f
   end
   local methods = {}
@@ -230,7 +231,9 @@ function Mock.new(H, opts)
   function methods:SetNormalFontObject(o) self._fontObject = o end
   function methods:GetName() return self._name end
   function methods:GetParent() return self._parent end
-  function methods:SetParent(p) self._parent = p end
+  -- like the client: a new parent gives the frame its parent's strata again
+  function methods:SetParent(p) self._parent = p; if self._strata and p and p.GetFrameStrata then self._strata = p:GetFrameStrata() end end
+  function methods:EnableMouse(on) self._mouse = on and true or false end
   function methods:SetWidth(w) self._w = w; self._wSet = true end
   function methods:SetHeight(h) self._h = h; self._hSet = true end
   function methods:SetSize(w, h) self._w, self._h = w, h; self._wSet, self._hSet = true, true end
@@ -440,7 +443,10 @@ function Mock.new(H, opts)
     if self._scripts.OnClick then self._scripts.OnClick(self, button or "LeftButton") end
   end
   function methods:GetFontString() self._fs = self._fs or newFrame("FontString", nil, self); return self._fs end
-  function methods:HasFocus() return false end
+  function methods:SetFocus() W.focus = self end
+  function methods:ClearFocus() if W.focus == self then W.focus = nil end end
+  function methods:HasFocus() return W.focus == self and self:IsVisible() end
+  function methods:HighlightText() self._selected = true end
   function methods:GetObjectType() return self._kind end
   function methods:GetCursorPosition() return 0 end
   function methods:SetWordWrap(v) self._wrap = v and true or false end

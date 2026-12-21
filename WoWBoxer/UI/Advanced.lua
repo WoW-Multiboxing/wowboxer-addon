@@ -381,6 +381,7 @@ local function editorFrame(parent)
     local c = W.check(f, "", function(self, v)
       if not self.key then return end
       f.lines[self.key] = v and true or false
+      if f.own and self.key == "wand" then ns.KeyEditor.setWand(v); return end -- the same tick as on the Spells tab
       f.touched = true
       A.refreshEditor()
     end)
@@ -431,7 +432,8 @@ local function editorFrame(parent)
   -- the one it was first built on (Retik, #help 10 Nov: "Edit text" closed the editor and opened nothing)
   f.text = W.button(f, "Edit text", 80, 24, function()
     local n, l, body, p = f.name, f.label, f.body or f.base, f:GetParent() or parent
-    if A.openText(p, n, l, body) then f:Hide() end
+    -- unsaved spells or targeting: Save or Discard first, so the text is the macro you just made
+    A.guard(function() if A.openText(p, n, l, body) then f:Hide() end end, "Unsaved changes. Save them before you edit the text?")
   end,
     "The last resort: write the macro text yourself (checked live). The macro is then frozen on level-ups.")
   f.text:SetPoint("LEFT", f.back, "RIGHT", 6, 0)
@@ -723,6 +725,9 @@ function A.refreshEditor()
   local f = A.ef
   if not (f and f:IsShown()) then return end
   f.back:SetShown(f.name ~= nil); f.text:SetShown(f.name ~= nil and A.on())
+  if f.own and ns.KeyEditor.frame and ns.KeyEditor.frame.draft then -- one wand setting: the draft's tick
+    for _, x in ipairs(f.lineList or {}) do if x.key == "wand" then f.lines.wand = ns.KeyEditor.frame.draft.wand and true or false end end
+  end
   if f.own or (f.lines and next(f.lines)) then
     f.base = baseOf(f)
     f.help = f.base:find("help", 1, true) and true or (f.base:find("harm", 1, true) and false or nil)
@@ -842,7 +847,8 @@ end
 --- The editor's extra-line ticks that changed become this macro's own choice.
 function A.saveLines(f)
   for k, on in pairs(f.lines or {}) do
-    if f.linesOrig[k] ~= on then Core().setKeyLine(f.name, k, on) end
+    -- an own macro's wand line is saved with its spells (KE.commit)
+    if f.linesOrig[k] ~= on and not (f.own and k == "wand") then Core().setKeyLine(f.name, k, on) end
     if ns.Draft then ns.Draft.forgetKey(f.name) end -- the editor's own Save keeps it: not part of the draft
   end
 end
@@ -851,6 +857,16 @@ end
 function A.saveEditor()
   local f = A.ef
   if not f then return false end
+  -- the player's own text (Edit text) is the macro: new spells would change nothing, so ask which one it is
+  local ov = f.own and f.name and Core().cdb.overrides[f.name]
+  if ov and ov.text and ns.KeyEditor.dirty() and not f.textAsked then
+    A.flow("save " .. f.name .. ": it has its own text, asked")
+    UI.Popup("This macro has your own text (Edit text), so changed spells do nothing until the text goes.", {
+      { "Use the spells", function() f.textAsked = true; Core().cdb.overrides[f.name] = nil; A.saveEditor(); f.textAsked = nil end, "Removes your text: the macro is built from the spells again." },
+      { "Keep my text", function() f.textAsked = true; A.saveEditor(); f.textAsked = nil end, "Saves the spells, but the macro stays your own text." },
+      { "Keep editing", function() end, "Back to the Macro editor." } })
+    return false
+  end
   if f.own then
     local idx, err = ns.KeyEditor.commit()
     if not idx then Core().print("|cffff8a80" .. tostring(err) .. "|r"); A.flow("save failed: " .. tostring(err)); return false end
@@ -880,7 +896,7 @@ local function textFrame(parent)
   f.title = W.text(f, "GameFontNormal", nil, W.GOLD)
   f.title:SetPoint("TOPLEFT", 14, -12)
   f.title.wbxCopy = "data"
-  local sf, eb = W.editBox(f, 520, 150)
+  local eb, sf = W.editBox(f, 520, 150)
   sf:SetPoint("TOPLEFT", 16, -36)
   f.sf, f.edit = sf, eb
   eb:SetMaxLetters(400)
@@ -896,7 +912,10 @@ local function textFrame(parent)
   f.note.wbxCopy = "sentence"
   f.save = W.button(f, "Save", 70, 24, function()
     local ok = O().checkText(f.name, f.edit:GetText())
-    if ok then Core().setOverride(f.name, { text = f.edit:GetText() }); f:Hide() end
+    if ok then
+      A.flow("edit text saved " .. f.name .. ", " .. #f.edit:GetText() .. " characters")
+      Core().setOverride(f.name, { text = f.edit:GetText() }); f:Hide()
+    end
   end, "Saves this text as the macro's macro. Press Update macros afterwards to write it.")
   f.save:SetPoint("BOTTOMRIGHT", -12, 10)
   f.cancel = W.button(f, "Cancel", 70, 24, function() f:Hide() end, "Closes this. Nothing changes.")
@@ -905,6 +924,7 @@ local function textFrame(parent)
     "Back to WoWBoxer's version: removes your text and unfreezes the macro.")
   f.back:SetPoint("BOTTOMLEFT", 12, 10)
   A.xf = f
+  f.wbxKeep = true
   W.dialog(f, "WoWBoxerTextDialog")
   return f
 end
@@ -915,7 +935,14 @@ function A.openText(parent, name, label, body)
   if not (name and ns.Rules.isOurs(name)) then return false end
   local d = current(name)
   local ov = Core().cdb.overrides[name]
-  local text = (d and d.body) or (ov and ov.text) or body
+  local text = (d and d.body ~= "" and d.body) or (ov and ov.text) or body
+  local own = tonumber(name:match("^WBX C(%d)$"))
+  if own and (not text or text == "") then -- an own macro that is not built at this level yet: its spells, or an empty start
+    local _, m = Core().me()
+    local c = m and ns.State.customAt(m.customSeq, own)
+    local ok, r = pcall(ns.KeyEditor.preview, m, c or { steps = {} }, ns.Compat.playerLevel(), (Core().cdb.keyLines or {})[name] or {})
+    text = c and ok and r.macro ~= "" and r.macro or "#showtooltip\n"
+  end
   if not text or text == "" then
     Core().print("|cffff8a80" .. tostring(label or name) .. " has no macro text yet – save its spells first.|r")
     return false
@@ -927,7 +954,7 @@ function A.openText(parent, name, label, body)
   f:Show()
   if f.Raise then f:Raise() end
   A.refreshText()
-  A.flow("edit text " .. name)
+  W.focusEdit(f.edit, false, function(ok) A.flow("edit text " .. name .. " (" .. tostring(f:GetFrameStrata()) .. ", cursor in the box: " .. (ok and "yes" or "NO") .. ")") end)
   return true
 end
 function A.refreshText()
@@ -964,10 +991,12 @@ function A.menuItems(p, c)
     end
   end
   -- the extra lines this macro has: one click each, in Standard and Advanced (Talex, #help 10 Nov)
-  if c.name and c.d and c.d.rebuild then
-    for _, x in ipairs(ns.Macros.linesOf(c.d, Core().cdb.keyLines)) do
+  local ld = c.d or c.lineD
+  if not c.pending and ld and ld.rebuild and not ld.plain then
+    local ln = c.name or ld.name
+    for _, x in ipairs(ns.Macros.linesOf(ld, Core().cdb.keyLines)) do
       local key = x.key
-      items[#items + 1] = { (x.on and "Turn off " or "Turn on ") .. x.short .. " in this macro", function() ns.Draft.wrap(function() Core().toggleKeyLine(c.name, key) end); ns.UI.Refresh() end,
+      items[#items + 1] = { (x.on and "Turn off " or "Turn on ") .. x.short .. " in this macro", function() ns.Draft.wrap(function() Core().toggleKeyLine(ln, key, not c.name and ld or nil) end); ns.UI.Refresh() end,
         ns.Macros.LINE_BY[key].about .. " Only this macro; the switch for all macros is on the Squad page and in Setup. Then Save at the bottom right." }
     end
   end

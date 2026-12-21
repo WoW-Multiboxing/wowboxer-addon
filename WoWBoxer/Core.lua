@@ -509,9 +509,15 @@ function Core.pickupSpell(spellId)
   local extras = Core.cdb.extras
   local have = false
   for _, id in ipairs(extras) do if id == spellId then have = true end end
+  local plain = not have and me and Core.compute()
+  local before = plain and M.spellNames(me, plain.desired)
   if not have then extras[#extras + 1] = spellId end
   local ctx, why = Core.compute()
   if not ctx then return false, why end
+  if before then
+    Core.moveSpellLines(before, M.spellNames(me, ctx.desired))
+    ctx = Core.compute()
+  end
   for _, d in ipairs(ctx.desired) do if d.key == "X:" .. spellId then return Core.pickup(d.name) end end
   if not have then table.remove(extras) end
   return false, "That spell has no macro (passive, or not for this character and plan)."
@@ -734,6 +740,7 @@ function Core.applyImport(res)
   if res.auto and ns.Auto then ns.Auto.import(res.auto); Core.log("info", "imported the squad's automation choice") end
   Core.cdb.squadId, Core.cdb.memberId = nil, nil
   local _, m = Core.me()
+  Core.migrateWandLines()
   Core.log("info", "imported squad " .. res.squad.name .. " (" .. #res.squad.members .. " characters), me=" .. tostring(m and m.name))
   Core.changed()
   return m
@@ -795,8 +802,15 @@ function Core.setKeyLine(name, key, on)
   Core.changed()
   return true
 end
---- One click on a macro's card: turn that line off in this macro (or on again). Returns the new state or nil.
-function Core.toggleKeyLine(name, key)
+--- One click on a macro's card (or an All spells cell): turn that line off in this macro (or on again). own = the spell's
+--- macro-to-be (Macros.spellLine) when it has no macro yet. Returns the new state or nil.
+function Core.toggleKeyLine(name, key, own)
+  if own then
+    for _, x in ipairs(M.linesOf(own, Core.cdb.keyLines)) do
+      if x.key == key then Core.setKeyLine(name, key, not x.on); return not x.on end
+    end
+    return nil
+  end
   local c = Core.compute()
   for _, d in ipairs(c and c.desired or {}) do
     if d.name == name then
@@ -806,6 +820,25 @@ function Core.toggleKeyLine(name, key)
     end
   end
   return nil
+end
+
+--- Is the wand line on in this character's macro `name`? Its own choice, else the character's switch: the one setting
+--- behind the editor's tick, the icon on My macros and All spells, and the Macro editor's extra lines.
+function Core.wandOn(name)
+  local per = name and Core.cdb.keyLines and Core.cdb.keyLines[name]
+  if per and per.wand ~= nil then return per.wand end
+  return Core.lineOn("wand")
+end
+--- Spells got other macro names (one of two spells that share a short name was made first): their extra-line choices
+--- follow the spell. before / after = Macros.spellNames.
+function Core.moveSpellLines(before, after)
+  local all, moved = Core.cdb.keyLines, {}
+  if not all then return end
+  for id, name in pairs(before) do
+    if after[id] and after[id] ~= name and all[name] then moved[#moved + 1] = { name, after[id], all[name] } end
+  end
+  for _, x in ipairs(moved) do all[x[1]] = nil end
+  for _, x in ipairs(moved) do all[x[2]] = x[3] end
 end
 
 --- "Also heal Bo's pet": the key's current targets with Bo's pet after the leader (one click, heal keys).
@@ -1133,6 +1166,28 @@ function Core.migrateWandSequences(db)
   end
   return changed
 end
+--- Own macros saved with "the wand runs after it" (c.wand, before 21 Dec 2026; it beat keyLines): the choice moves to this
+--- character's one setting, cdb.keyLines[name].wand, so each macro builds exactly what it built. Runs at login and after
+--- an Import; nothing is left to move the second time. Returns the names it moved.
+function Core.migrateWandLines()
+  local _, m = Core.me()
+  local moved = {}
+  for i, c in ipairs(m and m.customSeq or {}) do
+    if c.wand ~= nil then
+      if c.wand == true and c.kind == "sequence" and ns.Engine.WAND_CLASSES[m.cls] then
+        local name = R.PREFIX .. " C" .. (c.slot or i)
+        local all = Core.cdb.keyLines or {}
+        all[name] = all[name] or {}
+        all[name].wand = true
+        Core.cdb.keyLines = all
+        moved[#moved + 1] = name
+      end
+      c.wand = nil
+    end
+  end
+  if #moved > 0 then Core.log("info", "own macros: the wand line is one setting now, kept on in " .. table.concat(moved, ", ")) end
+  return moved
+end
 
 -- ------------------------------------------------------------------ selftest (for testing without looking at the screen)
 function Core.selftest(quiet)
@@ -1241,7 +1296,7 @@ function Core.selftest(quiet)
       local st, nm = nil, "WBX C" .. (c.slot or i)
       for _, it in ipairs(ctx.macros.items) do if it.name == nm then st = it.status end end
       r.ownMacros[i] = { name = c.name, kind = c.kind, steps = table.concat(c.steps or {}, ","), status = st, override = Core.cdb.overrides[nm] ~= nil,
-        slot = c.slot, wand = c.wand }
+        slot = c.slot, wand = K.wandApplies(ctx.member, c) and Core.wandOn(nm) or nil }
     end
     r.ownFlow = {}
     for k = #db.log, 1, -1 do
@@ -1503,6 +1558,7 @@ function Core.onEvent(event, ...)
         Core.log("info", "own macros: Shoot moved out of the sequence (wand line): " .. table.concat(moved, ", "))
         chat("Own macros " .. table.concat(moved, ", ") .. ": Shoot now runs after the sequence (as a step or filler it stopped the wand). Press Update macros.")
       end
+      Core.migrateWandLines()
     end
     if ns.Draft then ns.Draft.atLogin() end -- the last session ended with unsaved changes: one line
     if not Core.cdb.welcomed then

@@ -526,6 +526,7 @@ function UI.Popup(text, buttons, extra)
     end
     W.primary(o.btns[1])
     UI.popup = o
+    o.wbxPassive = true
     W.dialog(o, "WoWBoxerPopup")
   end
   o.text:SetText(text)
@@ -630,6 +631,7 @@ function UI.ShowOffer(ctx, sig)
     hit:SetAllPoints(o.text)
     W.tooltip(hit, function(GT) GT:AddLine(o.text:GetText() or "", 1, 0.82, 0); GT:AddLine(o.tip or "", 1, 1, 1, true) end)
     UI.offer = o
+    o.wbxPassive = true
     W.dialog(o, "WoWBoxerLevelUp")
   end
   local o = UI.offer
