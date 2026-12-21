@@ -151,8 +151,8 @@ for _, game in ipairs({ { "Era", 11509 }, { "TBC", 20505 } }) do
   -- the follower's macros take the leader's target
   B.ns.Core.sync({})
   local assists = 0
-  for _, m in ipairs(B.W.char) do if m.name:match("^WBX [KS]%d") and m.body:find("/assist party1", 1, true) then assists = assists + 1 end end
-  H.ok(assists > 0, tag .. "B's damage macros /assist the leader (" .. assists .. ")")
+  for _, m in ipairs(B.W.char) do if m.name:match("^WBX [KS]%d") and m.body:find("[@party1target,harm", 1, true) then assists = assists + 1 end end
+  H.ok(assists > 0, tag .. "B's damage macros take the leader's target (" .. assists .. ")")
   -- team status: everyone has a signal
   beat()
   for _, r in ipairs(A.ns.Team.rows()) do
@@ -210,8 +210,8 @@ do
     H.ok(c.ns.Core.me() and select(2, c.ns.Core.me()).leader, tag .. c.c.name .. " leads its own squad (like the report)")
   end
   local noAssist = true
-  for _, m in ipairs(B.W.char) do if m.name:match("^WBX [KS]%d") and m.body:find("/assist", 1, true) then noAssist = false end end
-  H.ok(noAssist, tag .. "Lokk's macros have no /assist line (the reported symptom)")
+  for _, m in ipairs(B.W.char) do if m.name:match("^WBX [KS]%d") and m.body:find("\n/target [", 1, true) then noAssist = false end end
+  H.ok(noAssist, tag .. "Lokk's macros have no target line (the reported symptom)")
   beat()
   -- the leader: no signal, and why
   local rows = A.ns.Team.rows()
@@ -261,17 +261,17 @@ do
   end
   -- the follower's macros are older than WoWBoxer's now: the hint says so, until Update
   local h = B.ns.Squad.assistHint()
-  H.ok(h and h.short == "no /assist yet" and h.text:find("Update macros", 1, true), tag .. "Lokk: hint before Update: " .. tostring(h and h.text))
+  H.ok(h and h.short == "macros need an update" and h.text:find("Update macros", 1, true), tag .. "Lokk: hint before Update: " .. tostring(h and h.text))
   local item
   for _, it in ipairs(B.ns.Checklist.items()) do if it.text:find("Leader's target", 1, true) then item = it end end
   H.ok(item and item.ok == false and item.fix and item.fix.label == "Update macros", tag .. "checklist: the hint with Update macros")
   local myRow = rowOf(B.ns.Team.rows(), "Lokk", true)
-  H.ok(myRow and myRow.flags[#myRow.flags][1] == "no /assist yet", tag .. "team panel: own row flags it")
+  H.ok(myRow and myRow.flags[#myRow.flags][1] == "macros need an update", tag .. "team panel: own row flags it")
   item.fix.fn()
   H.eq(B.ns.Squad.assistHint(), nil, tag .. "after Update macros: no hint")
   local got = 0
-  for _, m in ipairs(B.W.char) do if m.name:match("^WBX [KS]%d") and m.body:find("/assist party1", 1, true) then got = got + 1 end end
-  H.ok(got > 0, tag .. "Lokk's damage macros now /assist Mike (" .. got .. ")")
+  for _, m in ipairs(B.W.char) do if m.name:match("^WBX [KS]%d") and m.body:find("[@party1target,harm", 1, true) then got = got + 1 end end
+  H.ok(got > 0, tag .. "Lokk's damage macros now take Mike's target (" .. got .. ")")
   Cc.ns.Core.sync({})
   -- option off: the other hint
   local _, mC = Cc.ns.Core.me()
@@ -358,16 +358,16 @@ for _, cls in ipairs({ "WARLOCK", "PRIEST" }) do
   ns.Core.sync({})
   local function count(u)
     local n = 0
-    for _, m in ipairs(W.char) do if m.name:match("^WBX [KS]%d") and m.body:find("/assist " .. u, 1, true) then n = n + 1 end end
+    for _, m in ipairs(W.char) do if m.name:match("^WBX [KS]%d") and m.body:find("[@" .. u .. "target,harm", 1, true) then n = n + 1 end end
     return n
   end
   local before = count("party2")
-  H.ok(before > 0, tag .. "damage macros /assist the leader (party2): " .. before)
+  H.ok(before > 0, tag .. "damage macros take the leader's target (party2): " .. before)
   H.eq(ns.Squad.assistHint(), nil, tag .. "no hint while it is right")
   W.party, W.partyInfo = { party1 = "Rip", party2 = "Rup" }, { party1 = { class = "PALADIN", race = "Human", level = 20, leader = true },
     party2 = { class = "MAGE", race = "Human", level = 20 } }
   W.fire("GROUP_ROSTER_UPDATE"); W.flush()
-  H.eq(count("party1"), before, tag .. "after the party order change every /assist points at party1")
+  H.eq(count("party1"), before, tag .. "after the party order change every target line points at party1")
   H.eq(count("party2"), 0, tag .. "and none at party2")
   H.eq(ns.Squad.assistHint(), nil, tag .. "no hint after the automatic fix")
   H.eq(errors(ns), "", tag .. "no errors")

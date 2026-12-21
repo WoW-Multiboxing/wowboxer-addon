@@ -246,7 +246,7 @@ the boring parts (invites, quests, dialogs, vendor, loot) with WoW's own addon A
 ## 4. Party slots in WBX macros (the owner, 1 Dec 2026 – an exception to hard rule 4)
 
 The owner, 1 Dec 2026: the follow macros don't always work when the party was formed in another order. Every squad
-macro carries a party unit (Follow, Follow leader, Assist, Target, Focus and the `/assist` / `@partyNtarget` lines in
+macro carries a party unit (Follow, Follow leader, Assist, Target, Focus and the `@partyNtarget` target lines (`/assist` before 21 Dec 2026) in
 damage macros); each window numbers the party differently, and the macro body changed only after an Update click.
 
 Decision: a new option **Keep squad macros on the right member** (Setup → *Keep party slots*, per character, **on by

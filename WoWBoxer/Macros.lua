@@ -119,7 +119,7 @@ M.LINES = {
     about = "Adds /petattack to damage macros: every time you press such a macro, your pet attacks its target. On a follower that is the leader's target. Off: these macros leave your pet alone.",
     applies = function(m) return m.cls == "hunter" or m.cls == "warlock" end },
   { key = "assist", label = "Take the leader's target", short = "Leader's target", icon = "Ability_Hunter_SniperShot",
-    about = "Starts a follower's damage macros with /assist <leader>, so it really targets the leader's target.",
+    about = "Starts a follower's damage macros with /target: the mob under your mouse, otherwise the leader's target. So the wand and auto attack go there too.",
     applies = function(m) return not m.leader end },
 }
 M.LINE_BY = {}
@@ -398,14 +398,14 @@ function M.seqIcon(d, byName)
   local x = d.seq
   local steps = {}
   for _, n in ipairs(x.spells or {}) do if byName[n] then steps[#steps + 1] = byName[n] end end
-  if x.base == "sequence" and x.filler and byName[x.filler] then
+  if (x.base == "sequence" or x.base == "onebutton") and x.filler and byName[x.filler] then
     -- cast order: the steps, then the filler (fills) times
     steps = {}
     for _, n in ipairs(x.spells) do if n ~= x.filler and byName[n] then steps[#steps + 1] = byName[n] end end
     for _ = 1, math.max(1, x.fills or 1) do steps[#steps + 1] = byName[x.filler] end
   end
   d.steps = steps
-  d.main = (x.base == "sequence" and x.filler and byName[x.filler]) or steps[1]
+  d.main = ((x.base == "sequence" or x.base == "onebutton") and x.filler and byName[x.filler]) or steps[1]
   d.icon = C.spellTexture(d.main) or M.ICON
 end
 

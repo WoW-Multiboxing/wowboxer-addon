@@ -48,7 +48,7 @@ end
 local function assistsDamage(W, unit)
   local n = 0
   for _, m in ipairs(W.char) do
-    if m.name:match("^WBX [KSC]%d") and m.body:find("/assist " .. unit, 1, true) then n = n + 1 end
+    if m.name:match("^WBX [KSC]%d") and m.body:find("\n/target [@mouseover,harm,nodead][@" .. unit .. "target,harm", 1, true) then n = n + 1 end
   end
   return n
 end
@@ -82,7 +82,7 @@ roster(W)
 H.eq(body(W, "WBX Follow"), "/follow party2", "reordered: Follow (line) now follows Rup as party2")
 H.eq(body(W, "WBX FollowLead"), "/follow party1", "reordered: Follow leader now party1")
 H.eq(body(W, "WBX Assist"), "/assist party1", "reordered: Assist now party1")
-H.eq(assistsDamage(W, "party1"), dmg, "reordered: every damage macro's /assist moved to party1")
+H.eq(assistsDamage(W, "party1"), dmg, "reordered: every damage macro's target line moved to party1")
 H.eq(assistsDamage(W, "party2"), 0, "reordered: no damage macro assists party2 any more")
 H.ok(macro(W, "WBX Follow") == follow and follow.icon == icon, "same macro, same icon")
 H.eq(W.slotMacroName(slot), "WBX Follow", "same action button")

@@ -252,9 +252,22 @@ end
 local function noAssist(ctx) return { leader = ctx.leader, unit = ctx.unit, wand = ctx.wand, assist = false, no = ctx.no } end
 --- The extra lines WoWBoxer adds that the player did not pick, in the order of the switches.
 E.EXTRA_LINES = { "wand", "autoshot", "startattack", "petattack", "assist" }
---- "/assist <unit>" right after the first line (#showtooltip ...).
+--- The owner's rule for every enemy macro (21 Dec 2026): the mob under the mouse first, otherwise the leader's target,
+--- otherwise the own target. With "Take the leader's target" one line makes that mob the own target, so the wand and
+--- auto attack go there too. Not /assist: an "@mouseover" condition on /assist would assist the mouseover, and a plain
+--- /assist before it takes the leader's target although the mouse is over another mob.
+--- tight: a few characters shorter (a long sequence).
+function E.targetLine(unit, tight) return "/target [@mouseover,harm,nodead][@" .. E.units(unit).mainTarget .. (tight and ",harm]" or ",harm,nodead]") end
+--- After that line the own target is the right mob: the short condition that fits long macros into 255.
+local OWN_HARM = "[harm,nodead]"
+--- Does this macro take the leader's target first (this line, or /assist from before 21 Dec 2026)?
+function E.takesTarget(body)
+  body = "\n" .. tostring(body or "")
+  return sfind(body, "\n/target [@mouseover,harm", 1, true) ~= nil or sfind(body, "\n/assist ", 1, true) ~= nil
+end
+--- The target line right after the first line (#showtooltip ...).
 local function withAssist(body, ctx)
-  local line = "/assist " .. E.units(ctx.unit).main
+  local line = E.targetLine(ctx.unit)
   local i = sfind(body, "\n", 1, true)
   if not i then return line .. "\n" .. body end
   return ssub(body, 1, i) .. line .. "\n" .. ssub(body, i + 1)
@@ -276,23 +289,24 @@ end
 function E.wandsAfter(s, ctx) return (ctx.wand and not ctx.no.wand and WAND_ACTIONS[s.action] and WAND_CATEGORIES[s.category]) and true or false end
 E.ctxOf = ctxOf
 
-local function buildMacro(s, ctxIn)
+--- short: the macro has the target line, so its enemy lines only need the own target.
+local function buildMacro(s, ctxIn, short)
   local ctx, name = ctxOf(ctxIn), s.name
   local u = E.units(ctx.unit)
   local title = "#showtooltip " .. name
   local harm = ctx.leader and "[@mouseover,harm,nodead][harm,nodead]" or ("[@mouseover,harm,nodead][@" .. u.mainTarget .. ",harm,nodead][harm,nodead]")
+  if short then harm = OWN_HARM end
   local help = ctx.leader and "[@mouseover,help,nodead][help,nodead][@player]" or ("[@mouseover,help,nodead][@" .. u.main .. ",help,nodead][@player]")
-  local meleeStart = ctx.leader and "/startattack [harm,nodead]" or ("/startattack " .. harm)
-  local meleeCast = ctx.leader and "[harm,nodead]" or harm
+  local meleeStart = "/startattack " .. harm
   -- the extra lines, each "" when the player switched it off (the Attack key itself keeps its /startattack)
   local st = ctx.no.startattack and "" or (meleeStart .. "\n")
   local pa = ctx.no.petattack and "" or ("/petattack " .. harm .. "\n")
   local a = s.action
   if a == "engage" then return "#showtooltip Attack\n" .. meleeStart
-  elseif a == "melee" then return title .. "\n" .. st .. "/cast " .. meleeCast .. " " .. name
-  elseif a == "melee-pet" then return title .. "\n" .. st .. pa .. "/cast " .. meleeCast .. " " .. name
+  elseif a == "melee" then return title .. "\n" .. st .. "/cast " .. harm .. " " .. name
+  elseif a == "melee-pet" then return title .. "\n" .. st .. pa .. "/cast " .. harm .. " " .. name
   elseif a == "melee-cc" then return title .. "\n" .. st .. "/cast " .. harm .. " " .. name
-  elseif a == "opener" then return title .. "\n/cast " .. meleeCast .. " " .. name .. (ctx.no.startattack and "" or ("\n" .. meleeStart))
+  elseif a == "opener" then return title .. "\n/cast " .. harm .. " " .. name .. (ctx.no.startattack and "" or ("\n" .. meleeStart))
   elseif a == "aoe-melee" then return title .. "\n" .. st .. "/cast " .. name
   elseif a == "dual" then
     return title .. "\n" .. st .. "/cast [@mouseover,harm,nodead][@mouseover,help,nodead]" .. (ctx.leader and "" or ("[@" .. u.mainTarget .. ",harm,nodead]")) .. "[harm,nodead][help,nodead][@player] " .. name
@@ -316,14 +330,15 @@ function E.makeMacro(s, ctxIn)
   local out = buildMacro(s, ctx)
   local function fit(t) if #t > MACRO_LIMIT then return replaceFirst(t, "#showtooltip " .. s.name .. "\n", "#showtooltip\n") end return t end
   if E.assistsFirst(s, ctx) and out ~= "" then
-    local a = withAssist(out, ctx)
+    -- too long: first the short conditions, then without the wand line; the mouseover never goes
+    local full, short = withAssist(out, ctx), withAssist(buildMacro(s, ctx, true), ctx)
     if E.wandsAfter(s, ctx) then
-      local w = addWand(a, ctx, fit)
+      local w = addWand(full, ctx, fit) or addWand(short, ctx, fit)
       if w then return w end
     end
-    a = fit(a)
-    if #a <= MACRO_LIMIT then return a end
-    ctx = noAssist(ctx) -- does not fit with /assist: the macro as without the setting
+    if #fit(full) <= MACRO_LIMIT then return fit(full) end
+    if #fit(short) <= MACRO_LIMIT then return fit(short) end
+    ctx = noAssist(ctx) -- does not fit with the target line: the macro as without the setting
   end
   if E.wandsAfter(s, ctx) then
     local w = addWand(out, ctx, fit)
@@ -367,16 +382,18 @@ local function cdSec(s) return s.cdSec or 0 end
 local function durSec(s) return s.durSec or 0 end
 E.castSec, E.cdSec, E.durSec = castSec, cdSec, durSec
 
---- Targeting for a sequence line. lvl 0 = full, 1 = without the own-target fallback, 2 = leader's target only (followers).
-local function aimFor(def, ctx, lvl)
+--- Targeting for a sequence line. lvl 0 = full, 1 = shorter. Enemy macros never lose @mouseover (owner, 21 Dec 2026):
+--- with the target line (own = true) level 1 is the own target, which that line just set; without it level 1 leaves out
+--- the own-target fallback. Friendly macros: level 2 = the leader only (followers).
+local function aimFor(def, ctx, lvl, own)
   local u = E.units(ctx.unit)
   if def.aim == "help" then
     if ctx.leader then return lvl == 0 and "[@mouseover,help,nodead][help,nodead][@player]" or "[help,nodead][@player]" end
     return lvl < 2 and ("[@mouseover,help,nodead][@" .. u.main .. ",help,nodead][@player]") or ("[@" .. u.main .. ",help,nodead][@player]")
   end
-  if ctx.leader then return lvl < 2 and "[@mouseover,harm,nodead][harm,nodead]" or "[harm,nodead]" end
-  local opts = { "[@mouseover,harm,nodead][@" .. u.mainTarget .. ",harm,nodead][harm,nodead]", "[@mouseover,harm,nodead][@" .. u.mainTarget .. ",harm,nodead]", "[@" .. u.mainTarget .. ",harm,nodead]" }
-  return opts[lvl + 1]
+  if ctx.leader then return "[@mouseover,harm,nodead][harm,nodead]" end
+  if own and lvl > 0 then return OWN_HARM end
+  return "[@mouseover,harm,nodead][@" .. u.mainTarget .. ",harm,nodead]" .. (lvl == 0 and OWN_HARM or "")
 end
 E.aimFor = aimFor
 --- body + "/cast <aim> !Shoot" LAST, the aim shortened step by step to fit 255; nil if it never fits.
@@ -386,11 +403,11 @@ E.aimFor = aimFor
 function addWand(body, ctx, fit)
   fit = fit or function(t) return t end
   if ctx.assist and not ctx.leader then
-    -- after /assist the own target is the leader's target: auto-repeat only keeps shooting at the own target
+    -- after the target line the own target is the right mob: auto-repeat only keeps shooting at the own target
     local w = fit(body .. "\n/cast [harm,nodead] !Shoot")
     return #w <= MACRO_LIMIT and w or nil
   end
-  for lvl = 0, 2 do
+  for lvl = 0, 1 do
     local w = fit(body .. "\n/cast " .. aimFor({ aim = "harm" }, ctx, lvl) .. " !Shoot")
     if #w <= MACRO_LIMIT then return w end
   end
@@ -437,29 +454,35 @@ local function buildCastSequence(def, t, ctx, has, o)
   end
   -- reset=target only helps a character whose own target changes: the leader. Followers cast on the leader's target.
   local reset = def.reset or ((o.targetReset and ctx.leader) and "target/combat" or "combat")
+  local own = ctx.assist and def.aim ~= "help" and not def.noAssist and true or false
   local function make(lvl, nFill)
-    local aim = aimFor(def, ctx, lvl)
+    local aim = aimFor(def, ctx, lvl, own)
     local list = slice(names)
     if filler then for _ = 1, nFill do list[#list + 1] = filler.name end end
     local txt = "#showtooltip\n"
-    if ctx.assist and def.aim ~= "help" and not def.noAssist then txt = txt .. "/assist " .. E.units(ctx.unit).main .. "\n" end
-    if def.startattack and not ctx.no.startattack then txt = txt .. "/startattack " .. aim .. "\n" end
-    if def.pet and not ctx.no.petattack then txt = txt .. "/petattack " .. aim .. "\n" end
-    if #list == 1 then return txt .. "/cast " .. aim .. " " .. list[1] end
-    return txt .. "/castsequence " .. aim .. " reset=" .. reset .. " " .. tconcat(list, ", ")
+    -- level 2 of an enemy macro (a long sequence): with the target line no conditions at all, they add nothing after it;
+    -- without it the /startattack line goes
+    local tight = lvl > 1 and def.aim ~= "help"
+    if own then txt = txt .. E.targetLine(ctx.unit, tight) .. "\n" end
+    local on = (own and tight) and "" or (" " .. aim)
+    if def.startattack and not ctx.no.startattack and (own or not tight) then txt = txt .. "/startattack" .. on .. "\n" end
+    if def.pet and not ctx.no.petattack then txt = txt .. "/petattack" .. on .. "\n" end
+    if #list == 1 then return txt .. "/cast" .. on .. " " .. list[1] end
+    return txt .. "/castsequence" .. on .. " reset=" .. reset .. " " .. tconcat(list, ", ")
   end
-  -- fit 255 characters: (1) drop the own-target fallback, (2) the leader's target only, then (3) fewer fillers,
-  -- but never fewer than a cooldown in the loop needs
+  -- fit 255 characters: (1) shorter conditions (aimFor), then (2) fewer fillers, but never fewer than a cooldown in the
+  -- loop needs
   local level, fill = 0, n
   local macro = make(0, fill)
   for _, lv in ipairs({ 1, 2 }) do
-    if #macro > MACRO_LIMIT and aimFor(def, ctx, lv) ~= aimFor(def, ctx, level) then level = lv; macro = make(lv, fill) end
+    if #macro > MACRO_LIMIT and make(lv, fill) ~= macro and (lv == 1 or fill <= need) then level = lv; macro = make(lv, fill) end
   end
   while #macro > MACRO_LIMIT and fill > need do fill = fill - 1; macro = make(level, fill) end
-  if ctx.assist and def.aim ~= "help" and not def.noAssist and (#macro > MACRO_LIMIT or fill < n) then
-    -- does not fit as well with /assist: the key as without the setting (the wand line went first already)
-    local plain = buildCastSequence(def, t, noAssist(ctx), has, o)
-    if plain and (#macro > MACRO_LIMIT or plain.fills > fill) then return plain end
+  if #macro > MACRO_LIMIT and level < 2 then level = 2; macro = make(2, fill) end
+  if own and #macro > MACRO_LIMIT then return buildCastSequence(def, t, noAssist(ctx), has, o) end
+  -- the wand line instead of long conditions: with the target line the short ones aim at the same mob
+  if own and level == 0 and ctx.wand and not ctx.no.wand and not def.noWand and not addWand(macro, ctx) and addWand(make(1, fill), ctx) then
+    level = 1; macro = make(1, fill)
   end
   if ctx.wand and not ctx.no.wand and def.aim ~= "help" and not def.noWand and #macro <= MACRO_LIMIT then macro = addWand(macro, ctx) or macro end
   local single = #names + (filler and fill or 0) == 1
@@ -480,20 +503,21 @@ local function buildPriority(def, t, ctx, has)
     local s = pickSpell(o.s, has)
     if s and not contains(spells, s) then spells[#spells + 1] = s; if o.self then self[s] = true end end
   end
-  local u = E.units(ctx.unit)
   local tipName
   for _, s in ipairs(spells) do if s.name == def.tip then tipName = def.tip break end end
   tipName = tipName or (spells[1] and spells[1].name or "Attack")
-  -- v8.5: /startattack only for melee keys, /petattack for pet keys, a final !Auto Shot for hunters; a ranged leader
-  -- aims at the mouseover first
+  -- v8.5: /startattack only for melee keys, /petattack for pet keys, a final !Auto Shot for hunters; every key aims at
+  -- the mouseover first (a melee leader too since 21 Dec 2026; "[]" = the own target, so no step has to go for it)
+  local own = ctx.assist and def.aim ~= "help" and true or false
   local function make(lvl, list)
-    local aim
-    if ctx.leader then aim = def.aim == "melee" and "" or "[@mouseover,harm,nodead][harm,nodead] "
-    else aim = lvl == 0 and ("[@" .. u.mainTarget .. ",harm,nodead][harm,nodead] ") or ("[@" .. u.mainTarget .. ",harm,nodead] ") end
-    local cond = smatch(aim, "^%s*(.-)%s*$")
-    if cond == "" then cond = "[harm,nodead]" end
+    local cond = aimFor({ aim = "harm" }, ctx, lvl, own)
+    local aim = cond .. " "
+    if ctx.leader and def.aim == "melee" then
+      aim = "[@mouseover,harm,nodead][] "
+      if lvl > 0 then cond = "[@mouseover,harm,nodead][]" end
+    end
     local parts = { "#showtooltip " .. tipName }
-    if ctx.assist and def.aim ~= "help" then parts[#parts + 1] = "\n/assist " .. u.main end
+    if own then parts[#parts + 1] = "\n" .. E.targetLine(ctx.unit) end
     if def.aim == "melee" and not ctx.no.startattack then parts[#parts + 1] = "\n/startattack " .. cond end
     if def.pet and not ctx.no.petattack then parts[#parts + 1] = "\n/petattack " .. cond end
     for _, s in ipairs(list) do parts[#parts + 1] = "\n/cast " .. (self[s] and "[combat] " or aim) .. s.name end
@@ -501,28 +525,128 @@ local function buildPriority(def, t, ctx, has)
     return tconcat(parts)
   end
   if #spells == 0 then
-    local c0 = ctx.leader and "[harm,nodead]" or ("[@" .. u.mainTarget .. ",harm,nodead][harm,nodead]")
+    local c0 = aimFor({ aim = "harm" }, ctx, 0)
+    local first = own and (E.targetLine(ctx.unit) .. "\n") or ""
     if def.autoshot then
       return { id = def.id, label = def.label, base = "priority", kind = "engage", spells = {},
-        macro = "#showtooltip Auto Shot\n" .. (ctx.no.petattack and "" or ("/petattack " .. c0 .. "\n")) .. "/cast " .. c0 .. " !Auto Shot", compact = false, tooLong = false }
+        macro = "#showtooltip Auto Shot\n" .. first .. (ctx.no.petattack and "" or ("/petattack " .. c0 .. "\n")) .. "/cast " .. c0 .. " !Auto Shot", compact = false, tooLong = false }
     end
     if def.aim ~= "melee" then return nil end
     return { id = def.id, label = def.label, base = "priority", kind = "engage", spells = {},
-      macro = "#showtooltip Attack\n/startattack " .. c0, compact = false, tooLong = false }
+      macro = "#showtooltip Attack\n" .. first .. "/startattack " .. c0, compact = false, tooLong = false }
   end
   local list, level = slice(spells), 0
   local macro = make(0, list)
-  if #macro > MACRO_LIMIT and not ctx.leader then level = 1; macro = make(1, list) end
-  if #macro > MACRO_LIMIT and ctx.assist and def.aim ~= "help" then
-    -- does not fit with /assist: the key as without the setting
-    return buildPriority(def, t, noAssist(ctx), has)
-  end
+  if #macro > MACRO_LIMIT then level = 1; macro = make(1, list) end
   while #macro > MACRO_LIMIT and #list > 1 do list = slice(list, 1, #list - 1); macro = make(level, list) end
   if ctx.wand and not ctx.no.wand and def.aim ~= "help" and not def.autoshot and #macro <= MACRO_LIMIT then macro = addWand(macro, ctx) or macro end
   local names = {}
   for i, s in ipairs(list) do names[i] = s.name end
   return { id = def.id, label = def.label, base = "priority", kind = #list == 1 and "single" or "priority", spells = names, macro = macro,
     compact = level > 0 or #list < #spells, tooLong = #macro > MACRO_LIMIT }
+end
+
+-- ------------------------------------------------------------------ One button (owner, 21 Dec 2026)
+-- /castsequence never skips a step it cannot cast, and in stacked /cast lines a spell without a cooldown blocks the
+-- lines under it. So both, in one macro: a /cast line for each spell with a cooldown (skipped while it is not ready),
+-- then ONE /castsequence for the spells without one (DoTs, the filler repeated), then the wand line.
+-- What the game does with it (falling through, the sequence not advancing): docs/one-button.md.
+--- Spells the game itself switches off until their moment comes (a proc, a low-health target): "when ready" too.
+local READY_NAMES = { "Hammer of Wrath", "Exorcism", "Execute", "Overpower", "Revenge", "Victory Rush" }
+function E.whenReady(s)
+  if cdSec(s) > 0 then return true end
+  for _, n in ipairs(READY_NAMES) do if sfind(s.name, n, 1, true) then return true end end
+  return false
+end
+--- p: {id, label, aim, ready = {spells}, rot = {spells}, filler, fills (nil = by itself), reset, startattack, pet, noAssist}.
+local function buildOneButton(p, ctx)
+  local def = { aim = p.aim }
+  local own = ctx.assist and p.aim ~= "help" and not p.noAssist and true or false
+  local ready, rot, filler = slice(p.ready), slice(p.rot), p.filler
+  -- fillers: so many that the shortest DoT comes back about when it runs out
+  local n, need, why = 0, 0, ""
+  if filler then
+    local pre, dot, wait = 0, nil, 0
+    for _, s in ipairs(rot) do
+      pre = pre + castSec(s, "last")
+      local d = durSec(s)
+      if d > 0 and (dot == nil or d < dot) then dot = d end
+      wait = max(wait, cdSec(s))
+    end
+    n, need = 1, 1
+    if #rot > 0 then
+      n = dot and jsround((dot - pre) / castSec(filler, "last")) or 3
+      need = max(1, min(6, ceil((wait - pre) / castSec(filler, "first"))))
+      n = max(need, min(6, n))
+      if p.fills then n = max(1, min(6, p.fills)); need = 1 elseif dot then why = "about every " .. numstr(dot) .. " s" end
+    end
+  end
+  local want = { fills = n, ready = #ready, rot = #rot }
+  local reset, level = p.reset, 0
+  local function make(lvl)
+    local a = aimFor(def, ctx, lvl, own)
+    local txt = { "#showtooltip" }
+    if own then txt[#txt + 1] = E.targetLine(ctx.unit) end
+    if p.startattack and not ctx.no.startattack then txt[#txt + 1] = "/startattack " .. a end
+    if p.pet and not ctx.no.petattack then txt[#txt + 1] = "/petattack " .. a end
+    for _, s in ipairs(ready) do
+      txt[#txt + 1] = "/cast " .. ((s.action == "self" or s.action == "aoe-melee" or s.action == "ground" or s.action == "petself") and "[combat]" or a) .. " " .. s.name
+    end
+    local list = {}
+    for i, s in ipairs(rot) do list[i] = s.name end
+    if filler then for _ = 1, n do list[#list + 1] = filler.name end end
+    if #list == 1 then txt[#txt + 1] = "/cast " .. a .. " " .. list[1]
+    elseif #list > 1 then txt[#txt + 1] = "/castsequence " .. a .. " reset=" .. reset .. " " .. tconcat(list, ", ") end
+    return tconcat(txt, "\n")
+  end
+  local wandy = ctx.wand and not ctx.no.wand and p.aim ~= "help"
+  local macro = make(0)
+  local levels = p.aim == "help" and { 0, 1, 2 } or { 0, 1 }
+  local done = false
+  if wandy then
+    for _, lv in ipairs(levels) do
+      local w = addWand(make(lv), ctx)
+      if w then macro, level, done = w, lv, true; break end
+    end
+  end
+  if not done then
+    for _, lv in ipairs(levels) do level = lv; macro = make(lv); if #macro <= MACRO_LIMIT then break end end
+    if #macro > MACRO_LIMIT and reset == "target/combat" then reset = "target"; macro = make(level) end
+    while #macro > MACRO_LIMIT and n > max(1, need) do n = n - 1; macro = make(level) end
+    while #macro > MACRO_LIMIT and #ready > 0 and (#ready > 1 or #rot > 0 or filler) do ready = slice(ready, 1, #ready - 1); macro = make(level) end
+    while #macro > MACRO_LIMIT and #rot > 1 do rot = slice(rot, 1, #rot - 1); macro = make(level) end
+  end
+  -- what did not fit, in plain words (the editor shows it)
+  local left = {}
+  if wandy and not done then left[#left + 1] = "Shoot (wand)" end
+  if n < want.fills then left[#left + 1] = filler.name .. " ×" .. (want.fills - n) end
+  for i = #ready + 1, want.ready do left[#left + 1] = p.ready[i].name end
+  for i = #rot + 1, want.rot do left[#left + 1] = p.rot[i].name end
+  local spells, sec = {}, 0
+  for _, s in ipairs(ready) do spells[#spells + 1] = s.name end
+  for _, s in ipairs(rot) do spells[#spells + 1] = s.name; sec = sec + castSec(s, "last") end
+  if filler then spells[#spells + 1] = filler.name; sec = sec + n * castSec(filler, "last") end
+  return { id = p.id, label = p.label, base = "onebutton", kind = #spells == 1 and "single" or "onebutton", spells = spells, ready = #ready,
+    filler = filler and filler.name or nil, fills = filler and n or 0, reset = reset, loopSec = jsround(sec * 10) / 10, why = n < want.fills and "" or why,
+    macro = macro, left = left, compact = level > 0 or #left > 0, tooLong = #macro > MACRO_LIMIT }
+end
+E.buildOneButton = buildOneButton
+--- A recommended One button (Games/<Game>.lua, kind = "onebutton"): the steps sort themselves by cooldown; a step with
+--- rot = true stays in the rotation although it has a cooldown (Flame Shock: a DoT first).
+local function recommendedOneButton(def, t, ctx, has)
+  local p = { id = def.id, label = def.label, aim = def.aim, ready = {}, rot = {}, filler = pickSpell(t.filler, has),
+    startattack = def.startattack, pet = def.pet, reset = (ctx.leader or ctx.assist) and "target/combat" or "combat" }
+  local seen = {}
+  for _, st in ipairs(t.steps) do
+    local s = pickSpell(st.s, has)
+    if s and not seen[s] then
+      seen[s] = true
+      local g = (E.whenReady(s) and not st.rot) and p.ready or p.rot
+      g[#g + 1] = s
+    end
+  end
+  if #p.ready + #p.rot == 0 and not p.filler then return nil end
+  return buildOneButton(p, ctx)
 end
 
 --- Build the sequence keys for one character. has(name) -> learned spell object or nil. opts: {targetReset}
@@ -534,7 +658,7 @@ function E.buildSequences(cls, role, tier, ctxIn, has, opts)
     if not o.only or o.only == def.id then
       -- o.ctxFor(id): the context of this one key (its own extra-line choices), else the character's
       local dctx = o.ctxFor and ctxOf(o.ctxFor(def.id)) or ctx
-      local r = (def.kind == "priority" and buildPriority or buildCastSequence)(def, def.tiers[tier], dctx, has, o)
+      local r = (def.kind == "priority" and buildPriority or def.kind == "onebutton" and recommendedOneButton or buildCastSequence)(def, def.tiers[tier], dctx, has, o)
       if r then out[#out + 1] = r end
     end
   end
@@ -542,7 +666,7 @@ function E.buildSequences(cls, role, tier, ctxIn, has, opts)
 end
 
 -- ------------------------------------------------------------------ custom keys (v8.4)
-local CUSTOM_KINDS, CUSTOM_AIMS, CUSTOM_RESETS = { "sequence", "priority" }, { "harm", "help" }, { "combat", "target/combat", "combat/12" }
+local CUSTOM_KINDS, CUSTOM_AIMS, CUSTOM_RESETS = { "sequence", "priority", "onebutton" }, { "harm", "help" }, { "combat", "target/combat", "combat/12" }
 local PET_CLASSES, MELEE_CLASSES = { "warlock", "hunter" }, { "warrior", "rogue", "paladin" }
 local CHANNELS = { "Mind Flay", "Drain Life", "Drain Soul", "Drain Mana", "Health Funnel", "Arcane Missiles", "Evocation", "Hurricane", "Tranquility", "Blizzard", "Rain of Fire", "Volley", "Hellfire", "Wrack" }
 local STALLERS = { ["Conflagrate"] = "needs your Immolate on the target; without it the sequence waits here", ["Power Word: Shield"] = "Weakened Soul blocks it for 15 s on the same target, so the sequence waits here" }
@@ -586,9 +710,9 @@ function E.buildCustom(cls, c, ctxIn, has, opts)
     local assist = ctx.assist and aim == "harm"
     for _, s in ipairs(spells) do if s.category == "Control" then assist = false end end
     local function make(lvl, list)
-      local a = aimFor(def, ctx, lvl)
+      local a = aimFor(def, ctx, lvl, assist)
       local txt = "#showtooltip\n"
-      if assist then txt = txt .. "/assist " .. E.units(ctx.unit).main .. "\n" end
+      if assist then txt = txt .. E.targetLine(ctx.unit) .. "\n" end
       if melee then txt = txt .. "/startattack " .. a .. "\n" end
       if pet then txt = txt .. "/petattack " .. a .. "\n" end
       local lines = {}
@@ -607,17 +731,42 @@ function E.buildCustom(cls, c, ctxIn, has, opts)
     local level, list = 0, slice(spells)
     local macro = make(0, list)
     for _, lv in ipairs({ 1, 2 }) do
-      if #macro > MACRO_LIMIT and aimFor(def, ctx, lv) ~= aimFor(def, ctx, level) then level = lv; macro = make(lv, list) end
+      if #macro > MACRO_LIMIT and aimFor(def, ctx, lv, assist) ~= aimFor(def, ctx, level, assist) then level = lv; macro = make(lv, list) end
     end
-    if #macro > MACRO_LIMIT and assist then return E.buildCustom(cls, c, noAssist(ctx), has, opts) end
     while #macro > MACRO_LIMIT and #list > 1 do list = slice(list, 1, #list - 1); macro = make(level, list) end
     local ownWand = false
     for _, s in ipairs(list) do if s.action == "wand" then ownWand = true end end
-    if ctx.wand and not ctx.no.wand and aim == "harm" and not ownWand and #macro <= MACRO_LIMIT then macro = addWand(macro, ctx) or macro end
+    if ctx.wand and not ctx.no.wand and aim == "harm" and not ownWand and #macro <= MACRO_LIMIT then
+      macro = addWand(macro, ctx) or (assist and level == 0 and addWand(make(1, list), ctx)) or macro
+    end
     local names = {}
     for i, s in ipairs(list) do names[i] = s.name end
     return { id = id, label = c.name, custom = true, base = "priority", kind = #list == 1 and "single" or "priority", spells = names, macro = macro,
       compact = level > 0 or #list < #spells, tooLong = #macro > MACRO_LIMIT }
+  end
+  if c.kind == "onebutton" then
+    local p = { id = id, label = c.name, ready = {}, rot = {}, fills = (tonumber(c.fills) or 0) > 0 and trunc(c.fills) or nil,
+      reset = contains(CUSTOM_RESETS, c.reset) and c.reset or "target/combat" }
+    local all = {}
+    local function add(name, isFiller)
+      local s = name and name ~= "" and has(name)
+      if not s then return end
+      if s.action == "wand" then return end -- Shoot is the wand line, never a step
+      all[#all + 1] = s
+      if s.category == "Control" then p.noAssist = true end
+      if E.whenReady(s) then if not contains(p.ready, s) then p.ready[#p.ready + 1] = s end
+      elseif isFiller then p.filler = s
+      else p.rot[#p.rot + 1] = s end
+    end
+    for _, x in ipairs(c.steps or {}) do add(x) end
+    add(c.filler, true)
+    if #all == 0 then return { id = id, label = c.name, custom = true, base = "onebutton", kind = "empty", spells = {}, ready = 0, left = {}, macro = "", compact = false, tooLong = false } end
+    p.aim = E.keyAim(all, aim)
+    p.pet = contains(PET_CLASSES, cls) and p.aim == "harm"
+    p.startattack = meleeOpt and p.aim == "harm"
+    local r = buildOneButton(p, ctx)
+    r.custom = true
+    return r
   end
   local f = trunc(c.fills)
   if f == 0 then f = 1 end

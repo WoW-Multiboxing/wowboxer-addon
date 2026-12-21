@@ -333,7 +333,7 @@ function K.wandApplies(m, c)
   if not (m and c and E.WAND_CLASSES[m.cls]) then return false end
   local want, spells = {}, {}
   for _, n in ipairs(c.steps or {}) do want[n] = true end
-  if c.kind == "sequence" and c.filler and c.filler ~= "" then want[c.filler] = true end
+  if c.kind ~= "priority" and c.filler and c.filler ~= "" then want[c.filler] = true end
   for _, s in ipairs(K.customSpellsOf(m)) do
     if want[s.name] then
       if s.action == "wand" then return false end
@@ -481,7 +481,7 @@ function K.helpers(m)
   if E.WAND_CLASSES[m.cls] then
     local chain = m.leader and "[@mouseover,harm,nodead][harm,nodead]" or ("[@mouseover,harm,nodead][@" .. u.mainTarget .. ",harm,nodead][harm,nodead]")
     -- with "Take the leader's target": target it first, then shoot at the own target (auto-repeat keeps going only there)
-    local body = K.takesTarget(m) and ("#showtooltip Shoot\n/assist " .. u.main .. "\n/cast [harm,nodead] !Shoot")
+    local body = K.takesTarget(m) and ("#showtooltip Shoot\n" .. E.targetLine(m.unit) .. "\n/cast [harm,nodead] !Shoot")
       or ("#showtooltip Shoot\n/cast " .. chain .. " !Shoot")
     out[#out + 1] = { key = "Wand", label = "Shoot your wand at " .. (m.leader and "your target" or "the leader's target"), body = body }
   end

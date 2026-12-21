@@ -1233,7 +1233,7 @@ function Core.selftest(quiet)
   r.fly = { iconIntro = _G.IconIntroTracker ~= nil, buttons = {} }
   if ns.Fly then for _, slot in ipairs({ 1, 13, 25, 37, 49, 61, 145 }) do r.fly.buttons[tostring(slot)] = ns.Fly.buttonForSlot(slot) ~= nil end end
   r.strip = { query = _G.QueryCastSequence ~= nil, macroSpell = _G.GetMacroSpell ~= nil, actionText = _G.GetActionText ~= nil,
-    shown = ns.SeqStrip and ns.SeqStrip.shown or 0, on = ns.SeqStrip and ns.SeqStrip.enabled() or false }
+    shown = ns.SeqStrip and ns.SeqStrip.shown or 0, on = ns.SeqStrip and ns.SeqStrip.enabled() or false, next = ns.SeqStrip and ns.SeqStrip.nextOn() or false }
   if ns.Team then
     local s, me = Core.me()
     local peers = {}

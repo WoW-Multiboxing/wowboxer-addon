@@ -51,7 +51,7 @@ function SP.presetValues(s)
 end
 local ORD = { "1st", "2nd", "3rd" }
 --- Help for "Take the leader's target" (Squad page and Help).
-SP.ASSIST_HELP = "Followers take the leader's target first (/assist) in every damage macro, because the wand only keeps shooting, and combo points only build, on your own target. Off: the macros cast at the leader's target without taking it, as before."
+SP.ASSIST_HELP = "Every damage macro first targets the mob under your mouse, otherwise the leader's target (/target), because the wand only keeps shooting, and combo points only build, on your own target. Off: the macros cast at the leader's target without taking it, as before."
 
 --- "Leader" or "2nd in line · follows Anna" (the follow line: the squad order, docs/follow-line.md).
 function SP.followsText(m, s)

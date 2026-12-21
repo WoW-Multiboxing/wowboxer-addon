@@ -24,11 +24,11 @@ D.sequences = {
           advanced = { steps = { { s = "Curse of Agony", k = "dot" }, { s = "Corruption", k = "dot" }, { s = "Siphon Life", k = "dot" }, { s = "Immolate", k = "dot" } }, filler = { "Shadow Bolt" } } } } } },
   priest = {
     _all = {
-      { id = "dps", label = "Damage", kind = "sequence", aim = "harm",
+      { id = "dps", label = "Damage", kind = "onebutton", aim = "harm",
         tiers = {
-          simple = { steps = { { s = "Mind Blast", k = "cd" } }, filler = { "Smite" } },
-          medium = { steps = { { s = "Shadow Word: Pain", k = "dot" }, { s = "Mind Blast", k = "cd" } }, filler = { "Smite" } },
-          advanced = { steps = { { s = "Shadow Word: Pain", k = "dot" }, { s = "Mind Blast", k = "cd" }, { s = "Holy Fire" } }, filler = { "Smite" } } } },
+          simple = { steps = { { s = "Mind Blast" } }, filler = { "Smite" } },
+          medium = { steps = { { s = "Shadow Word: Pain" }, { s = "Mind Blast" } }, filler = { "Smite" } },
+          advanced = { steps = { { s = "Shadow Word: Pain" }, { s = "Mind Blast" }, { s = "Holy Fire" } }, filler = { "Smite" } } } },
       { id = "heal", label = "Heal", kind = "sequence", aim = "help", reset = "combat/12", fixedFill = 2,
         tiers = {
           simple = { steps = { { s = "Renew", k = "hot" } }, filler = { "Greater Heal", "Heal", "Lesser Heal" } },
@@ -76,11 +76,11 @@ D.sequences = {
           advanced = { steps = { "Kill Command", "Arcane Shot", "Multi-Shot", { "Steady Shot", "Aimed Shot" } } } } } } },
   mage = {
     _all = {
-      { id = "dps", label = "Damage", kind = "sequence", aim = "harm",
+      { id = "dps", label = "Damage", kind = "onebutton", aim = "harm",
         tiers = {
-          simple = { steps = { { s = "Fire Blast", k = "cd" } }, filler = { "Frostbolt", "Fireball" } },
-          medium = { steps = { { s = "Fire Blast", k = "cd" }, { s = "Ice Lance", k = "cd" } }, filler = { "Frostbolt", "Fireball" } },
-          advanced = { steps = { { s = "Pyroblast" }, { s = "Fire Blast", k = "cd" }, { s = "Ice Lance", k = "cd" } }, filler = { "Frostbolt", "Fireball" } } } } } },
+          simple = { steps = { { s = "Fire Blast" } }, filler = { "Frostbolt", "Fireball" } },
+          medium = { steps = { { s = "Fire Blast" }, { s = "Ice Lance" } }, filler = { "Frostbolt", "Fireball" } },
+          advanced = { steps = { { s = "Pyroblast" }, { s = "Fire Blast" }, { s = "Ice Lance" } }, filler = { "Frostbolt", "Fireball" } } } } } },
   shaman = {
     melee = {
       { id = "dps", label = "Damage", kind = "priority", aim = "melee", tip = "Stormstrike",
@@ -100,18 +100,18 @@ D.sequences = {
           medium = { steps = { { s = "Flame Shock", k = "dot" } }, filler = { "Lightning Bolt" } },
           advanced = { steps = { { s = "Flame Shock", k = "dot" } }, filler = { "Lightning Bolt" } } } } },
     _all = {
-      { id = "dps", label = "Damage", kind = "sequence", aim = "harm",
+      { id = "dps", label = "Damage", kind = "onebutton", aim = "harm",
         tiers = {
-          simple = { steps = { { s = "Flame Shock", k = "dot" } }, filler = { "Lightning Bolt" } },
-          medium = { steps = { { s = "Flame Shock", k = "dot" }, { s = "Chain Lightning", k = "cd" } }, filler = { "Lightning Bolt" } },
-          advanced = { steps = { { s = "Flame Shock", k = "dot" }, { s = "Chain Lightning", k = "cd" } }, filler = { "Lightning Bolt" } } } } } },
+          simple = { steps = { { s = "Flame Shock", rot = true } }, filler = { "Lightning Bolt" } },
+          medium = { steps = { { s = "Flame Shock", rot = true }, { s = "Chain Lightning" } }, filler = { "Lightning Bolt" } },
+          advanced = { steps = { { s = "Flame Shock", rot = true }, { s = "Chain Lightning" } }, filler = { "Lightning Bolt" } } } } } },
   druid = {
     tank = {
       { id = "dps", label = "Threat", kind = "priority", aim = "melee", tip = "Maul",
         tiers = {
           simple = { steps = { "Mangle (Bear)", "Maul" } },
           medium = { steps = { "Mangle (Bear)", "Lacerate", "Maul" } },
-          advanced = { steps = { "Mangle (Bear)", "Lacerate", "Swipe", "Maul" } } } } },
+          advanced = { steps = { "Mangle (Bear)", "Lacerate", "Maul" } } } } },
     melee = {
       { id = "dps", label = "Combo", kind = "sequence", aim = "harm", startattack = true, allowDup = true,
         tiers = {

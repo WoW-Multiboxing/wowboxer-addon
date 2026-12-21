@@ -33,6 +33,8 @@ ST.ITEMS = {
     function(v) local b = s2b(v); if b == nil then return false end st().animations = b; return true end },
   { "strip", "Sequence strip", function() return b2s(st().seqStrip ~= false) end,
     function(v) local b = s2b(v); if b == nil then return false end st().seqStrip = b; return true end },
+  { "next", "Next spell", function() return b2s(st().nextSpell ~= false) end,
+    function(v) local b = s2b(v); if b == nil then return false end st().nextSpell = b; return true end },
   { "mm", "Minimap button", function() return b2s(not st().minimapHidden) end,
     function(v) local b = s2b(v); if b == nil then return false end
       if ns.Minimap and ns.Minimap.SetHidden then ns.Minimap.SetHidden(not b) else st().minimapHidden = (not b) or nil end

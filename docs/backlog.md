@@ -1,5 +1,13 @@
 # WoWBoxer addon – backlog
 
+## The owner: TEST BUILD 1.3.2 – One button, next spell, mouse first, macro editor (Forever, Rip/Rup/Rap, /reload all three)
+1. /reload all three, press **Update macros** on each. Rup: New macro → **One button**: Mind Blast, Shadow Word: Pain,
+   filler Smite, wand on; put it on the bar.
+2. Rip targets a mob, Rup presses only that key: Pain first, Smites after, Mind Blast whenever it is ready, no cast cut
+   short by the wand; the button shows the spell that comes next. Then Rip takes a new mob: Pain comes first again.
+3. Rap: the same with Conflagrate, Immolate, filler Shadow Bolt. Hold the mouse over another mob: the spells go there.
+4. Rap: Copy, Paste and Edit text in the macro editor open on top. /reload all three → I read the logs; then **ship it**.
+
 ## The owner: TEST BUILD 1.3.1-test.11 – quests without the waits, names, /wbx team, bar fit (covers test.9 and test.10)
 1. /reload all three. Rip: open the Squad page, leave the group, press the **Invite squad** macro → Rup and Rap join.
 2. Rip: type `/wbx team` → the team box stays; chat says it is on and why. Setup: hover **Fit action bars** → it shows the rows.

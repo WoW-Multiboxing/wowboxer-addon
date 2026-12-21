@@ -171,6 +171,13 @@ end
 --- Does a conditional run pick a unit / friend-or-foe (so it is targeting, not [combat])?
 local function isTargeting(conds) return conds == "" or sfind(conds, "@", 1, true) or sfind(conds, "harm", 1, true) or sfind(conds, "help", 1, true) end
 
+--- The target line of a damage macro (Engine.targetLine) with the player's own chain: only the groups with a unit
+--- (your own target needs no /target), nil = no line needed.
+local function targetLine(chain)
+  local c = ""
+  for g in chain:gmatch("%b[]") do if sfind(g, "@", 1, true) and not sfind(g, "@player", 1, true) and not sfind(g, "help", 1, true) then c = c .. g end end
+  return c ~= "" and ("/target " .. c) or nil
+end
 --- Rewrite a body with override ov (targets/options). Returns body, {missing names}.
 function O.apply(body, ov, ctx)
   local lines = {}
@@ -184,28 +191,38 @@ function O.apply(body, ov, ctx)
   local chain, missing = "", {}
   local hasTargets = ov.targets and #ov.targets > 0
   if hasTargets or ov.mod then chain, missing = O.chain(ov, ctx, help) end
-  local out, hadStart, hadPet = {}, false, false
-  for _, l in ipairs(lines) do
-    local cmd, arg = smatch(l, "^(/%S+)%s*(.*)$")
-    local keep = true
-    if cmd == "/startattack" then hadStart = true; if ov.startattack == false then keep = false end end
-    if cmd == "/petattack" then hadPet = true; if ov.petattack == false then keep = false end end
-    if keep and cmd and (hasTargets or ov.mod) and (TARGET_CMDS[cmd] or (ATTACK_CMDS[cmd] and help ~= true)) then
-      local conds, rest = splitConds(arg)
-      if isTargeting(conds) then l = cmd .. " " .. chain .. (rest ~= "" and (" " .. rest) or "") end
-    end
-    if keep and cmd == "/castsequence" and ov.reset then
-      l = l:gsub(" reset=%S+ ", " reset=" .. ov.reset .. " ", 1)
-      if not sfind(l, " reset=", 1, true) then
-        local c, rest = splitConds((smatch(l, "^/castsequence%s*(.*)$")))
-        l = "/castsequence " .. (c ~= "" and (c .. " ") or "") .. "reset=" .. ov.reset .. " " .. rest
+  local out, hadStart, hadPet
+  local function build(short)
+    out, hadStart, hadPet = {}, false, false
+    for _, l in ipairs(lines) do
+      local cmd, arg = smatch(l, "^(/%S+)%s*(.*)$")
+      local keep = true
+      if cmd == "/target" and hasTargets and help ~= true then l = targetLine(chain); keep = l ~= nil end
+      if cmd == "/startattack" then hadStart = true; if ov.startattack == false then keep = false end end
+      if cmd == "/petattack" then hadPet = true; if ov.petattack == false then keep = false end end
+      if keep and cmd and (hasTargets or ov.mod) and (TARGET_CMDS[cmd] or (ATTACK_CMDS[cmd] and help ~= true)) then
+        local conds, rest = splitConds(arg)
+        if isTargeting(conds) then l = cmd .. " " .. (short or chain) .. (rest ~= "" and (" " .. rest) or "") end
       end
+      if keep and cmd == "/castsequence" and ov.reset then
+        l = l:gsub(" reset=%S+ ", " reset=" .. ov.reset .. " ", 1)
+        if not sfind(l, " reset=", 1, true) then
+          local c, rest = splitConds((smatch(l, "^/castsequence%s*(.*)$")))
+          l = "/castsequence " .. (c ~= "" and (c .. " ") or "") .. "reset=" .. ov.reset .. " " .. rest
+        end
+      end
+      if keep then out[#out + 1] = l end
     end
-    if keep then out[#out + 1] = l end
+  end
+  build()
+  -- too long: after the target line the own target is the right one, so the other lines need only that
+  if hasTargets and help ~= true and #tconcat(out, "\n") > ns.Rules.MACRO_LIMIT and targetLine(chain) and sfind(body, "\n/target [", 1, true) then
+    build((ov.mod and ("[mod:" .. ov.mod .. ",@player]") or "") .. "[harm,nodead]")
   end
   -- add /startattack or /petattack right after #showtooltip (enemy keys only)
   local function addAfterTip(line)
     local at = (out[1] and sfind(out[1], "^#show")) and 2 or 1
+    if out[at] and sfind(out[at], "/target [", 1, true) then at = at + 1 end -- after the target line
     table.insert(out, at, line)
   end
   local harmChain = (hasTargets and help ~= true and chain ~= "") and chain or "[harm,nodead]"
@@ -288,6 +305,7 @@ function O.fromBody(body, ctx)
   local first
   for line in (body .. "\n"):gmatch("([^\n]*)\n") do
     local cmd, arg = smatch(line, "^(/%S+)%s*(.*)$")
+    if cmd == "/target" and isTargeting(splitConds(arg)) then first = splitConds(arg) .. "[harm,nodead]"; break end -- the target line
     if cmd and TARGET_CMDS[cmd] then local c = splitConds(arg); if isTargeting(c) then first = c; break end end
   end
   local out = {}

@@ -221,7 +221,7 @@ fresh()
 Core.db.settings.advanced = nil
 
 -- §1 Add takes every spell the picker offers (Shoot, talent and book spells), also from Paste
-A.openNew(P); KE.frame.choice.more:Click() -- Priority: every spell is a plain step
+A.openNew(P); KE.frame.choice.more:Click(); KE.setKind("priority") -- Priority: every spell is a plain step
 local offered, refused = KE.spellChoices(me, 20), {}
 H.ok(#offered > 5, "§1 the picker offers spells (" .. #offered .. ")")
 local hasShoot = false
@@ -371,7 +371,7 @@ H.ok(s5.kind == "priority" and #s5.steps == 1 and s5.steps[1] == "Mind Blast" an
 
 -- §6 a one-step Priority reopens as Priority, a Single spell as Single, an old one-step (no flag) as Single
 fresh()
-A.openNew(P); KE.frame.choice.more:Click(); KE.addStep("Mind Blast"); A.ef.save:Click()
+A.openNew(P); KE.frame.choice.more:Click(); KE.setKind("priority"); KE.addStep("Mind Blast"); A.ef.save:Click()
 A.openEditor(P, "WBX C1")
 H.eq(KE.frame.draft.kind, "priority", "§6 a one-step Priority reopens as Priority")
 H.eq(KE.frame.kind.label:GetText(), "Priority", "§6 … and the dropdown says so")
@@ -605,6 +605,54 @@ local lg = {}
 for _, e in ipairs(Core.db.log) do lg[#lg + 1] = e.m end
 lg = table.concat(lg, "\n")
 for _, x in ipairs({ "copy opened", "paste opened", "paste: Use it", "pasted into", "edit text WBX C1", "edit text saved" }) do H.ok(lg:find("own macro: " .. x, 1, true), "log: " .. x) end
+
+-- ------------------------------------------------------------------ 21 Dec 2026: One button, Priority's order
+fresh()
+A.closeEditor(); if ns.CopyBox.frame then ns.CopyBox.frame:Hide() end
+A.openNew(P); KE.frame.choice.more:Click()
+H.eq(KE.frame.draft.kind, "onebutton", "One button is the third choice of a new macro")
+KE.addStep("Shadow Word: Pain"); KE.addStep("Mind Blast")
+H.eq(steps(), "Mind Blast,Shadow Word: Pain", "One button: Add puts a cooldown spell in When ready by itself")
+H.ok(KE.frame.rotLabel:IsShown() and KE.frame.stepsLabel:GetText() == "When ready", "One button: a header over each group")
+H.ok(KE.frame.stepBtns[2]:GetLeft() - KE.frame.stepBtns[1]:GetLeft() > KE.frame.pitch, "One button: a space between the groups")
+W.env.GetCursorInfo = function() return "spell", 1, "spell", 589 end
+if CS then CS.GetSpellName = function() return "Renew" end end
+W.env.GetSpellInfo = function() return "Renew" end
+W.cursorPos = { (st:GetLeft() + 5) * st:GetEffectiveScale(), (st:GetTop() - 17) * st:GetEffectiveScale() }
+st._scripts.OnReceiveDrag(st)
+W.env.GetCursorInfo, W.env.GetSpellInfo = oldInfo, oldName
+if CS then CS.GetSpellName = oldCS end
+H.eq(steps(), "Mind Blast,Renew,Shadow Word: Pain", "One button: a spell dropped on the wrong group goes to its own")
+KE.removeStep(2)
+KE.addStep("Holy Fire"); drag(3, 2)
+H.eq(steps(), "Mind Blast,Holy Fire,Shadow Word: Pain", "One button: drag inside a group")
+drag(3, 1)
+H.eq(steps(), "Mind Blast,Shadow Word: Pain,Holy Fire", "One button: dragged to the other group: first of its own")
+KE.addStep("Shoot"); H.ok(steps() == "Mind Blast,Shadow Word: Pain,Holy Fire" and KE.frame.draft.wand, "One button: Shoot is the wand line, never a step")
+KE.frame.draft.steps = { "Mind Blast", "Shadow Word: Pain" }
+pickRow("Smite").fill:Click()
+local b1 = KE.preview(me, KE.frame.draft, 20).macro
+H.ok(b1:find("/cast [^\n]*Mind Blast\n/castsequence [^\n]* reset=target[%a/]* Shadow Word: Pain, Smite, Smite", 1) and b1:find("!Shoot$"), "One button: cooldowns, then one rotation, then the wand:\n" .. b1)
+H.ok(KE.frame.fillChip.count:GetText():find("^×%d$") and KE.frame.fillChip.count:GetText() ~= "×0", "One button: the filler chip shows the counted fillers")
+KE.frame.draft.name = "One"; A.ef.save:Click()
+H.ok(me.customSeq[1].kind == "onebutton" and me.customSeq[1].fills == 0 and desired("WBX C1").body == b1, "One button: saved and built as shown")
+H.eq(Book.badge(desired("WBX C1")), "ONE", "One button: its badge")
+A.openEditor(P, "WBX C1")
+H.ok(KE.frame.draft.kind == "onebutton" and not A.unsaved(), "One button: reopens without changes")
+KE.setKind("sequence"); H.eq(KE.frame.draft.fills, 2, "to Sequence: a real filler count"); A.closeEditor()
+local dk = ns.Share.decodeKey(KE.shareKey(me, me.customSeq[1], "WBX C1"))
+H.ok(dk and dk.kind == "onebutton" and dk.wand == true and dk.fills == 0, "One button: the shared macro keeps its kind, fillers and wand")
+-- Priority: the always-ready step in the middle
+A.openNew(P); KE.frame.choice.more:Click(); KE.setKind("priority")
+KE.addStep("Shadow Word: Pain"); KE.addStep("Mind Blast"); KE.addStep("Shoot")
+H.ok(KE.frame.stepBtns[1].bad and KE.frame.stepBtns[1].red:IsShown() and not KE.frame.stepBtns[2].bad, "Priority: red mark on the step that blocks the others")
+H.ok(KE.frame.warnFull:find("recast on every press", 1, true), "Priority: a DoT gets the warning")
+KE.frame.moveLast:Click()
+H.eq(steps(), "Mind Blast,Shadow Word: Pain,Shoot", "Priority: Move it last (above Shoot)")
+H.ok(not KE.frame.moveLast:IsShown() and not KE.frame.stepBtns[2].red:IsShown(), "… and the mark is gone")
+KE.setKind("onebutton")
+H.eq(steps(), "Mind Blast,Shadow Word: Pain", "Priority to One button: grouped, Shoot is the wand line")
+A.closeEditor()
 
 H.eq(errors(), "", "no Lua errors in the log")
 os.exit(H.report("editor flows") and 0 or 1)

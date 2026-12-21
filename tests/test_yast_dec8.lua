@@ -155,8 +155,8 @@ do
   H.ok(meB.realm == "Ashbringer", tag .. "Ashbringer's own member carries its surname")
   B.ns.Core.sync({})
   local assists = 0
-  for _, m in ipairs(B.W.char) do if m.name:match("^WBX [KS]%d") and m.body:find("/assist party1", 1, true) then assists = assists + 1 end end
-  H.ok(assists > 0, tag .. "Ashbringer's damage macros /assist the leader (party1): " .. assists)
+  for _, m in ipairs(B.W.char) do if m.name:match("^WBX [KS]%d") and m.body:find("[@party1target,harm", 1, true) then assists = assists + 1 end end
+  H.ok(assists > 0, tag .. "Ashbringer's damage macros take the leader's target (party1): " .. assists)
   prove(clients, beat, tag)
 end
 

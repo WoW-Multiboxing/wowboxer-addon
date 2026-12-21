@@ -700,7 +700,7 @@ function A.openEditor(parent, name, label)
   f.lines, f.linesOrig = {}, {}
   for _, x in ipairs(f.lineList) do f.lines[x.key] = x.on; f.linesOrig[x.key] = x.on end
   -- 1 Spells: what the macro casts
-  local kind = (d.seq and d.seq.base == "priority") and "Priority" or (d.seq and "Sequence") or "Single spell"
+  local kind = (d.seq and d.seq.base == "priority") and "Priority" or (d.seq and d.seq.base == "onebutton") and "One button" or (d.seq and "Sequence") or "Single spell"
   local names = {}
   for _, s in ipairs(d.steps or {}) do names[#names + 1] = s.name end
   if #names == 0 and d.spell then names[1] = d.spell.name end

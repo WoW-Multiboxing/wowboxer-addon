@@ -74,10 +74,11 @@ function S.cleanCustom(list)
         for i, s in ipairs(c.steps) do if i > 12 then break end local v = str(s); if v ~= "" then steps[#steps + 1] = v end end
       end
       local fills = floor((tonumber(c.fills) or 1) + 0.5)
+      local auto = c.kind == "onebutton" and fills <= 0 -- One button: 0 = WoWBoxer counts the fillers by the DoTs
       if fills == 0 then fills = 1 end
       local x = { id = safeId(c.id, "q"), name = (R.cleanText(c.name, 24) or ""), kind = E.contains(E.CUSTOM_KINDS, c.kind) and c.kind or "sequence",
         aim = E.contains(E.CUSTOM_AIMS, c.aim) and c.aim or "harm", steps = steps, filler = str(c.filler),
-        fills = max(1, min(6, fills)), reset = E.contains(E.CUSTOM_RESETS, c.reset) and c.reset or "combat" }
+        fills = auto and 0 or max(1, min(6, fills)), reset = E.contains(E.CUSTOM_RESETS, c.reset) and c.reset or "combat" }
       if x.name == "" then x.name = "My key" end
       if seen[x.id] then x.id = S.uid("q") end
       seen[x.id] = true

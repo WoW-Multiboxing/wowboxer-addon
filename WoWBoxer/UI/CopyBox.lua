@@ -126,7 +126,7 @@ function CB.parse(text)
   local parts = {}
   for _, n in ipairs(d.steps) do parts[#parts + 1] = n end
   if d.filler and d.filler ~= "" then parts[#parts + 1] = d.filler .. " ×" .. d.fills end
-  f.result:SetText("|cffb7f07a" .. (d.kind == "priority" and "Priority list" or "Sequence") .. ":|r " .. table.concat(parts, " → ") ..
+  f.result:SetText("|cffb7f07a" .. (d.kind == "priority" and "Priority list" or d.kind == "onebutton" and "One button" or "Sequence") .. ":|r " .. table.concat(parts, " → ") ..
     " (" .. (d.aim == "help" and "friendly" or "enemy") .. ")" .. (CB.droppedNote(d) and ("\n|cfff0b43c" .. CB.droppedNote(d) .. "|r") or ""))
   f.use:SetEnabled(true)
   return d

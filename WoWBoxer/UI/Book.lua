@@ -97,6 +97,7 @@ end
 function Book.describe(d, mem)
   if not d then return "" end
   if d.seq and d.seq.base == "priority" then return "Each press casts the first ready spell." end
+  if d.seq and d.seq.base == "onebutton" then return "Each press casts a ready cooldown, otherwise the next spell of the rotation." end
   if d.group == "sequence" or (d.group == "custom" and d.seq) then return "Each press casts the next spell." end
   if d.group == "helper" then return Book.helperShort(d.key, mem) end
   local body = d.body or ""
@@ -181,7 +182,7 @@ end
 --- "SEQ" for a castsequence key, "PRI" for a priority key, nil otherwise.
 function Book.badge(d)
   if not (d and d.seq) or d.seq.kind == "single" then return nil end
-  return d.seq.base == "priority" and "PRI" or "SEQ"
+  return d.seq.base == "priority" and "PRI" or d.seq.base == "onebutton" and "ONE" or "SEQ"
 end
 --- "Imm", "SB", "SWP": a step's short name.
 function Book.abbrev(name)
@@ -710,7 +711,7 @@ local function cellTooltip(GT, c)
     local _, me = Core().me()
     if me and not me.leader and not ns.Kit.takesTarget(me) then
       -- [AFKLAR result 9 Nov 2026] combo points (like the wand's auto-repeat) need the follower's own target; with
-      -- "Take the leader's target" on (the default) the key does /assist first, so this tip is only for "off"
+      -- "Take the leader's target" on (the default) the key targets first, so this tip is only for "off"
       GT:AddLine("Combo points stay on your own target: if they don't add up, press Assist first (one press), or turn on Take the leader's target (Squad).", 1, 0.82, 0.4, true)
     end
   end

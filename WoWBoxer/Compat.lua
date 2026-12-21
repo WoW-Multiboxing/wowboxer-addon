@@ -219,6 +219,71 @@ function C.bestRankId(spell)
   return nil
 end
 
+--- Can this spell be cast right now? true / false, or nil when the client does not say. Read-only.
+--- unit (optional) = who it is for: out of range counts as "no". Ready = off cooldown, or only the global cooldown is
+--- left, or the rest fits in the spell queue window. Forever: in combat the cooldown's times are secret values, but
+--- isActive and isOnGCD are plain booleans (seen in EllesmereUI's action bars, 21 Dec 2026).
+--- Second value: seconds until the cooldown ends (nil = unknown or ready).
+function C.spellReady(spell, unit)
+  local id = C.bestRankId(spell)
+  if not id then return nil end
+  local function num(v) v = C.safe(v); return type(v) == "number" and v or nil end
+  local function flag(v) if C.isSecret(v) then return nil end if v == 1 then return true elseif v == 0 then return false end return v end
+  local CS = G.C_Spell
+  -- usable: mana, stance, a proc that is up
+  local ok, usable = false, nil
+  if CS and CS.IsSpellUsable then ok, usable = pcall(CS.IsSpellUsable, id) elseif G.IsUsableSpell then ok, usable = pcall(G.IsUsableSpell, id) end
+  if ok then usable = flag(usable) else usable = nil end
+  if usable == false or (ok and usable == nil and not (CS and CS.IsSpellUsable)) then return false end
+  -- cooldown
+  local now = G.GetTime and num(G.GetTime()) or 0
+  local start, dur, left, known
+  if CS and CS.GetSpellCooldown then
+    local ok2, i = pcall(CS.GetSpellCooldown, id)
+    if ok2 and type(i) == "table" and not C.isSecret(i) then
+      start, dur = num(i.startTime), num(i.duration)
+      local active, gcd = flag(i.isActive), flag(i.isOnGCD)
+      if active == false or gcd == true then left, known = 0, true end
+      if not known and not (start and dur) and active == true then
+        if gcd == false then return false end
+        return nil
+      end
+    end
+  elseif G.GetSpellCooldown then
+    local ok2, a, b = pcall(G.GetSpellCooldown, id)
+    if ok2 then start, dur = num(a), num(b) end
+  end
+  if not known and start and dur then left, known = math.max(0, start > 0 and (start + dur - now) or 0), true end
+  if not known then return nil end
+  if left > 0 then
+    local queue = (tonumber(G.GetCVar and C.safe(G.GetCVar("SpellQueueWindow"))) or 400) / 1000
+    if dur and dur > 1.5 and left > queue then return false, left end
+  end
+  -- range: only when the client can tell
+  if unit then
+    local ok3, inRange = false, nil
+    if CS and CS.IsSpellInRange then ok3, inRange = pcall(CS.IsSpellInRange, id, unit)
+    elseif G.IsSpellInRange then ok3, inRange = pcall(G.IsSpellInRange, spell.name, unit) end
+    if ok3 and flag(inRange) == false then return false end
+  end
+  return true
+end
+--- The first unit of a macro's target conditions that is there now ("[@mouseover,harm,nodead][@party1target,…][harm…]"),
+--- or nil when none is (or the client does not say). Read-only.
+function C.macroUnit(conds)
+  local function yes(f, ...) if not f then return nil end local ok, v = pcall(f, ...); if not ok or C.isSecret(v) then return nil end return v and true or false end
+  for g in tostring(conds or ""):gmatch("%[([^%]]*)%]") do
+    local u = g:match("@(%w+)") or "target"
+    if yes(G.UnitExists, u) then
+      local harm, help, nodead = g:find("harm", 1, true), g:find("help", 1, true), g:find("nodead", 1, true)
+      local good = (not harm or yes(G.UnitCanAttack, "player", u) ~= false) and (not help or yes(G.UnitCanAssist, "player", u) ~= false)
+        and (not nodead or yes(G.UnitIsDeadOrGhost, u) ~= true)
+      if good then return u end
+    end
+  end
+  return nil
+end
+
 -- ------------------------------------------------------------------ macros
 -- Mhortar, #help 18 Dec: "No free macro slot" while the AddOn said 10 of 18. On Forever MAX_ACCOUNT_MACROS and
 -- MAX_CHARACTER_MACROS are not globals (Blizzard_MacroUI is load-on-demand; every diagnose said "missing"), so the

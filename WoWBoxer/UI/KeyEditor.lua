@@ -13,7 +13,16 @@ local MAX_STEPS = 12
 -- short labels (the dropdown never cuts them); what each kind does is in the tooltip
 local KINDS = { { "single", "Single spell", "One spell, cast on the target you choose." },
   { "sequence", "Sequence", "/castsequence: each press casts the next step." },
-  { "priority", "Priority", "Each press casts the first spell that is ready." } }
+  { "onebutton", "One button", "Each press casts a ready cooldown, otherwise the next spell of the rotation." } }
+-- a Priority made before 21 Dec 2026 stays one until the player picks another kind (One button took its place)
+local KIND_OLD = { "priority", "Priority", "Each press casts the first ready spell: cooldowns first, one spell without a cooldown last." }
+local function kinds(d)
+  if not (d and (d.kind == "priority" or d.wasPriority)) then return KINDS end
+  local v = {}
+  for i, k in ipairs(KINDS) do v[i] = k end
+  v[#v + 1] = KIND_OLD
+  return v
+end
 local AIMS = { { "harm", "Enemy" }, { "help", "Friendly" } }
 local RESETS = { { "combat", "Reset after combat" }, { "target/combat", "Reset on new target" }, { "combat/12", "Reset after 12 s" } }
 
@@ -87,11 +96,58 @@ end
 --- Sequence / Priority / Single spell. Shoot as a step of a Priority macro becomes the wand line in a sequence.
 function KE.setKind(kind)
   local d = KE.frame.draft
+  if d.kind == "priority" then d.wasPriority = true end
+  if kind == "onebutton" and d.kind ~= "onebutton" then d.fills, d.reset = 0, "target/combat"
+  elseif kind ~= "onebutton" and (d.fills or 0) < 1 then d.fills = 2 end
   d.kind = kind
-  if kind == "sequence" then
+  if kind == "sequence" or kind == "onebutton" then
     for i = #d.steps, 1, -1 do if KE.isWand(d.steps[i]) then table.remove(d.steps, i); d.wand, d.wandSet = true, true end end
   end
   KE.Refresh()
+end
+--- One button: the spells with a cooldown first (When ready), then the rest (Rotation); each keeps its order. A filler with
+--- a cooldown is no filler: it goes to When ready. Returns how many are in When ready.
+function KE.group(d)
+  if not (d and d.kind == "onebutton") then return 0 end
+  local by = {}
+  local _, m = Core().me()
+  for _, s in ipairs(m and ns.Kit.customSpellsOf(m) or {}) do by[s.name] = by[s.name] or s end
+  local function ready(n) return by[n] ~= nil and E().whenReady(by[n]) end
+  if d.filler ~= "" and ready(d.filler) then d.steps[#d.steps + 1] = d.filler; d.filler = "" end
+  local a, b, seen = {}, {}, {}
+  for _, n in ipairs(d.steps) do
+    if not ready(n) then b[#b + 1] = n elseif not seen[n] then seen[n] = true; a[#a + 1] = n end
+  end
+  local n = #a
+  for _, x in ipairs(b) do a[#a + 1] = x end
+  d.steps = a
+  return n
+end
+--- Priority: the steps that are always ready although other spells stand under them (those never cast), {[i] = true}.
+function KE.blockers(m, d)
+  local out = {}
+  if d.kind ~= "priority" then return out end
+  local by = {}
+  for _, s in ipairs(ns.Kit.customSpellsOf(m)) do by[s.name] = by[s.name] or s end
+  local last = #d.steps
+  while last > 1 and KE.isWand(d.steps[last]) do last = last - 1 end
+  for i = 1, last - 1 do
+    local s = by[d.steps[i]]
+    if s and not KE.isWand(s.name) and not E().whenReady(s) then out[i] = true end
+  end
+  return out
+end
+--- "Move it last": the first always-ready step goes under the others (above Shoot).
+function KE.moveLast()
+  local d = KE.frame and KE.frame.draft
+  local _, m = Core().me()
+  if not (d and m) then return end
+  local i = next(KE.blockers(m, d)) and 1
+  while i and not KE.blockers(m, d)[i] do i = i + 1 end
+  if not i then return end
+  local at = #d.steps + 1
+  while at > 2 and KE.isWand(d.steps[at - 1]) do at = at - 1 end
+  KE.moveStep(i, at)
 end
 --- An own macro as it is shared (Copy…): with its wand line on or off, when it has one. on = the draft's own state.
 function KE.shareKey(m, c, name, on)
@@ -121,15 +177,24 @@ function KE.preview(m, c, L, per)
   local r = E().buildCustom(m.cls, c, ctx, has, { melee = ns.Kit.isMelee(m) })
   local sp = {}
   for _, n in ipairs(c.steps or {}) do local s = has(n); if s then sp[#sp + 1] = s end end
-  local filler = (c.kind == "sequence" and c.filler and c.filler ~= "") and has(c.filler) or nil
+  local filler = (c.kind ~= "priority" and c.filler and c.filler ~= "") and has(c.filler) or nil
   local warn = E().customWarnings(c.kind, sp, filler, c.aim, m.cls)
   for _, w in ipairs(KE.extraWarnings(c, sp, filler)) do warn[#warn + 1] = w end
   return r, warn
 end
 
+--- Nukes that leave a small burn: recasting them is what they are for, so they are no DoTs here.
+local BURN_NUKES = { Fireball = true, Pyroblast = true, ["Holy Fire"] = true, ["Frostfire Bolt"] = true }
 --- Warnings the addon adds on top of the companion's (docs: the owner's warlock key with Demon Skin + Summon Imp).
 function KE.extraWarnings(c, sp, filler)
   local out = {}
+  if c.kind == "priority" and c.aim == "harm" and #sp > 1 then
+    for _, s in ipairs(sp) do
+      if (s.durSec or 0) > 0 and (s.cdSec or 0) == 0 and not BURN_NUKES[s.name] then
+        out[#out + 1] = s.name .. " is recast on every press: a macro cannot see if the DoT is still on the target. Use One button or a Sequence for DoTs."
+      end
+    end
+  end
   if c.aim ~= "harm" then return out end
   local buffs, slow = {}, {}
   for _, s in ipairs(sp) do
@@ -154,6 +219,8 @@ function KE.shortWarning(w)
   if many then return many .. ": buffs – put them on their own macro" end
   local slow = w:match("^Long casts: (.-) – ")
   if slow then return "Long cast: " .. slow end
+  local dot = w:match("^(.-) is recast on every press:")
+  if dot then return dot .. ": recast on every press – use One button" end
   local head = w:match("^(.-)[:;]") or w:match("^(.-)%.%s") or w
   local words, out = 0, {}
   for word in head:gmatch("%S+") do
@@ -244,18 +311,19 @@ function KE.Build(parent)
 
   local function cyc(width, values, key)
     return W.dropdown(f, { width = width, values = function() return values end, get = function() return f.draft and f.draft[key] end,
-      set = function(v) if key == "kind" then KE.setKind(v) else f.draft[key] = v; KE.Refresh() end end })
+      set = function(v) f.draft[key] = v; KE.Refresh() end })
   end
-  f.kind = cyc(190, KINDS, "kind")
+  f.kind = W.dropdown(f, { width = 190, values = function() return kinds(f.draft) end, get = function() return f.draft and f.draft.kind end,
+    set = function(v) KE.setKind(v) end })
   f.kind:SetPoint("TOPLEFT", 10, -58)
   f.aim = cyc(110, AIMS, "aim")
   f.aim:SetPoint("LEFT", f.kind, "RIGHT", 6, 0)
   f.reset = cyc(170, RESETS, "reset")
   f.reset:SetPoint("TOPLEFT", 10, -84)
-  f.fills = W.dropdown(f, { width = 110, values = function() local v = {}; for i = 1, 6 do v[#v + 1] = { i, "Filler × " .. i } end return v end,
+  f.fills = W.dropdown(f, { width = 110, values = function() local v = {}; if f.draft and f.draft.kind == "onebutton" then v[1] = { 0, "Filler: auto" } end; for i = 1, 6 do v[#v + 1] = { i, "Filler × " .. i } end return v end,
     get = function() return f.draft and f.draft.fills end, set = function(v) f.draft.fills = v; KE.Refresh() end })
   f.fills:SetPoint("LEFT", f.reset, "RIGHT", 6, 0)
-  W.ddTip(f.kind, "Kind", "Single spell: one spell. Sequence (/castsequence): each press casts the next step. Priority: each press casts the first step that is ready.")
+  W.ddTip(f.kind, "Kind", "Single spell: one spell. Sequence (/castsequence): each press casts the next step. One button: each press casts the first cooldown spell that is ready, otherwise the next spell of the rotation. Priority (older macros): each press casts the first spell in the list that is ready, so put spells with a cooldown first and one spell without a cooldown last.")
   W.ddTip(f.aim, "Aim", "Who the macro casts on: an enemy (your or the leader's target) or a friend.")
   f.aim:Hide()
   f.preset = W.dropdown(f, { width = 130, values = function() return KE.presetValues() end,
@@ -284,14 +352,14 @@ function KE.Build(parent)
   ch.single:SetPoint("TOPRIGHT", ch, "TOP", -8, -120)
   ch.seq = W.button(ch, "Sequence", 150, 34, function() choose("sequence") end, "Several spells: each press casts the next one (DoTs first, then a filler).")
   ch.seq:SetPoint("TOPLEFT", ch, "TOP", 8, -120)
-  ch.more = W.button(ch, "Priority", 90, 22, function() choose("priority") end, "More: a priority list – each press casts the first spell that is ready.")
-  ch.more:SetPoint("TOP", 0, -170)
+  ch.more = W.button(ch, "One button", 150, 34, function() choose("onebutton") end, "Cooldowns when they are ready, otherwise your rotation (DoTs, then the filler). WoWBoxer sorts the spells for you.")
+  ch.more:SetPoint("TOP", 0, -164)
   ch.cancel = W.button(ch, "Cancel", 80, 24, function() KE.Close() end, "Closes this. Nothing is made.")
   ch.cancel:SetPoint("BOTTOMRIGHT", -10, 8)
   ch:Hide()
   f.choice = ch
   W.ddTip(f.reset, "Starts over", "When the sequence starts again from the first step.")
-  W.ddTip(f.fills, "Filler", "How many times the filler spell is cast between the other steps.")
+  W.ddTip(f.fills, "Filler", "How many times the filler spell is cast between the other steps. Auto (One button): so many that your DoTs come back about when they run out.")
 
   -- steps strip: the spells as chips in order, each with a small x; drag a chip to a new place, or out to remove it;
   -- then the filler and the wand line as chips of their own (KE.layoutStrip)
@@ -308,7 +376,17 @@ function KE.Build(parent)
   f.wand:SetPoint("TOPLEFT", 124, -105)
   f.wand:Hide()
   W.tip(f.wand, "Wand", "Ends the macro with /cast !Shoot: when the spells can't be cast (no mana, cooldown, moving), the press shoots your wand. The same choice as the wand icon on My macros.")
+  -- One button: a header over each group of chips
+  f.stepsLabel = sl
+  f.rotLabel = W.text(f, "GameFontNormalSmall", nil, W.GOLD)
+  f.rotLabel:SetText("Rotation")
+  f.rotLabel.wbxCopy = "label"
+  f.rotLabel:Hide()
   f.strip = W.box(f, 0.05, 0.04, 0.025, 0.95)
+  f.split = f.strip:CreateTexture(nil, "ARTWORK")
+  f.split:SetColorTexture(1, 0.82, 0, 0.5)
+  f.split:SetSize(1, 26)
+  f.split:Hide()
   f.strip:SetPoint("TOPLEFT", 10, -128)
   f.strip:SetSize(312, 34)
   f.strip:EnableMouse(true)
@@ -356,8 +434,13 @@ function KE.Build(parent)
     b:SetScript("OnDragStop", function(self) self:SetAlpha(1); f.mark:Hide(); KE.dropStep() end)
     W.tooltip(b, function(GT)
       GT:AddLine(f.draft and f.draft.steps[b.i] or "", 1, 0.82, 0)
+      if b.bad then GT:AddLine("Always ready: the steps under it never cast. Move it last.", 1, 0.4, 0.35, true) end
       GT:AddLine("Drag to move it, drag it out to remove it", 0.66, 0.6, 0.49)
     end)
+    b.red = b:CreateTexture(nil, "BACKGROUND")
+    b.red:SetAllPoints()
+    b.red:SetColorTexture(0.9, 0.12, 0.08, 1)
+    b.red:Hide()
     f.stepBtns[i] = b
   end
   f.fillChip = chip(function() f.draft.filler = ""; KE.Refresh() end, "No filler", "Takes the filler out of the sequence.")
@@ -377,7 +460,7 @@ function KE.Build(parent)
   f.mark:SetScript("OnUpdate", function(self)
     local at = KE.dropIndex()
     self.t:SetShown(at ~= nil)
-    if at then self:ClearAllPoints(); self:SetPoint("LEFT", 4 + (at - 1) * (f.pitch or 25), 0) end
+    if at then self:ClearAllPoints(); self:SetPoint("LEFT", KE.gapX(at) - 1, 0) end
   end)
   f.mark:Hide()
   f.fillerText = W.line(f, "GameFontHighlightSmall", nil, W.TEXT)
@@ -388,6 +471,11 @@ function KE.Build(parent)
   fHit:SetAllPoints(f.fillerText)
   W.tip(fHit, "Filler", "A sequence macro can repeat one spell between the other steps. Pick it with Filler in the spell list; set how often with Filler × N. " ..
     "Shoot (wand) is never a step or the filler of a sequence: tick Wand and it runs after it. The x on a chip takes it out.")
+
+  -- Priority: one click puts an always-ready step under the others
+  f.moveLast = W.button(f, "Move it last", 90, 18, function() KE.moveLast() end, "The step marked red is always ready, so the steps under it never cast. This puts it last.")
+  f.moveLast:SetPoint("TOPRIGHT", f.strip, "BOTTOMRIGHT", 0, -3)
+  f.moveLast:Hide()
 
   -- spell picker (right)
   local pl = W.text(f, "GameFontNormal", nil, W.GOLD)
@@ -531,7 +619,7 @@ function KE.usePasted(d)
   if kind == "priority" and #steps == 1 and d.single ~= false then kind = "single" end
   x.kind, x.aim, x.steps, x.filler, x.fills, x.reset = kind, d.aim, steps, filler, d.fills or 1, d.reset or "combat"
   if type(d.wand) == "boolean" then x.wand, x.wandSet = d.wand, true end -- else the tick stays as it is
-  if kind == "sequence" then -- Shoot in a pasted sequence: the wand line, never a step or the filler
+  if kind ~= "priority" and kind ~= "single" then -- Shoot in a pasted sequence: the wand line, never a step or the filler
     local keep = {}
     for _, n in ipairs(x.steps) do if KE.isWand(n) then x.wand, x.wandSet = true, true else keep[#keep + 1] = n end end
     x.steps = keep
@@ -555,8 +643,17 @@ function KE.dropIndex()
   local l, r, top, bottom = f.strip:GetLeft(), f.strip:GetRight(), f.strip:GetTop(), f.strip:GetBottom()
   local slack = 6 -- a little beside the strip still counts: only a clear drag out removes
   if not (l and r and top and bottom) or x < l - slack or x > r + slack or y > top + slack or y < bottom - slack then return nil end
-  local at = math.floor((x - l - 5) / (f.pitch or 25) + 0.5) + 1
-  return math.max(1, math.min((f.shownSteps or 0) + 1, at))
+  local best, dist = 1, nil
+  for at = 1, (f.shownSteps or 0) + 1 do
+    local away = math.abs(x - l - KE.gapX(at))
+    if dist == nil or away < dist then best, dist = at, away end
+  end
+  return best
+end
+--- The x of the gap before chip `at` in the strip (One button has a space between its two groups).
+function KE.gapX(at)
+  local f = KE.frame
+  return 5 + (at - 1) * (f.pitch or 25) + (((f.readyN or 0) > 0 or f.grouped) and at > (f.readyN or 0) and (f.groupGap or 0) or 0)
 end
 --- Take step i out. Shoot as a step (Priority): the wand is off then, no wand line comes in its place.
 function KE.removeStep(i)
@@ -592,7 +689,7 @@ function KE.addStep(name, at)
     Core().print("|cffff8a80" .. tostring(name) .. " can't go into a macro: not one of your spells at this level.|r"); return false
   end
   local d = f.draft
-  if d.kind == "sequence" and KE.isWand(name) then KE.setWand(true); return true end -- the wand line
+  if (d.kind == "sequence" or d.kind == "onebutton") and KE.isWand(name) then KE.setWand(true); return true end -- the wand line
   if d.kind == "single" then d.steps[1] = name; KE.Refresh(); return true end -- the other steps stay for Sequence
   if #d.steps >= MAX_STEPS then Core().print("A macro holds at most " .. MAX_STEPS .. " steps."); return false end
   table.insert(d.steps, math.min(#d.steps + 1, at or (#d.steps + 1)), name)
@@ -689,7 +786,7 @@ end
 function KE.canSave(d)
   if not d then return false end
   local x = KE.engineDraft(d)
-  return #x.steps > 0 or (x.kind == "sequence" and (x.filler or "") ~= "")
+  return #x.steps > 0 or (x.kind ~= "priority" and (x.filler or "") ~= "")
 end
 --- Does the open draft have unsaved changes?
 function KE.dirty() local f = KE.frame; return f ~= nil and f.draft ~= nil and KE.sig(f.draft) ~= f.orig end
@@ -702,7 +799,9 @@ function KE.Refresh()
   local L = ns.Compat.playerLevel()
   local d = f.draft
   f.kind.Refresh(); f.aim.Refresh(); f.reset.Refresh(); f.fills.Refresh(); f.preset.Refresh()
-  local seq = d.kind == "sequence"
+  local one = d.kind == "onebutton"
+  local seq = d.kind == "sequence" or one
+  f.readyN, f.grouped = KE.group(d), one
   f.reset:SetShown(seq); f.fills:SetShown(seq)
   local byName = {}
   for _, s in ipairs(ns.Kit.customSpellsOf(m)) do byName[s.name] = byName[s.name] or s end
@@ -715,14 +814,18 @@ function KE.Refresh()
   -- the chips: steps, filler, wand; closer together when there are many
   local fillOn = seq and d.filler ~= ""
   local n = shownSteps + (fillOn and 1 or 0) + (wandOn and 1 or 0)
-  local pitch = math.min(26, math.floor(304 / math.max(1, n)))
+  -- One button: the rotation starts under its own header, so an almost empty first group keeps room for its header
+  local pitch = math.min(26, math.floor((one and 296 or 304) / math.max(1, n)))
+  if one and f.readyN < 3 then pitch = math.min(26, math.floor((304 - 76) / math.max(1, n - f.readyN))) end
+  f.groupGap = one and math.max(8, 76 - f.readyN * pitch) or 0
   f.pitch, f.shownSteps = pitch, shownSteps
+  local bad = KE.blockers(m, d)
   local at = 0
   local function put(b, icon)
     b:SetSize(pitch - 2, pitch - 2)
     b.icon:SetSize(pitch - 4, pitch - 4)
     b:ClearAllPoints()
-    b:SetPoint("LEFT", 5 + at * pitch, 0)
+    b:SetPoint("LEFT", KE.gapX(at + 1), 0)
     if icon then W.setIcon(b.icon, icon) end
     at = at + 1
     b:Show()
@@ -730,8 +833,22 @@ function KE.Refresh()
   for i, b in ipairs(f.stepBtns) do
     local s = i <= shownSteps and d.steps[i] or nil
     if s then put(b, byName[s] and byName[s].icon or "INV_Misc_QuestionMark") else b:Hide() end
+    b.bad = s ~= nil and bad[i] or false
+    b.red:SetShown(b.bad)
   end
-  if fillOn then put(f.fillChip, byName[d.filler] and byName[d.filler].icon or "INV_Misc_QuestionMark"); f.fillChip.count:SetText("×" .. d.fills) else f.fillChip:Hide() end
+  f.moveLast:SetShown(next(bad) ~= nil)
+  f.fillerText:SetWidth(next(bad) and 216 or 312)
+  f.stepsLabel:SetText(one and "When ready" or "Steps")
+  f.rotLabel:SetShown(one); f.split:SetShown(one)
+  if one then
+    local x = KE.gapX(f.readyN + 1)
+    f.rotLabel:ClearAllPoints(); f.rotLabel:SetPoint("TOPLEFT", 10 + x, -112)
+    f.split:ClearAllPoints(); f.split:SetPoint("LEFT", x - 5, 0)
+  end
+  -- the wand tick: on the header line, or under the strip when that line has two headers
+  f.wand:ClearAllPoints()
+  if one then f.wand:SetPoint("TOPLEFT", 6, -163) else f.wand:SetPoint("TOPLEFT", 124, -105) end
+  if fillOn then put(f.fillChip, byName[d.filler] and byName[d.filler].icon or "INV_Misc_QuestionMark"); f.fillChip.count:SetText("×" .. ((one and d.fills == 0) and (E().buildCustom(m.cls, KE.engineDraft(d), ns.Kit.keyCtx(m, m.lines, { wand = d.wand }), ns.Kit.seqHas(m, L, nil), {}).fills or 1) or d.fills)) else f.fillChip:Hide() end
   if wandOn then put(f.wandChip) else f.wandChip:Hide() end
   -- the macro as it is now: the wand line is the first thing left out when it gets too long
   local r, warn = KE.preview(m, d, L)
@@ -743,6 +860,10 @@ function KE.Refresh()
     ft = #d.steps > 1 and "|cfff0b43cSingle uses the first spell|r (Sequence keeps the others)" or "One spell"
   else ft = "Top spell first" end
   if wandOn then ft = ft .. (wandIn and " · then |cffffd100Shoot|r (wand)" or " · |cfff0b43cno room for Shoot (wand)|r") end
+  if one then -- the chips say it all; here what did not fit
+    ft = (r.left and #r.left > 0) and ("|cfff0b43cNo room for: " .. table.concat(r.left, ", ") .. "|r") or ""
+    if wandCan and ft ~= "" then warn[#warn + 1] = "Left out to fit 255 characters: " .. table.concat(r.left, ", ") .. "."; ft = "" end
+  end
   f.fillerText:SetText(ft)
   -- picker
   f.pickPool:reset()
@@ -766,11 +887,12 @@ function KE.Refresh()
   f.pick:SetHeight(math.max(y, 10))
   W.tidyScroll(f.pickSf, y)
   -- preview
+  f.leftOut = r.left
   if r.kind == "empty" then f.body:SetText("|cff9d9d9dAdd spells|r"); f.info:SetText(""); f.infoTip = nil
   else
     f.body:SetText(W.wrapMacro(r.macro, f.bodyW, 10))
     f.info:SetText((r.tooLong and "|cffff8a80" or "") .. #r.macro .. "/255" .. (r.tooLong and "|r" or ""))
-    f.infoTip = #r.macro .. " of 255 characters." .. (r.compact and " Shortened to fit." or "") .. (r.tooLong and " Too long: remove a step." or "")
+    f.infoTip = #r.macro .. " of 255 characters." .. ((r.left and #r.left > 0) and (" Left out to fit: " .. table.concat(r.left, ", ") .. ".") or r.compact and " Shortened to fit." or "") .. (r.tooLong and " Too long: remove a step." or "")
   end
   local th = f.body:GetStringHeight() or 10
   f.macroContent:SetHeight(math.max(10, math.ceil(th)))

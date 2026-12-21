@@ -167,18 +167,18 @@ function SQ.assistHint(ctx)
   if not (s and m) or m.leader or #s.members < 2 then return nil end
   if m.assist == false then
     return { short = "leader's target off", text = "Take the leader's target is off for " .. m.name .. ", so its damage macros keep its own target " ..
-      "(no /assist line). Turn it on (book: extra lines, or Squad: Edit squad) and press Update macros." }
+      "(no /target line). Turn it on (book: extra lines, or Squad: Edit squad) and press Update macros." }
   end
   ctx = ctx or Core().compute()
   if not (ctx and ctx.macros) then return nil end
   local n = 0
   for _, it in ipairs(ctx.macros.items) do
-    if it.status == "update" and type(it.body) == "string" and it.body:find("/assist ", 1, true) and not tostring(it.old or ""):find("/assist ", 1, true) then
+    if it.status == "update" and type(it.body) == "string" and ns.Engine.takesTarget(it.body) and not ns.Engine.takesTarget(it.old) then
       n = n + 1
     end
   end
   if n == 0 then return nil end
-  return { short = "no /assist yet", text = n .. (n == 1 and " damage macro here does" or " damage macros here do") .. " not take the leader's target yet " ..
+  return { short = "macros need an update", text = n .. (n == 1 and " damage macro here does" or " damage macros here do") .. " not take the leader's target yet " ..
     "(orange dot in the book): press Update macros.", fix = { label = "Update macros", fn = function() Core().sync({}) end } }
 end
 

@@ -249,6 +249,23 @@ local function layoutPass(screen, opts)
   local b, sf = W.rect(KE.frame.body), W.rect(KE.frame.macroSf)
   if b[3] > sf[3] + 0.5 or b[2] < sf[2] - 0.5 then problems[#problems + 1] = "key editor: 255-character macro not fully visible" end
   check("key editor, 255 characters")
+  -- One button (two headers over the chips, the tick under them) and Priority with a blocked step, short and full
+  local _, me1 = Core.me()
+  local ready, always = {}, {}
+  for _, sp in ipairs(ns.Kit.customSpellsOf(me1)) do
+    if sp.action == "ranged" or sp.action == "melee" then local t = ns.Engine.whenReady(sp) and ready or always; t[#t + 1] = sp.name end
+  end
+  for _, kind in ipairs({ "onebutton", "priority" }) do
+    for _, n in ipairs({ { 0, 1 }, { 1, 1 }, { 2, 3 }, { 6, 6 } }) do
+      local d = KE.frame.draft
+      d.steps, d.filler, d.fills, d.kind = {}, "", 2, "sequence"
+      for i = 1, math.min(n[2], #always) do d.steps[#d.steps + 1] = always[i] end
+      for i = 1, math.min(n[1], #ready) do d.steps[#d.steps + 1] = ready[i] end
+      if kind == "onebutton" and always[1] then d.filler = always[1] end
+      KE.setKind(kind)
+      check("key editor, " .. kind .. " " .. n[1] .. "+" .. n[2])
+    end
+  end
   -- help on the editor, then close it
   UI.helpBtn:Click(); check("help overlay (editor)"); ns.Help.Hide()
   KE.Close()
