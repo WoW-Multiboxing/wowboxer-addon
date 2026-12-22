@@ -1,5 +1,12 @@
 # WoWBoxer addon – backlog
 
+## The owner: TEST BUILD 1.3.2-test.5 – the window mark (all games, includes test.4 to test.1 below)
+1. **Close every WoW window and start WoW again.** `/reload` is not enough: there is a new file (`WindowMark.lua`).
+2. With the new WoWBoxer Dev build: Your squad, window titles and live previews show the right character per window.
+3. Swap two windows: names, titles and previews still match.
+
+How it works: `docs/window-mark.md`. `/wbx window` shows what the mark says; `/wbx window off` turns it off.
+
 ## The owner: TEST BUILD 1.3.2-test.4 – the line under the macro name box (Forever, includes test.3, test.2 and test.1 below)
 1. /reload all three. Macro editor → New macro, or edit one of your own.
 2. Type a long name: the line under the box turns orange and shows what the button will say.
