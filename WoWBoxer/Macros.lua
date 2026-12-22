@@ -139,7 +139,7 @@ function M.linesOf(d, keyLines)
   if cached then return cached end
   local base = d.lineCtx
   local function with(no, assist)
-    return { leader = base.leader, unit = base.unit, wand = base.wand, assist = assist, no = no }
+    return { leader = base.leader, unit = base.unit, wand = base.wand, assist = assist, noFall = base.noFall, no = no }
   end
   local isFollower = not base.leader
   local full = d.rebuild(with({}, isFollower))
@@ -406,6 +406,10 @@ function M.seqIcon(d, byName)
     steps = {}
     for _, n in ipairs(x.spells) do if n ~= x.filler and byName[n] then steps[#steps + 1] = byName[n] end end
     for _ = 1, math.max(1, x.fills or 1) do steps[#steps + 1] = byName[x.filler] end
+  end
+  if x.order then -- One button as one timed sequence: every step as it stands in the macro
+    steps = {}
+    for _, n in ipairs(x.order) do steps[#steps + 1] = byName[n] end
   end
   d.steps = steps
   d.main = ((x.base == "sequence" or x.base == "onebutton") and x.filler and byName[x.filler]) or steps[1]

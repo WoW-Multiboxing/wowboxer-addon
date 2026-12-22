@@ -92,7 +92,7 @@ function SS.nextStep(d)
     if i or unknown then return i end
     if #d.steps == n then return nil end
     local text = SS.sequenceText(d.body)
-    if not text then return n + 1 end -- a rotation of one spell is a plain /cast line
+    if not text then return n + 1 end
     if not G.QueryCastSequence then return nil end
     local ok, index = pcall(G.QueryCastSequence, text)
     index = ok and tonumber(ns.Compat.safe(index)) or nil

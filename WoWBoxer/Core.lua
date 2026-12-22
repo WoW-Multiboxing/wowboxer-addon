@@ -1421,6 +1421,7 @@ local HELP = {
   "/wbx log [n] – show the last n log lines; /wbx debug – toggle debug messages",
   "/wbx sound – warning sound on/off (follow warning, GM whispers); the warning text stays",
   "/wbx probe hover – log for 5 s what is under the mouse (read-only, for flicker reports)",
+  "/wbx castcheck – 60 s: does a One button macro go on to its next spell while the first is on cooldown? (only watches your casts); /wbx castcheck reset",
   "/wbx barfit – how the action bars are fitted to this window; /wbx barfit on|off; /wbx barfit min 70 (smallest size before stacking, %)",
   "/wbx window – the window mark the WoWBoxer window app reads to tell your windows apart; /wbx window on|off",
   "/wbx names – how the game names your party and which squad member each one matches (read-only)",
@@ -1537,6 +1538,7 @@ function Core.slash(msg)
     end
   elseif cmd == "probe" then
     if rest == "hover" and ns.Probe then ns.Probe.hover() else chat("/wbx probe hover – log what is under the mouse for 5 s (read-only)") end
+  elseif cmd == "castcheck" then if ns.Probe then ns.Probe.cast(rest) end
   elseif cmd == "audit" then
     if ns.UI then ns.UI.Open() end
     local res = ns.Audit and ns.Audit.run()

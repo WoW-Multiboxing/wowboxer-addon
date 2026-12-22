@@ -375,7 +375,15 @@ function KE.Build(parent)
   sl.wbxCopy = "label"
   local slHit = CreateFrame("Frame", nil, f)
   slHit:SetAllPoints(sl)
-  W.tip(slHit, "Steps", "The spells of this macro in order. Drag a step to a new place, or out of the strip to remove it (or click its x). Drop a spell from your spellbook here to add it. The filler and the wand come last.")
+  W.tooltip(slHit, function(GT)
+    if f.draft and f.draft.kind == "onebutton" then
+      GT:AddLine("When ready", 1, 0.82, 0)
+      GT:AddLine("Spells with a cooldown: each is cast as soon as it is ready again. WoWBoxer sorts the spells: one without a cooldown goes to the Rotation.", 1, 1, 1, true)
+    else
+      GT:AddLine("Steps", 1, 0.82, 0)
+      GT:AddLine("The spells of this macro in order. Drag a step to a new place, or out of the strip to remove it (or click its x). Drop a spell from your spellbook here to add it. The filler and the wand come last.", 1, 1, 1, true)
+    end
+  end)
   -- the wand line, one tick for every kind of enemy macro (mage, priest, warlock)
   f.wand = W.check(f, "Wand: shoot your wand after", function(_, v) KE.setWand(v) end)
   f.wand.wbxNoDraft = true -- part of the editor's own Save, not of the page's
@@ -388,11 +396,18 @@ function KE.Build(parent)
   f.rotLabel:SetText("Rotation")
   f.rotLabel.wbxCopy = "label"
   f.rotLabel:Hide()
+  local rlHit = CreateFrame("Frame", nil, f)
+  rlHit:SetAllPoints(f.rotLabel)
+  W.tip(rlHit, "Rotation", "Spells without a cooldown: one step per press, in this order, then from the start (/castsequence). The filler is cast in between; without a filler the rotation is just these spells.")
   f.strip = W.box(f, 0.05, 0.04, 0.025, 0.95)
   f.split = f.strip:CreateTexture(nil, "ARTWORK")
   f.split:SetColorTexture(1, 0.82, 0, 0.5)
   f.split:SetSize(1, 26)
   f.split:Hide()
+  f.rotEmpty = W.line(f.strip, "GameFontHighlightSmall", nil, W.MUTED)
+  f.rotEmpty:SetText("add a spell without a cooldown")
+  f.rotEmpty.wbxCopy = "hint"
+  f.rotEmpty:Hide()
   f.strip:SetPoint("TOPLEFT", 10, -146)
   f.strip:SetSize(312, 34)
   f.strip:EnableMouse(true)
@@ -440,6 +455,13 @@ function KE.Build(parent)
     b:SetScript("OnDragStop", function(self) self:SetAlpha(1); f.mark:Hide(); KE.dropStep() end)
     W.tooltip(b, function(GT)
       GT:AddLine(f.draft and f.draft.steps[b.i] or "", 1, 0.82, 0)
+      local d = f.draft
+      if d and d.kind == "onebutton" then
+        local cd = f.cds and f.cds[d.steps[b.i]] or 0
+        if b.i <= (f.readyN or 0) then
+          GT:AddLine("When ready" .. (cd > 0 and (" (" .. string.format("%g", cd) .. " s cooldown)") or "") .. ": cast as soon as it can be cast again.", 1, 1, 1, true)
+        else GT:AddLine("Rotation (no cooldown): one step per press, in this order, again and again.", 1, 1, 1, true) end
+      end
       if b.bad then GT:AddLine("Always ready: the steps under it never cast. Move it last.", 1, 0.4, 0.35, true) end
       GT:AddLine("Drag to move it, drag it out to remove it", 0.66, 0.6, 0.49)
     end)
@@ -850,7 +872,12 @@ function KE.Refresh()
   f.fillerText:SetWidth(next(bad) and 216 or 312)
   f.stepsLabel:SetText(one and "When ready" or "Steps")
   f.rotLabel:SetShown(one); f.split:SetShown(one)
+  local noRot = one and #d.steps > 0 and #d.steps == f.readyN and d.filler == ""
+  f.rotEmpty:SetShown(noRot)
+  f.cds = {}
+  for name, s in pairs(byName) do f.cds[name] = s.cdSec end
   if one then
+    f.rotEmpty:ClearAllPoints(); f.rotEmpty:SetPoint("LEFT", KE.gapX(f.readyN + 1) + 2 + (wandOn and pitch or 0), 0) -- after the wand chip; f.rotEmpty:SetPoint("RIGHT", -4, 0)
     local x = KE.gapX(f.readyN + 1)
     f.rotLabel:ClearAllPoints(); f.rotLabel:SetPoint("TOPLEFT", 10 + x, -130)
     f.split:ClearAllPoints(); f.split:SetPoint("LEFT", x - 5, 0)
@@ -871,8 +898,12 @@ function KE.Refresh()
   else ft = "Top spell first" end
   if wandOn then ft = ft .. (wandIn and " · then |cffffd100Shoot|r (wand)" or " · |cfff0b43cno room for Shoot (wand)|r") end
   if one then -- the chips say it all; here what did not fit
-    ft = (r.left and #r.left > 0) and ("|cfff0b43cNo room for: " .. table.concat(r.left, ", ") .. "|r") or ""
+    ft = (r.left and #r.left > 0 and not r.timed) and ("|cfff0b43cNo room for: " .. table.concat(r.left, ", ") .. "|r") or ""
     if wandCan and ft ~= "" then warn[#warn + 1] = "Left out to fit 255 characters: " .. table.concat(r.left, ", ") .. "."; ft = "" end
+    if r.timed and #r.left > 0 then
+      table.insert(warn, 1, "Left out: " .. table.concat(r.left, ", ") .. ". This game stops a macro at a spell on cooldown, so One button is one timed sequence, and these would make it stand still. Give them their own macro.")
+    end
+    if noRot then table.insert(warn, 1, "The rotation is empty: while these spells are on cooldown a press casts nothing. Add a spell without a cooldown.") end
   end
   f.fillerText:SetText(ft)
   -- picker

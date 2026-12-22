@@ -33,7 +33,42 @@ H.eq(r.macro, "#showtooltip\n/castsequence [@mouseover,harm,nodead][harm,nodead]
 r = build({ "Mind Blast" }, "", { unit = "party1", assist = true })
 H.eq(r.macro, T .. "/cast [@mouseover,harm,nodead][@party1target,harm,nodead][harm,nodead] Mind Blast", "cooldowns only, no wand"); H.eq(r.kind, "single", "one spell = a single")
 r = build({ "Mind Blast" }, "Smite", { unit = "party1", assist = true })
-H.ok(r.macro:find("\n/cast [^\n]* Smite$") and not r.macro:find("castsequence", 1, true), "a one-step rotation is a plain /cast line")
+H.ok(r.macro:find("\n/castsequence [^\n]* reset=target/combat Smite$") and not r.macro:find("/cast [^\n]*Smite"), "a one-step rotation is a /castsequence too")
+-- the owner's macro of 22 Dec 2026 (Rup, Forever): no filler, one spell without a cooldown
+local FIELD = { "Mind Blast", "Devouring Plague", "Vampiric Embrace", "Mind Flay" }
+r = build(FIELD, "", ON)
+H.eq(r.macro, T .. "/cast [harm,nodead] Mind Blast\n/cast [harm,nodead] Devouring Plague\n/cast [harm,nodead] Vampiric Embrace\n/castsequence [harm,nodead] reset=target/combat Mind Flay", "no filler: Mind Flay is the rotation")
+H.eq(r.ready, 3, "three when ready (Vampiric Embrace has a 30 s cooldown on Forever)")
+-- /wbx castcheck said "stops": one timed /castsequence, no stacked /cast lines
+local function with(c, x) local o = {}; for k, v in pairs(c) do o[k] = v end; for k, v in pairs(x) do o[k] = v end return o end
+local STOP = with(ON, { noFall = true })
+r = build(FIELD, "", STOP)
+H.eq(r.macro, T .. "/castsequence [harm,nodead] reset=target/combat Mind Blast, Devouring Plague, Mind Flay, Mind Flay, Mind Flay, Mind Blast, Mind Flay, Mind Flay, Mind Flay, Mind Flay", "timed: one sequence")
+H.eq(table.concat(r.left, ","), "Vampiric Embrace,Shoot (wand)", "timed: what would hold the sequence is left out and named")
+H.ok(#build(FIELD, "", with(LEAD, { noFall = true, wand = false })).left == 0, "timed, leader: room for all four")
+r = build({ "Shadow Word: Pain" }, "Smite", STOP, 3)
+H.ok(not r.timed, "no cooldown spell: the normal sequence")
+for _, c in ipairs({ "priest", "mage", "warlock", "shaman", "druid", "paladin", "warrior", "rogue", "hunter" }) do
+  local of, cds, nukes = {}, {}, {}
+  for _, s in ipairs(K.customSpellsOf(ns.State.newMember({ cls = c, race = c == "paladin" and "human" or "orc", level = 60 }))) do
+    if not of[s.name] and E.ownAim(s) == "harm" and s.action ~= "wand" and s.category == "Damage" then
+      of[s.name] = s
+      local g = E.whenReady(s) and cds or nukes
+      g[#g + 1] = s.name
+    end
+  end
+  for a = 1, #cds do
+    for _, ctx in ipairs({ STOP, with(LEAD, { noFall = true }) }) do
+      local steps = { cds[a], cds[a % #cds + 1], nukes[1] }
+      local x = E.buildCustom(c, { id = "q", name = "x", kind = "onebutton", aim = "harm", steps = steps, filler = nukes[2] or "", fills = 0, reset = "target/combat" }, ctx, function(n) return of[n] end, {})
+      local list = {}
+      for i, n in ipairs(x.order or {}) do list[i] = of[n] end
+      local what = "timed " .. c .. " " .. table.concat(steps, "+")
+      if #x.macro > 255 or x.macro:find("\n/cast ") or select(2, x.macro:gsub("/castsequence", "")) ~= 1 then H.ok(false, what .. ":\n" .. x.macro) end
+      if nukes[1] and E.timedCost(list) > 1.5 then H.ok(false, what .. " stands still:\n" .. x.macro) end
+    end
+  end
+end
 r = build({ "Shoot", "Mind Blast", "Shadow Word: Pain" }, "Shoot", ON)
 H.ok(not r.macro:match("/castsequence[^\n]*Shoot") and select(2, r.macro:gsub("Shoot", "")) == 1, "Shoot only as the wand line")
 r = build({ "Mind Blast", "Shadow Word: Pain" }, "Smite", OFF, 2)
@@ -131,5 +166,32 @@ if H.ok(o and o:IsShown() and o.over, "a strip and a picture on the button") the
   ns.UI.panels.setup.nextSpell:Click(); ns.UI.panels.setup.strip:Click(); W.flush()
   H.ok(o.over:IsShown() and o:GetAlpha() == 0, "the strip off, Next spell on: only the picture")
 end
+-- ------------------------------------------------------------------ /wbx castcheck: does the game go on to the next line?
+local PR = ns.Probe
+W.combat = false
+me.customSeq = ns.State.cleanCustom({ { name = "Check", kind = "onebutton", aim = "harm", steps = { "Mind Blast", "Shadow Word: Pain" }, filler = "Smite", fills = 2, reset = "target/combat" } })
+G.C_Spell.GetSpellName = function(id) return nameOf[id] end
+local function body() for _, d in ipairs(Core.compute().desired) do if d.name == "WBX C1" then return d.body, d end end end
+local function cast(n) for id, x in pairs(nameOf) do if x == n then W.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "g", id); return end end end
+local normal = body()
+Core.slash("castcheck")
+H.ok(PR.castRun ~= nil and Core.db.castFall == nil, "castcheck: running, no answer yet")
+cast("Smite"); cast("Mind Blast"); cast("Smite")
+H.ok(PR.castRun == nil and Core.db.castFall.ok == true and body() == normal, "another spell after Mind Blast: goes on, nothing changes")
+Core.slash("castcheck")
+cast("Mind Blast"); W.fire("UNIT_SPELLCAST_SUCCEEDED", "party1", "g", 585); cast("Mind Blast")
+H.ok(PR.castRun ~= nil, "castcheck: twice is not enough")
+W.combat = true; cast("Mind Blast")
+H.ok(PR.castRun == nil and Core.db.castFall.ok == false, "Mind Blast three times and nothing else: it stops there")
+W.combat = false; W.fire("PLAYER_REGEN_ENABLED"); W.flush()
+local tb, td = body()
+H.ok(not tb:find("\n/cast ") and tb:find("/castsequence [^\n]*Mind Blast, Shadow Word: Pain, Smite"), "then One button is one timed sequence:\n" .. tb)
+H.eq(#td.steps, #td.seq.order, "the strip has every step of the macro")
+W.castSeq[SS.sequenceText(tb)] = 3
+H.eq(SS.nextStep(td), 3, "the next spell comes from the client")
+Core.slash("castcheck"); H.ok(PR.castRun == nil, "castcheck: not twice in the new form")
+Core.slash("castcheck reset"); H.ok(Core.db.castFall == nil and body() == normal, "castcheck reset: the normal form again")
+Core.slash("castcheck"); G.issecretvalue = function() return true end; cast("Mind Blast"); G.issecretvalue = function(v) return v == SECRET end
+H.ok(PR.castRun ~= nil and PR.castRun.hidden == 1, "a hidden cast is never guessed"); PR.castRun = nil
 for _, e in ipairs(Core.db.log) do if e.l == "error" then H.ok(false, "error in the log: " .. e.m) end end
 os.exit(H.report("onebutton") and 0 or 1)

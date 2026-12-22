@@ -296,12 +296,17 @@ function K.isMelee(m)
 end
 --- "Take the leader's target" (Squad page, per character): followers on unless switched off; never the leader.
 function K.takesTarget(m) return m ~= nil and not m.leader and m.assist ~= false end
-function K.memberCtx(m) return { leader = not not m.leader, unit = m.unit, wand = E.WAND_CLASSES[m.cls] or false, assist = K.takesTarget(m) } end
+function K.memberCtx(m) return { leader = not not m.leader, unit = m.unit, wand = E.WAND_CLASSES[m.cls] or false, assist = K.takesTarget(m), noFall = K.noFall() } end
+--- Did /wbx castcheck find that this client stops a macro at a spell on cooldown (docs/one-button.md, fact 1)?
+function K.noFall()
+  local r = ns.Core and ns.Core.db and ns.Core.db.castFall
+  return type(r) == "table" and r.ok == false
+end
 --- The context of one key: the character's context with the extra-line choices (Macros.lineChoice) applied.
 --- lines = this character's switches {wand = false, …} (nil = on); per = this key's own choices (beat the switches).
 function K.keyCtx(m, lines, per)
   local base = K.memberCtx(m)
-  local c = { leader = base.leader, unit = base.unit, wand = base.wand, assist = base.assist, no = {} }
+  local c = { leader = base.leader, unit = base.unit, wand = base.wand, assist = base.assist, noFall = base.noFall, no = {} }
   lines, per = lines or {}, per or {}
   for _, x in ipairs(E.EXTRA_LINES) do
     local v = per[x]

@@ -246,10 +246,10 @@ local function ctxOf(ctx)
   if type(ctx) == "string" or ctx == nil then return { leader = false, unit = ctx or "party1", no = NO_NONE } end
   local leader = not not ctx.leader
   return { leader = leader, unit = contains(UNITS, ctx.unit) and ctx.unit or "party1", wand = not not ctx.wand,
-    assist = (not leader) and ctx.assist and true or false, no = type(ctx.no) == "table" and ctx.no or NO_NONE }
+    assist = (not leader) and ctx.assist and true or false, noFall = not not ctx.noFall, no = type(ctx.no) == "table" and ctx.no or NO_NONE }
 end
 --- The same context without "Take the leader's target" (the fallback when a key does not fit 255 with it).
-local function noAssist(ctx) return { leader = ctx.leader, unit = ctx.unit, wand = ctx.wand, assist = false, no = ctx.no } end
+local function noAssist(ctx) return { leader = ctx.leader, unit = ctx.unit, wand = ctx.wand, assist = false, noFall = ctx.noFall, no = ctx.no } end
 --- The extra lines WoWBoxer adds that the player did not pick, in the order of the switches.
 E.EXTRA_LINES = { "wand", "autoshot", "startattack", "petattack", "assist" }
 --- The owner's rule for every enemy macro (21 Dec 2026): the mob under the mouse first, otherwise the leader's target,
@@ -551,6 +551,9 @@ end
 -- lines under it. So both, in one macro: a /cast line for each spell with a cooldown (skipped while it is not ready),
 -- then ONE /castsequence for the spells without one (DoTs, the filler repeated), then the wand line.
 -- What the game does with it (falling through, the sequence not advancing): docs/one-button.md.
+-- The rotation is always a /castsequence, one spell included: under a cooldown
+-- line a spell without a cooldown never gets a /cast line (a macro of just one spell is a plain /cast).
+-- ctx.noFall = this client stops at a spell on cooldown (/wbx castcheck): then ONE timed /castsequence, see below.
 --- Spells the game itself switches off until their moment comes (a proc, a low-health target): "when ready" too.
 local READY_NAMES = { "Hammer of Wrath", "Exorcism", "Execute", "Overpower", "Revenge", "Victory Rush" }
 function E.whenReady(s)
@@ -558,8 +561,137 @@ function E.whenReady(s)
   for _, n in ipairs(READY_NAMES) do if sfind(s.name, n, 1, true) then return true end end
   return false
 end
+-- The timed form: the cooldown spells stand in the sequence where they are ready again, by the clock (cast times, at
+-- least the global cooldown). A step on cooldown holds the whole sequence, so a spell that cannot be timed is left out.
+local GCD, TIMED_WAIT, TIMED_STEPS = 1.5, 1.5, 24
+local function stepSec(s) return max(GCD, castSec(s, "last")) end
+local function isDot(s) return cdSec(s) == 0 and durSec(s) >= 6 end
+--- The second round of a repeated list: seconds it stands still, and the share of the round that is lost (standing
+--- still, a DoT cast too early, a spell cast later than it could).
+local function timedCost(list)
+  local t, due, from, dead, lost = 0, {}, 0, 0, 0
+  for round = 1, 2 do
+    if round == 2 then from = t end
+    for _, s in ipairs(list) do
+      local cd = cdSec(s)
+      local span = cd > 0 and cd or (isDot(s) and durSec(s) or 0)
+      if span > 0 then
+        local gap = t - (due[s] or t)
+        if gap < 0 and cd > 0 then t = due[s]; if round == 2 then dead = dead - gap end
+        elseif round == 2 then lost = lost + GCD * min(1, (gap < 0 and -gap or gap) / span) end
+      end
+      t = t + stepSec(s)
+      if span > 0 then due[s] = t + span end
+    end
+  end
+  return dead, (dead + lost) / max(GCD, t - from)
+end
+E.timedCost = timedCost
+--- ready/dots/nukes in cast order -> the best list that fits `room` characters and holds every spell, or nil.
+local function timedList(ready, dots, nukes, room)
+  local best, bestDead, bestCost
+  local function try(list)
+    local seen = {}
+    for _, s in ipairs(list) do seen[s] = true end
+    for _, g in ipairs({ ready, dots, nukes }) do for _, s in ipairs(g) do if not seen[s] then return end end end
+    local dead, cost = timedCost(list)
+    if not best or cost < bestCost - 0.0001 then best, bestDead, bestCost = slice(list), dead, cost end
+  end
+  local list, len, t, due, ni = {}, 0, 0, {}, 0
+  local function nuke(i) return nukes[(i - 1) % #nukes + 1] end
+  while #list < TIMED_STEPS do
+    local pick
+    for _, g in ipairs({ ready, dots }) do
+      for _, s in ipairs(g) do if not pick and (due[s] or 0) <= t then pick = s end end
+    end
+    if not pick and #nukes > 0 then ni = ni + 1; pick = nuke(ni) end
+    if not pick then -- nothing without a cooldown: the one that is due first
+      for _, g in ipairs({ dots, ready }) do
+        if not pick then for _, s in ipairs(g) do if not pick or due[s] < due[pick] then pick = s end end end
+      end
+    end
+    len = len + #pick.name + (#list > 0 and 2 or 0)
+    if len > room then break end
+    list[#list + 1] = pick
+    local cd = cdSec(pick)
+    if cd > 0 then t = max(t, due[pick] or 0) end
+    t = t + stepSec(pick)
+    due[pick] = t + (cd > 0 and cd or durSec(pick))
+    try(list)
+    -- the same with a few fillers more at the end: the first step has to be ready again when it starts over
+    if #nukes > 0 then
+      local more, l = slice(list), len
+      for i = 1, 6 do
+        local s = nuke(ni + i)
+        l = l + #s.name + 2
+        if l > room or #more >= TIMED_STEPS then break end
+        more[#more + 1] = s
+        try(more)
+      end
+    end
+  end
+  return best, bestDead
+end
+local STALLERS
+local function buildTimed(p, ctx)
+  local def, own = { aim = p.aim }, ctx.assist and p.aim ~= "help" and not p.noAssist and true or false
+  local left, ready, dots, nukes = {}, {}, {}, {}
+  local function drop(s) left[#left + 1] = s.name end
+  for _, s in ipairs(p.ready) do
+    local proc = STALLERS[s.name] ~= nil
+    for _, n in ipairs(READY_NAMES) do if sfind(s.name, n, 1, true) then proc = true end end
+    if proc then drop(s) else ready[#ready + 1] = s end -- waits for its moment: it would hold the sequence
+  end
+  for _, s in ipairs(p.rot) do
+    if STALLERS[s.name] then drop(s)
+    elseif cdSec(s) > 0 then ready[#ready + 1] = s
+    else local g = isDot(s) and dots or nukes; if not contains(g, s) then g[#g + 1] = s end end
+  end
+  if p.filler then
+    local others = #nukes
+    for _ = 1, others > 0 and (p.fills or 3) or 1 do nukes[#nukes + 1] = p.filler end
+  end
+  local wandy = ctx.wand and not ctx.no.wand and p.aim ~= "help"
+  local function head(lvl)
+    local a = aimFor(def, ctx, lvl, own)
+    local txt = "#showtooltip\n"
+    if own then txt = txt .. E.targetLine(ctx.unit) .. "\n" end
+    if p.startattack and not ctx.no.startattack then txt = txt .. "/startattack " .. a .. "\n" end
+    if p.pet and not ctx.no.petattack then txt = txt .. "/petattack " .. a .. "\n" end
+    return txt .. "/castsequence " .. a .. " reset=" .. p.reset .. " "
+  end
+  local lvl = own and 1 or 0
+  local top = head(lvl)
+  local list, dead
+  while #ready + #dots + #nukes > 0 do
+    list, dead = timedList(ready, dots, nukes, MACRO_LIMIT - #top)
+    if not list and lvl == 0 and #head(1) < #top then lvl = 1; top = head(1) -- shorter conditions first
+    elseif #ready > 0 and #dots + #nukes > 0 and (not list or dead > TIMED_WAIT) then
+      local at = 1
+      for i, s in ipairs(ready) do if cdSec(s) >= cdSec(ready[at]) then at = i end end
+      drop(table.remove(ready, at))
+    elseif list then break
+    else -- too long without a cooldown spell to take out: the last one goes
+      local g = (#nukes > 1 and nukes) or (#dots > 0 and dots) or (#ready > 0 and ready) or nukes
+      local s = table.remove(g)
+      if not contains(g, s) then drop(s) end
+    end
+  end
+  if wandy then left[#left + 1] = "Shoot (wand)" end
+  local names, spells, sec, fills = {}, {}, 0, 0
+  for i, s in ipairs(list or {}) do
+    names[i] = s.name
+    if not contains(spells, s.name) then spells[#spells + 1] = s.name end
+    if s == p.filler then fills = fills + 1 end
+    sec = sec + stepSec(s)
+  end
+  return { id = p.id, label = p.label, base = "onebutton", kind = #names == 0 and "empty" or #spells == 1 and "single" or "onebutton", timed = true, spells = spells, order = names,
+    ready = 0, filler = p.filler and p.filler.name or nil, fills = fills, reset = p.reset, loopSec = jsround(sec * 10) / 10, why = "",
+    macro = #names > 0 and (top .. tconcat(names, ", ")) or "", left = left, compact = #left > 0, tooLong = false }
+end
 --- p: {id, label, aim, ready = {spells}, rot = {spells}, filler, fills (nil = by itself), reset, startattack, pet, noAssist}.
 local function buildOneButton(p, ctx)
+  if ctx.noFall and #p.ready > 0 then return buildTimed(p, ctx) end
   local def = { aim = p.aim }
   local own = ctx.assist and p.aim ~= "help" and not p.noAssist and true or false
   local ready, rot, filler = slice(p.ready), slice(p.rot), p.filler
@@ -595,8 +727,8 @@ local function buildOneButton(p, ctx)
     local list = {}
     for i, s in ipairs(rot) do list[i] = s.name end
     if filler then for _ = 1, n do list[#list + 1] = filler.name end end
-    if #list == 1 then txt[#txt + 1] = "/cast " .. a .. " " .. list[1]
-    elseif #list > 1 then txt[#txt + 1] = "/castsequence " .. a .. " reset=" .. reset .. " " .. tconcat(list, ", ") end
+    if #list == 1 and #ready == 0 then txt[#txt + 1] = "/cast " .. a .. " " .. list[1] -- the whole macro is one spell
+    elseif #list > 0 then txt[#txt + 1] = "/castsequence " .. a .. " reset=" .. reset .. " " .. tconcat(list, ", ") end
     return tconcat(txt, "\n")
   end
   local wandy = ctx.wand and not ctx.no.wand and p.aim ~= "help"
@@ -669,7 +801,7 @@ end
 local CUSTOM_KINDS, CUSTOM_AIMS, CUSTOM_RESETS = { "sequence", "priority", "onebutton" }, { "harm", "help" }, { "combat", "target/combat", "combat/12" }
 local PET_CLASSES, MELEE_CLASSES = { "warlock", "hunter" }, { "warrior", "rogue", "paladin" }
 local CHANNELS = { "Mind Flay", "Drain Life", "Drain Soul", "Drain Mana", "Health Funnel", "Arcane Missiles", "Evocation", "Hurricane", "Tranquility", "Blizzard", "Rain of Fire", "Volley", "Hellfire", "Wrack" }
-local STALLERS = { ["Conflagrate"] = "needs your Immolate on the target; without it the sequence waits here", ["Power Word: Shield"] = "Weakened Soul blocks it for 15 s on the same target, so the sequence waits here" }
+STALLERS = { ["Conflagrate"] = "needs your Immolate on the target; without it the sequence waits here", ["Power Word: Shield"] = "Weakened Soul blocks it for 15 s on the same target, so the sequence waits here" }
 local NO_TARGET = { "self", "aoe-melee", "ground", "petself" }
 E.CUSTOM_KINDS, E.CUSTOM_AIMS, E.CUSTOM_RESETS, E.PET_CLASSES, E.MELEE_CLASSES = CUSTOM_KINDS, CUSTOM_AIMS, CUSTOM_RESETS, PET_CLASSES, MELEE_CLASSES
 

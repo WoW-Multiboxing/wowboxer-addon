@@ -248,6 +248,8 @@ def main():
         acc = sv.split(os.sep)[-3]
         print(f"=== {acc}  ({sv}, {os.path.getmtime(sv):.0f})")
         data = load_sv(sv).get("WoWBoxerDB") or {}
+        if data.get("castFall"):
+            print(f"-- castcheck (docs/one-button.md, fact 1): {data['castFall']}")
         for char, d in (data.get("diag") or {}).items():
             if a.json:
                 print(json.dumps(d, indent=1, sort_keys=True, default=str))

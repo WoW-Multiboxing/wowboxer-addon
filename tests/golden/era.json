@@ -196898,7 +196898,7 @@
        "ok":true
       },
       {
-       "body":"#showtooltip\n/cast [@mouseover,harm,nodead][harm,nodead] Mind Blast\n/cast [@mouseover,harm,nodead][harm,nodead] Smite\n/cast [@mouseover,harm,nodead][harm,nodead] !Shoot",
+       "body":"#showtooltip\n/cast [@mouseover,harm,nodead][harm,nodead] Mind Blast\n/castsequence [@mouseover,harm,nodead][harm,nodead] reset=target/combat Smite\n/cast [@mouseover,harm,nodead][harm,nodead] !Shoot",
        "group":"sequence",
        "icon":200585,
        "key":"S1",
@@ -196968,7 +196968,7 @@
        "ok":true
       },
       {
-       "body":"#showtooltip\n/cast [@mouseover,harm,nodead][harm,nodead] Mind Blast\n/cast [@mouseover,harm,nodead][harm,nodead] Smite\n/cast [@mouseover,harm,nodead][harm,nodead] !Shoot",
+       "body":"#showtooltip\n/cast [@mouseover,harm,nodead][harm,nodead] Mind Blast\n/castsequence [@mouseover,harm,nodead][harm,nodead] reset=target/combat Smite\n/cast [@mouseover,harm,nodead][harm,nodead] !Shoot",
        "group":"sequence",
        "icon":200585,
        "key":"S1",
@@ -197046,7 +197046,7 @@
        "ok":true
       },
       {
-       "body":"#showtooltip\n/cast [@mouseover,harm,nodead][harm,nodead] Mind Blast\n/cast [@mouseover,harm,nodead][harm,nodead] Smite\n/cast [@mouseover,harm,nodead][harm,nodead] !Shoot",
+       "body":"#showtooltip\n/cast [@mouseover,harm,nodead][harm,nodead] Mind Blast\n/castsequence [@mouseover,harm,nodead][harm,nodead] reset=target/combat Smite\n/cast [@mouseover,harm,nodead][harm,nodead] !Shoot",
        "group":"sequence",
        "icon":200585,
        "key":"S1",
@@ -197124,7 +197124,7 @@
        "ok":true
       },
       {
-       "body":"#showtooltip\n/cast [@mouseover,harm,nodead][harm,nodead] Mind Blast\n/cast [@mouseover,harm,nodead][harm,nodead] Smite\n/cast [@mouseover,harm,nodead][harm,nodead] !Shoot",
+       "body":"#showtooltip\n/cast [@mouseover,harm,nodead][harm,nodead] Mind Blast\n/castsequence [@mouseover,harm,nodead][harm,nodead] reset=target/combat Smite\n/cast [@mouseover,harm,nodead][harm,nodead] !Shoot",
        "group":"sequence",
        "icon":200585,
        "key":"S1",
@@ -197437,7 +197437,7 @@
        "ok":true
       },
       {
-       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party1target,harm,nodead]\n/cast [harm,nodead] Mind Blast\n/cast [harm,nodead] Smite\n/cast [harm,nodead] !Shoot",
+       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party1target,harm,nodead]\n/cast [harm,nodead] Mind Blast\n/castsequence [harm,nodead] reset=target/combat Smite\n/cast [harm,nodead] !Shoot",
        "group":"sequence",
        "icon":200585,
        "key":"S1",
@@ -197523,7 +197523,7 @@
        "ok":true
       },
       {
-       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party1target,harm,nodead]\n/cast [harm,nodead] Mind Blast\n/cast [harm,nodead] Smite\n/cast [harm,nodead] !Shoot",
+       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party1target,harm,nodead]\n/cast [harm,nodead] Mind Blast\n/castsequence [harm,nodead] reset=target/combat Smite\n/cast [harm,nodead] !Shoot",
        "group":"sequence",
        "icon":200585,
        "key":"S1",
@@ -197617,7 +197617,7 @@
        "ok":true
       },
       {
-       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party1target,harm,nodead]\n/cast [harm,nodead] Mind Blast\n/cast [harm,nodead] Smite\n/cast [harm,nodead] !Shoot",
+       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party1target,harm,nodead]\n/cast [harm,nodead] Mind Blast\n/castsequence [harm,nodead] reset=target/combat Smite\n/cast [harm,nodead] !Shoot",
        "group":"sequence",
        "icon":200585,
        "key":"S1",
@@ -197711,7 +197711,7 @@
        "ok":true
       },
       {
-       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party1target,harm,nodead]\n/cast [harm,nodead] Mind Blast\n/cast [harm,nodead] Smite\n/cast [harm,nodead] !Shoot",
+       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party1target,harm,nodead]\n/cast [harm,nodead] Mind Blast\n/castsequence [harm,nodead] reset=target/combat Smite\n/cast [harm,nodead] !Shoot",
        "group":"sequence",
        "icon":200585,
        "key":"S1",
@@ -198040,7 +198040,7 @@
        "ok":true
       },
       {
-       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party2target,harm,nodead]\n/cast [harm,nodead] Mind Blast\n/cast [harm,nodead] Smite\n/cast [harm,nodead] !Shoot",
+       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party2target,harm,nodead]\n/cast [harm,nodead] Mind Blast\n/castsequence [harm,nodead] reset=target/combat Smite\n/cast [harm,nodead] !Shoot",
        "group":"sequence",
        "icon":200585,
        "key":"S1",
@@ -198126,7 +198126,7 @@
        "ok":true
       },
       {
-       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party2target,harm,nodead]\n/cast [harm,nodead] Mind Blast\n/cast [harm,nodead] Smite\n/cast [harm,nodead] !Shoot",
+       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party2target,harm,nodead]\n/cast [harm,nodead] Mind Blast\n/castsequence [harm,nodead] reset=target/combat Smite\n/cast [harm,nodead] !Shoot",
        "group":"sequence",
        "icon":200585,
        "key":"S1",
@@ -198220,7 +198220,7 @@
        "ok":true
       },
       {
-       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party2target,harm,nodead]\n/cast [harm,nodead] Mind Blast\n/cast [harm,nodead] Smite\n/cast [harm,nodead] !Shoot",
+       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party2target,harm,nodead]\n/cast [harm,nodead] Mind Blast\n/castsequence [harm,nodead] reset=target/combat Smite\n/cast [harm,nodead] !Shoot",
        "group":"sequence",
        "icon":200585,
        "key":"S1",
@@ -198314,7 +198314,7 @@
        "ok":true
       },
       {
-       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party2target,harm,nodead]\n/cast [harm,nodead] Mind Blast\n/cast [harm,nodead] Smite\n/cast [harm,nodead] !Shoot",
+       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party2target,harm,nodead]\n/cast [harm,nodead] Mind Blast\n/castsequence [harm,nodead] reset=target/combat Smite\n/cast [harm,nodead] !Shoot",
        "group":"sequence",
        "icon":200585,
        "key":"S1",
@@ -198643,7 +198643,7 @@
        "ok":true
       },
       {
-       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party3target,harm,nodead]\n/cast [harm,nodead] Mind Blast\n/cast [harm,nodead] Smite\n/cast [harm,nodead] !Shoot",
+       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party3target,harm,nodead]\n/cast [harm,nodead] Mind Blast\n/castsequence [harm,nodead] reset=target/combat Smite\n/cast [harm,nodead] !Shoot",
        "group":"sequence",
        "icon":200585,
        "key":"S1",
@@ -198729,7 +198729,7 @@
        "ok":true
       },
       {
-       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party3target,harm,nodead]\n/cast [harm,nodead] Mind Blast\n/cast [harm,nodead] Smite\n/cast [harm,nodead] !Shoot",
+       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party3target,harm,nodead]\n/cast [harm,nodead] Mind Blast\n/castsequence [harm,nodead] reset=target/combat Smite\n/cast [harm,nodead] !Shoot",
        "group":"sequence",
        "icon":200585,
        "key":"S1",
@@ -198823,7 +198823,7 @@
        "ok":true
       },
       {
-       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party3target,harm,nodead]\n/cast [harm,nodead] Mind Blast\n/cast [harm,nodead] Smite\n/cast [harm,nodead] !Shoot",
+       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party3target,harm,nodead]\n/cast [harm,nodead] Mind Blast\n/castsequence [harm,nodead] reset=target/combat Smite\n/cast [harm,nodead] !Shoot",
        "group":"sequence",
        "icon":200585,
        "key":"S1",
@@ -198917,7 +198917,7 @@
        "ok":true
       },
       {
-       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party3target,harm,nodead]\n/cast [harm,nodead] Mind Blast\n/cast [harm,nodead] Smite\n/cast [harm,nodead] !Shoot",
+       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party3target,harm,nodead]\n/cast [harm,nodead] Mind Blast\n/castsequence [harm,nodead] reset=target/combat Smite\n/cast [harm,nodead] !Shoot",
        "group":"sequence",
        "icon":200585,
        "key":"S1",
@@ -199246,7 +199246,7 @@
        "ok":true
       },
       {
-       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party4target,harm,nodead]\n/cast [harm,nodead] Mind Blast\n/cast [harm,nodead] Smite\n/cast [harm,nodead] !Shoot",
+       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party4target,harm,nodead]\n/cast [harm,nodead] Mind Blast\n/castsequence [harm,nodead] reset=target/combat Smite\n/cast [harm,nodead] !Shoot",
        "group":"sequence",
        "icon":200585,
        "key":"S1",
@@ -199332,7 +199332,7 @@
        "ok":true
       },
       {
-       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party4target,harm,nodead]\n/cast [harm,nodead] Mind Blast\n/cast [harm,nodead] Smite\n/cast [harm,nodead] !Shoot",
+       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party4target,harm,nodead]\n/cast [harm,nodead] Mind Blast\n/castsequence [harm,nodead] reset=target/combat Smite\n/cast [harm,nodead] !Shoot",
        "group":"sequence",
        "icon":200585,
        "key":"S1",
@@ -199426,7 +199426,7 @@
        "ok":true
       },
       {
-       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party4target,harm,nodead]\n/cast [harm,nodead] Mind Blast\n/cast [harm,nodead] Smite\n/cast [harm,nodead] !Shoot",
+       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party4target,harm,nodead]\n/cast [harm,nodead] Mind Blast\n/castsequence [harm,nodead] reset=target/combat Smite\n/cast [harm,nodead] !Shoot",
        "group":"sequence",
        "icon":200585,
        "key":"S1",
@@ -199520,7 +199520,7 @@
        "ok":true
       },
       {
-       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party4target,harm,nodead]\n/cast [harm,nodead] Mind Blast\n/cast [harm,nodead] Smite\n/cast [harm,nodead] !Shoot",
+       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party4target,harm,nodead]\n/cast [harm,nodead] Mind Blast\n/castsequence [harm,nodead] reset=target/combat Smite\n/cast [harm,nodead] !Shoot",
        "group":"sequence",
        "icon":200585,
        "key":"S1",
@@ -199873,7 +199873,7 @@
        "ok":true
       },
       {
-       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@focustarget,harm,nodead]\n/cast [@mouseover,harm,nodead][@focustarget,harm,nodead][harm,nodead] Mind Blast\n/cast [@mouseover,harm,nodead][@focustarget,harm,nodead][harm,nodead] Smite\n/cast [harm,nodead] !Shoot",
+       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@focustarget,harm,nodead]\n/cast [harm,nodead] Mind Blast\n/castsequence [harm,nodead] reset=target/combat Smite\n/cast [harm,nodead] !Shoot",
        "group":"sequence",
        "icon":200585,
        "key":"S1",
@@ -199967,7 +199967,7 @@
        "ok":true
       },
       {
-       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@focustarget,harm,nodead]\n/cast [@mouseover,harm,nodead][@focustarget,harm,nodead][harm,nodead] Mind Blast\n/cast [@mouseover,harm,nodead][@focustarget,harm,nodead][harm,nodead] Smite\n/cast [harm,nodead] !Shoot",
+       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@focustarget,harm,nodead]\n/cast [harm,nodead] Mind Blast\n/castsequence [harm,nodead] reset=target/combat Smite\n/cast [harm,nodead] !Shoot",
        "group":"sequence",
        "icon":200585,
        "key":"S1",
@@ -200069,7 +200069,7 @@
        "ok":true
       },
       {
-       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@focustarget,harm,nodead]\n/cast [@mouseover,harm,nodead][@focustarget,harm,nodead][harm,nodead] Mind Blast\n/cast [@mouseover,harm,nodead][@focustarget,harm,nodead][harm,nodead] Smite\n/cast [harm,nodead] !Shoot",
+       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@focustarget,harm,nodead]\n/cast [harm,nodead] Mind Blast\n/castsequence [harm,nodead] reset=target/combat Smite\n/cast [harm,nodead] !Shoot",
        "group":"sequence",
        "icon":200585,
        "key":"S1",
@@ -200171,7 +200171,7 @@
        "ok":true
       },
       {
-       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@focustarget,harm,nodead]\n/cast [@mouseover,harm,nodead][@focustarget,harm,nodead][harm,nodead] Mind Blast\n/cast [@mouseover,harm,nodead][@focustarget,harm,nodead][harm,nodead] Smite\n/cast [harm,nodead] !Shoot",
+       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@focustarget,harm,nodead]\n/cast [harm,nodead] Mind Blast\n/castsequence [harm,nodead] reset=target/combat Smite\n/cast [harm,nodead] !Shoot",
        "group":"sequence",
        "icon":200585,
        "key":"S1",
@@ -210844,7 +210844,7 @@
        "ok":true
       },
       {
-       "body":"#showtooltip\n/cast [@mouseover,harm,nodead][harm,nodead] Mind Blast\n/cast [@mouseover,harm,nodead][harm,nodead] Smite\n/cast [@mouseover,harm,nodead][harm,nodead] !Shoot",
+       "body":"#showtooltip\n/cast [@mouseover,harm,nodead][harm,nodead] Mind Blast\n/castsequence [@mouseover,harm,nodead][harm,nodead] reset=target/combat Smite\n/cast [@mouseover,harm,nodead][harm,nodead] !Shoot",
        "group":"sequence",
        "icon":200585,
        "key":"S1",
@@ -210922,7 +210922,7 @@
        "ok":true
       },
       {
-       "body":"#showtooltip\n/cast [@mouseover,harm,nodead][harm,nodead] Mind Blast\n/cast [@mouseover,harm,nodead][harm,nodead] Smite\n/cast [@mouseover,harm,nodead][harm,nodead] !Shoot",
+       "body":"#showtooltip\n/cast [@mouseover,harm,nodead][harm,nodead] Mind Blast\n/castsequence [@mouseover,harm,nodead][harm,nodead] reset=target/combat Smite\n/cast [@mouseover,harm,nodead][harm,nodead] !Shoot",
        "group":"sequence",
        "icon":200585,
        "key":"S1",
@@ -211008,7 +211008,7 @@
        "ok":true
       },
       {
-       "body":"#showtooltip\n/cast [@mouseover,harm,nodead][harm,nodead] Mind Blast\n/cast [@mouseover,harm,nodead][harm,nodead] Smite\n/cast [@mouseover,harm,nodead][harm,nodead] !Shoot",
+       "body":"#showtooltip\n/cast [@mouseover,harm,nodead][harm,nodead] Mind Blast\n/castsequence [@mouseover,harm,nodead][harm,nodead] reset=target/combat Smite\n/cast [@mouseover,harm,nodead][harm,nodead] !Shoot",
        "group":"sequence",
        "icon":200585,
        "key":"S1",
@@ -211094,7 +211094,7 @@
        "ok":true
       },
       {
-       "body":"#showtooltip\n/cast [@mouseover,harm,nodead][harm,nodead] Mind Blast\n/cast [@mouseover,harm,nodead][harm,nodead] Smite\n/cast [@mouseover,harm,nodead][harm,nodead] !Shoot",
+       "body":"#showtooltip\n/cast [@mouseover,harm,nodead][harm,nodead] Mind Blast\n/castsequence [@mouseover,harm,nodead][harm,nodead] reset=target/combat Smite\n/cast [@mouseover,harm,nodead][harm,nodead] !Shoot",
        "group":"sequence",
        "icon":200585,
        "key":"S1",
@@ -211477,7 +211477,7 @@
        "ok":true
       },
       {
-       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party1target,harm,nodead]\n/cast [harm,nodead] Mind Blast\n/cast [harm,nodead] Smite\n/cast [harm,nodead] !Shoot",
+       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party1target,harm,nodead]\n/cast [harm,nodead] Mind Blast\n/castsequence [harm,nodead] reset=target/combat Smite\n/cast [harm,nodead] !Shoot",
        "group":"sequence",
        "icon":200585,
        "key":"S1",
@@ -211571,7 +211571,7 @@
        "ok":true
       },
       {
-       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party1target,harm,nodead]\n/cast [harm,nodead] Mind Blast\n/cast [harm,nodead] Smite\n/cast [harm,nodead] !Shoot",
+       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party1target,harm,nodead]\n/cast [harm,nodead] Mind Blast\n/castsequence [harm,nodead] reset=target/combat Smite\n/cast [harm,nodead] !Shoot",
        "group":"sequence",
        "icon":200585,
        "key":"S1",
@@ -211673,7 +211673,7 @@
        "ok":true
       },
       {
-       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party1target,harm,nodead]\n/cast [harm,nodead] Mind Blast\n/cast [harm,nodead] Smite\n/cast [harm,nodead] !Shoot",
+       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party1target,harm,nodead]\n/cast [harm,nodead] Mind Blast\n/castsequence [harm,nodead] reset=target/combat Smite\n/cast [harm,nodead] !Shoot",
        "group":"sequence",
        "icon":200585,
        "key":"S1",
@@ -211775,7 +211775,7 @@
        "ok":true
       },
       {
-       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party1target,harm,nodead]\n/cast [harm,nodead] Mind Blast\n/cast [harm,nodead] Smite\n/cast [harm,nodead] !Shoot",
+       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party1target,harm,nodead]\n/cast [harm,nodead] Mind Blast\n/castsequence [harm,nodead] reset=target/combat Smite\n/cast [harm,nodead] !Shoot",
        "group":"sequence",
        "icon":200585,
        "key":"S1",
@@ -212174,7 +212174,7 @@
        "ok":true
       },
       {
-       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party2target,harm,nodead]\n/cast [harm,nodead] Mind Blast\n/cast [harm,nodead] Smite\n/cast [harm,nodead] !Shoot",
+       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party2target,harm,nodead]\n/cast [harm,nodead] Mind Blast\n/castsequence [harm,nodead] reset=target/combat Smite\n/cast [harm,nodead] !Shoot",
        "group":"sequence",
        "icon":200585,
        "key":"S1",
@@ -212268,7 +212268,7 @@
        "ok":true
       },
       {
-       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party2target,harm,nodead]\n/cast [harm,nodead] Mind Blast\n/cast [harm,nodead] Smite\n/cast [harm,nodead] !Shoot",
+       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party2target,harm,nodead]\n/cast [harm,nodead] Mind Blast\n/castsequence [harm,nodead] reset=target/combat Smite\n/cast [harm,nodead] !Shoot",
        "group":"sequence",
        "icon":200585,
        "key":"S1",
@@ -212370,7 +212370,7 @@
        "ok":true
       },
       {
-       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party2target,harm,nodead]\n/cast [harm,nodead] Mind Blast\n/cast [harm,nodead] Smite\n/cast [harm,nodead] !Shoot",
+       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party2target,harm,nodead]\n/cast [harm,nodead] Mind Blast\n/castsequence [harm,nodead] reset=target/combat Smite\n/cast [harm,nodead] !Shoot",
        "group":"sequence",
        "icon":200585,
        "key":"S1",
@@ -212472,7 +212472,7 @@
        "ok":true
       },
       {
-       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party2target,harm,nodead]\n/cast [harm,nodead] Mind Blast\n/cast [harm,nodead] Smite\n/cast [harm,nodead] !Shoot",
+       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party2target,harm,nodead]\n/cast [harm,nodead] Mind Blast\n/castsequence [harm,nodead] reset=target/combat Smite\n/cast [harm,nodead] !Shoot",
        "group":"sequence",
        "icon":200585,
        "key":"S1",
@@ -212871,7 +212871,7 @@
        "ok":true
       },
       {
-       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party3target,harm,nodead]\n/cast [harm,nodead] Mind Blast\n/cast [harm,nodead] Smite\n/cast [harm,nodead] !Shoot",
+       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party3target,harm,nodead]\n/cast [harm,nodead] Mind Blast\n/castsequence [harm,nodead] reset=target/combat Smite\n/cast [harm,nodead] !Shoot",
        "group":"sequence",
        "icon":200585,
        "key":"S1",
@@ -212965,7 +212965,7 @@
        "ok":true
       },
       {
-       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party3target,harm,nodead]\n/cast [harm,nodead] Mind Blast\n/cast [harm,nodead] Smite\n/cast [harm,nodead] !Shoot",
+       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party3target,harm,nodead]\n/cast [harm,nodead] Mind Blast\n/castsequence [harm,nodead] reset=target/combat Smite\n/cast [harm,nodead] !Shoot",
        "group":"sequence",
        "icon":200585,
        "key":"S1",
@@ -213067,7 +213067,7 @@
        "ok":true
       },
       {
-       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party3target,harm,nodead]\n/cast [harm,nodead] Mind Blast\n/cast [harm,nodead] Smite\n/cast [harm,nodead] !Shoot",
+       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party3target,harm,nodead]\n/cast [harm,nodead] Mind Blast\n/castsequence [harm,nodead] reset=target/combat Smite\n/cast [harm,nodead] !Shoot",
        "group":"sequence",
        "icon":200585,
        "key":"S1",
@@ -213169,7 +213169,7 @@
        "ok":true
       },
       {
-       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party3target,harm,nodead]\n/cast [harm,nodead] Mind Blast\n/cast [harm,nodead] Smite\n/cast [harm,nodead] !Shoot",
+       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party3target,harm,nodead]\n/cast [harm,nodead] Mind Blast\n/castsequence [harm,nodead] reset=target/combat Smite\n/cast [harm,nodead] !Shoot",
        "group":"sequence",
        "icon":200585,
        "key":"S1",
@@ -213568,7 +213568,7 @@
        "ok":true
       },
       {
-       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party4target,harm,nodead]\n/cast [harm,nodead] Mind Blast\n/cast [harm,nodead] Smite\n/cast [harm,nodead] !Shoot",
+       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party4target,harm,nodead]\n/cast [harm,nodead] Mind Blast\n/castsequence [harm,nodead] reset=target/combat Smite\n/cast [harm,nodead] !Shoot",
        "group":"sequence",
        "icon":200585,
        "key":"S1",
@@ -213662,7 +213662,7 @@
        "ok":true
       },
       {
-       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party4target,harm,nodead]\n/cast [harm,nodead] Mind Blast\n/cast [harm,nodead] Smite\n/cast [harm,nodead] !Shoot",
+       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party4target,harm,nodead]\n/cast [harm,nodead] Mind Blast\n/castsequence [harm,nodead] reset=target/combat Smite\n/cast [harm,nodead] !Shoot",
        "group":"sequence",
        "icon":200585,
        "key":"S1",
@@ -213764,7 +213764,7 @@
        "ok":true
       },
       {
-       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party4target,harm,nodead]\n/cast [harm,nodead] Mind Blast\n/cast [harm,nodead] Smite\n/cast [harm,nodead] !Shoot",
+       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party4target,harm,nodead]\n/cast [harm,nodead] Mind Blast\n/castsequence [harm,nodead] reset=target/combat Smite\n/cast [harm,nodead] !Shoot",
        "group":"sequence",
        "icon":200585,
        "key":"S1",
@@ -213866,7 +213866,7 @@
        "ok":true
       },
       {
-       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party4target,harm,nodead]\n/cast [harm,nodead] Mind Blast\n/cast [harm,nodead] Smite\n/cast [harm,nodead] !Shoot",
+       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party4target,harm,nodead]\n/cast [harm,nodead] Mind Blast\n/castsequence [harm,nodead] reset=target/combat Smite\n/cast [harm,nodead] !Shoot",
        "group":"sequence",
        "icon":200585,
        "key":"S1",
@@ -214297,7 +214297,7 @@
        "ok":true
       },
       {
-       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@focustarget,harm,nodead]\n/cast [@mouseover,harm,nodead][@focustarget,harm,nodead][harm,nodead] Mind Blast\n/cast [@mouseover,harm,nodead][@focustarget,harm,nodead][harm,nodead] Smite\n/cast [harm,nodead] !Shoot",
+       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@focustarget,harm,nodead]\n/cast [harm,nodead] Mind Blast\n/castsequence [harm,nodead] reset=target/combat Smite\n/cast [harm,nodead] !Shoot",
        "group":"sequence",
        "icon":200585,
        "key":"S1",
@@ -214399,7 +214399,7 @@
        "ok":true
       },
       {
-       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@focustarget,harm,nodead]\n/cast [@mouseover,harm,nodead][@focustarget,harm,nodead][harm,nodead] Mind Blast\n/cast [@mouseover,harm,nodead][@focustarget,harm,nodead][harm,nodead] Smite\n/cast [harm,nodead] !Shoot",
+       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@focustarget,harm,nodead]\n/cast [harm,nodead] Mind Blast\n/castsequence [harm,nodead] reset=target/combat Smite\n/cast [harm,nodead] !Shoot",
        "group":"sequence",
        "icon":200585,
        "key":"S1",
@@ -214509,7 +214509,7 @@
        "ok":true
       },
       {
-       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@focustarget,harm,nodead]\n/cast [@mouseover,harm,nodead][@focustarget,harm,nodead][harm,nodead] Mind Blast\n/cast [@mouseover,harm,nodead][@focustarget,harm,nodead][harm,nodead] Smite\n/cast [harm,nodead] !Shoot",
+       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@focustarget,harm,nodead]\n/cast [harm,nodead] Mind Blast\n/castsequence [harm,nodead] reset=target/combat Smite\n/cast [harm,nodead] !Shoot",
        "group":"sequence",
        "icon":200585,
        "key":"S1",
@@ -214619,7 +214619,7 @@
        "ok":true
       },
       {
-       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@focustarget,harm,nodead]\n/cast [@mouseover,harm,nodead][@focustarget,harm,nodead][harm,nodead] Mind Blast\n/cast [@mouseover,harm,nodead][@focustarget,harm,nodead][harm,nodead] Smite\n/cast [harm,nodead] !Shoot",
+       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@focustarget,harm,nodead]\n/cast [harm,nodead] Mind Blast\n/castsequence [harm,nodead] reset=target/combat Smite\n/cast [harm,nodead] !Shoot",
        "group":"sequence",
        "icon":200585,
        "key":"S1",
@@ -257050,7 +257050,7 @@
        "ok":true
       },
       {
-       "body":"#showtooltip\n/cast [@mouseover,harm,nodead][harm,nodead] Fire Blast\n/cast [@mouseover,harm,nodead][harm,nodead] Frostbolt\n/cast [@mouseover,harm,nodead][harm,nodead] !Shoot",
+       "body":"#showtooltip\n/cast [@mouseover,harm,nodead][harm,nodead] Fire Blast\n/castsequence [@mouseover,harm,nodead][harm,nodead] reset=target/combat Frostbolt\n/cast [@mouseover,harm,nodead][harm,nodead] !Shoot",
        "group":"sequence",
        "icon":200116,
        "key":"S1",
@@ -257112,7 +257112,7 @@
        "ok":true
       },
       {
-       "body":"#showtooltip\n/cast [@mouseover,harm,nodead][harm,nodead] Fire Blast\n/cast [@mouseover,harm,nodead][harm,nodead] Frostbolt\n/cast [@mouseover,harm,nodead][harm,nodead] !Shoot",
+       "body":"#showtooltip\n/cast [@mouseover,harm,nodead][harm,nodead] Fire Blast\n/castsequence [@mouseover,harm,nodead][harm,nodead] reset=target/combat Frostbolt\n/cast [@mouseover,harm,nodead][harm,nodead] !Shoot",
        "group":"sequence",
        "icon":200116,
        "key":"S1",
@@ -257183,7 +257183,7 @@
        "plain":true
       },
       {
-       "body":"#showtooltip\n/cast [@mouseover,harm,nodead][harm,nodead] Fire Blast\n/cast [@mouseover,harm,nodead][harm,nodead] Frostbolt\n/cast [@mouseover,harm,nodead][harm,nodead] !Shoot",
+       "body":"#showtooltip\n/cast [@mouseover,harm,nodead][harm,nodead] Fire Blast\n/castsequence [@mouseover,harm,nodead][harm,nodead] reset=target/combat Frostbolt\n/cast [@mouseover,harm,nodead][harm,nodead] !Shoot",
        "group":"sequence",
        "icon":200116,
        "key":"S1",
@@ -257263,7 +257263,7 @@
        "plain":true
       },
       {
-       "body":"#showtooltip\n/cast [@mouseover,harm,nodead][harm,nodead] Fire Blast\n/cast [@mouseover,harm,nodead][harm,nodead] Frostbolt\n/cast [@mouseover,harm,nodead][harm,nodead] !Shoot",
+       "body":"#showtooltip\n/cast [@mouseover,harm,nodead][harm,nodead] Fire Blast\n/castsequence [@mouseover,harm,nodead][harm,nodead] reset=target/combat Frostbolt\n/cast [@mouseover,harm,nodead][harm,nodead] !Shoot",
        "group":"sequence",
        "icon":200116,
        "key":"S1",
@@ -257352,7 +257352,7 @@
        "plain":true
       },
       {
-       "body":"#showtooltip\n/cast [@mouseover,harm,nodead][harm,nodead] Fire Blast\n/cast [@mouseover,harm,nodead][harm,nodead] Frostbolt\n/cast [@mouseover,harm,nodead][harm,nodead] !Shoot",
+       "body":"#showtooltip\n/cast [@mouseover,harm,nodead][harm,nodead] Fire Blast\n/castsequence [@mouseover,harm,nodead][harm,nodead] reset=target/combat Frostbolt\n/cast [@mouseover,harm,nodead][harm,nodead] !Shoot",
        "group":"sequence",
        "icon":200116,
        "key":"S1",
@@ -257531,7 +257531,7 @@
        "ok":true
       },
       {
-       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party1target,harm,nodead]\n/cast [harm,nodead] Fire Blast\n/cast [harm,nodead] Frostbolt\n/cast [harm,nodead] !Shoot",
+       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party1target,harm,nodead]\n/cast [harm,nodead] Fire Blast\n/castsequence [harm,nodead] reset=target/combat Frostbolt\n/cast [harm,nodead] !Shoot",
        "group":"sequence",
        "icon":200116,
        "key":"S1",
@@ -257609,7 +257609,7 @@
        "ok":true
       },
       {
-       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party1target,harm,nodead]\n/cast [harm,nodead] Fire Blast\n/cast [harm,nodead] Frostbolt\n/cast [harm,nodead] !Shoot",
+       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party1target,harm,nodead]\n/cast [harm,nodead] Fire Blast\n/castsequence [harm,nodead] reset=target/combat Frostbolt\n/cast [harm,nodead] !Shoot",
        "group":"sequence",
        "icon":200116,
        "key":"S1",
@@ -257696,7 +257696,7 @@
        "plain":true
       },
       {
-       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party1target,harm,nodead]\n/cast [harm,nodead] Fire Blast\n/cast [harm,nodead] Frostbolt\n/cast [harm,nodead] !Shoot",
+       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party1target,harm,nodead]\n/cast [harm,nodead] Fire Blast\n/castsequence [harm,nodead] reset=target/combat Frostbolt\n/cast [harm,nodead] !Shoot",
        "group":"sequence",
        "icon":200116,
        "key":"S1",
@@ -257792,7 +257792,7 @@
        "plain":true
       },
       {
-       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party1target,harm,nodead]\n/cast [harm,nodead] Fire Blast\n/cast [harm,nodead] Frostbolt\n/cast [harm,nodead] !Shoot",
+       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party1target,harm,nodead]\n/cast [harm,nodead] Fire Blast\n/castsequence [harm,nodead] reset=target/combat Frostbolt\n/cast [harm,nodead] !Shoot",
        "group":"sequence",
        "icon":200116,
        "key":"S1",
@@ -257897,7 +257897,7 @@
        "plain":true
       },
       {
-       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party1target,harm,nodead]\n/cast [harm,nodead] Fire Blast\n/cast [harm,nodead] Frostbolt\n/cast [harm,nodead] !Shoot",
+       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party1target,harm,nodead]\n/cast [harm,nodead] Fire Blast\n/castsequence [harm,nodead] reset=target/combat Frostbolt\n/cast [harm,nodead] !Shoot",
        "group":"sequence",
        "icon":200116,
        "key":"S1",
@@ -258092,7 +258092,7 @@
        "ok":true
       },
       {
-       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party2target,harm,nodead]\n/cast [harm,nodead] Fire Blast\n/cast [harm,nodead] Frostbolt\n/cast [harm,nodead] !Shoot",
+       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party2target,harm,nodead]\n/cast [harm,nodead] Fire Blast\n/castsequence [harm,nodead] reset=target/combat Frostbolt\n/cast [harm,nodead] !Shoot",
        "group":"sequence",
        "icon":200116,
        "key":"S1",
@@ -258170,7 +258170,7 @@
        "ok":true
       },
       {
-       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party2target,harm,nodead]\n/cast [harm,nodead] Fire Blast\n/cast [harm,nodead] Frostbolt\n/cast [harm,nodead] !Shoot",
+       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party2target,harm,nodead]\n/cast [harm,nodead] Fire Blast\n/castsequence [harm,nodead] reset=target/combat Frostbolt\n/cast [harm,nodead] !Shoot",
        "group":"sequence",
        "icon":200116,
        "key":"S1",
@@ -258257,7 +258257,7 @@
        "plain":true
       },
       {
-       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party2target,harm,nodead]\n/cast [harm,nodead] Fire Blast\n/cast [harm,nodead] Frostbolt\n/cast [harm,nodead] !Shoot",
+       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party2target,harm,nodead]\n/cast [harm,nodead] Fire Blast\n/castsequence [harm,nodead] reset=target/combat Frostbolt\n/cast [harm,nodead] !Shoot",
        "group":"sequence",
        "icon":200116,
        "key":"S1",
@@ -258353,7 +258353,7 @@
        "plain":true
       },
       {
-       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party2target,harm,nodead]\n/cast [harm,nodead] Fire Blast\n/cast [harm,nodead] Frostbolt\n/cast [harm,nodead] !Shoot",
+       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party2target,harm,nodead]\n/cast [harm,nodead] Fire Blast\n/castsequence [harm,nodead] reset=target/combat Frostbolt\n/cast [harm,nodead] !Shoot",
        "group":"sequence",
        "icon":200116,
        "key":"S1",
@@ -258458,7 +258458,7 @@
        "plain":true
       },
       {
-       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party2target,harm,nodead]\n/cast [harm,nodead] Fire Blast\n/cast [harm,nodead] Frostbolt\n/cast [harm,nodead] !Shoot",
+       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party2target,harm,nodead]\n/cast [harm,nodead] Fire Blast\n/castsequence [harm,nodead] reset=target/combat Frostbolt\n/cast [harm,nodead] !Shoot",
        "group":"sequence",
        "icon":200116,
        "key":"S1",
@@ -258653,7 +258653,7 @@
        "ok":true
       },
       {
-       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party3target,harm,nodead]\n/cast [harm,nodead] Fire Blast\n/cast [harm,nodead] Frostbolt\n/cast [harm,nodead] !Shoot",
+       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party3target,harm,nodead]\n/cast [harm,nodead] Fire Blast\n/castsequence [harm,nodead] reset=target/combat Frostbolt\n/cast [harm,nodead] !Shoot",
        "group":"sequence",
        "icon":200116,
        "key":"S1",
@@ -258731,7 +258731,7 @@
        "ok":true
       },
       {
-       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party3target,harm,nodead]\n/cast [harm,nodead] Fire Blast\n/cast [harm,nodead] Frostbolt\n/cast [harm,nodead] !Shoot",
+       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party3target,harm,nodead]\n/cast [harm,nodead] Fire Blast\n/castsequence [harm,nodead] reset=target/combat Frostbolt\n/cast [harm,nodead] !Shoot",
        "group":"sequence",
        "icon":200116,
        "key":"S1",
@@ -258818,7 +258818,7 @@
        "plain":true
       },
       {
-       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party3target,harm,nodead]\n/cast [harm,nodead] Fire Blast\n/cast [harm,nodead] Frostbolt\n/cast [harm,nodead] !Shoot",
+       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party3target,harm,nodead]\n/cast [harm,nodead] Fire Blast\n/castsequence [harm,nodead] reset=target/combat Frostbolt\n/cast [harm,nodead] !Shoot",
        "group":"sequence",
        "icon":200116,
        "key":"S1",
@@ -258914,7 +258914,7 @@
        "plain":true
       },
       {
-       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party3target,harm,nodead]\n/cast [harm,nodead] Fire Blast\n/cast [harm,nodead] Frostbolt\n/cast [harm,nodead] !Shoot",
+       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party3target,harm,nodead]\n/cast [harm,nodead] Fire Blast\n/castsequence [harm,nodead] reset=target/combat Frostbolt\n/cast [harm,nodead] !Shoot",
        "group":"sequence",
        "icon":200116,
        "key":"S1",
@@ -259019,7 +259019,7 @@
        "plain":true
       },
       {
-       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party3target,harm,nodead]\n/cast [harm,nodead] Fire Blast\n/cast [harm,nodead] Frostbolt\n/cast [harm,nodead] !Shoot",
+       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party3target,harm,nodead]\n/cast [harm,nodead] Fire Blast\n/castsequence [harm,nodead] reset=target/combat Frostbolt\n/cast [harm,nodead] !Shoot",
        "group":"sequence",
        "icon":200116,
        "key":"S1",
@@ -259214,7 +259214,7 @@
        "ok":true
       },
       {
-       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party4target,harm,nodead]\n/cast [harm,nodead] Fire Blast\n/cast [harm,nodead] Frostbolt\n/cast [harm,nodead] !Shoot",
+       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party4target,harm,nodead]\n/cast [harm,nodead] Fire Blast\n/castsequence [harm,nodead] reset=target/combat Frostbolt\n/cast [harm,nodead] !Shoot",
        "group":"sequence",
        "icon":200116,
        "key":"S1",
@@ -259292,7 +259292,7 @@
        "ok":true
       },
       {
-       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party4target,harm,nodead]\n/cast [harm,nodead] Fire Blast\n/cast [harm,nodead] Frostbolt\n/cast [harm,nodead] !Shoot",
+       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party4target,harm,nodead]\n/cast [harm,nodead] Fire Blast\n/castsequence [harm,nodead] reset=target/combat Frostbolt\n/cast [harm,nodead] !Shoot",
        "group":"sequence",
        "icon":200116,
        "key":"S1",
@@ -259379,7 +259379,7 @@
        "plain":true
       },
       {
-       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party4target,harm,nodead]\n/cast [harm,nodead] Fire Blast\n/cast [harm,nodead] Frostbolt\n/cast [harm,nodead] !Shoot",
+       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party4target,harm,nodead]\n/cast [harm,nodead] Fire Blast\n/castsequence [harm,nodead] reset=target/combat Frostbolt\n/cast [harm,nodead] !Shoot",
        "group":"sequence",
        "icon":200116,
        "key":"S1",
@@ -259475,7 +259475,7 @@
        "plain":true
       },
       {
-       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party4target,harm,nodead]\n/cast [harm,nodead] Fire Blast\n/cast [harm,nodead] Frostbolt\n/cast [harm,nodead] !Shoot",
+       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party4target,harm,nodead]\n/cast [harm,nodead] Fire Blast\n/castsequence [harm,nodead] reset=target/combat Frostbolt\n/cast [harm,nodead] !Shoot",
        "group":"sequence",
        "icon":200116,
        "key":"S1",
@@ -259580,7 +259580,7 @@
        "plain":true
       },
       {
-       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party4target,harm,nodead]\n/cast [harm,nodead] Fire Blast\n/cast [harm,nodead] Frostbolt\n/cast [harm,nodead] !Shoot",
+       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party4target,harm,nodead]\n/cast [harm,nodead] Fire Blast\n/castsequence [harm,nodead] reset=target/combat Frostbolt\n/cast [harm,nodead] !Shoot",
        "group":"sequence",
        "icon":200116,
        "key":"S1",
@@ -259791,7 +259791,7 @@
        "ok":true
       },
       {
-       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@focustarget,harm,nodead]\n/cast [harm,nodead] Fire Blast\n/cast [harm,nodead] Frostbolt\n/cast [harm,nodead] !Shoot",
+       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@focustarget,harm,nodead]\n/cast [harm,nodead] Fire Blast\n/castsequence [harm,nodead] reset=target/combat Frostbolt\n/cast [harm,nodead] !Shoot",
        "group":"sequence",
        "icon":200116,
        "key":"S1",
@@ -259877,7 +259877,7 @@
        "ok":true
       },
       {
-       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@focustarget,harm,nodead]\n/cast [harm,nodead] Fire Blast\n/cast [harm,nodead] Frostbolt\n/cast [harm,nodead] !Shoot",
+       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@focustarget,harm,nodead]\n/cast [harm,nodead] Fire Blast\n/castsequence [harm,nodead] reset=target/combat Frostbolt\n/cast [harm,nodead] !Shoot",
        "group":"sequence",
        "icon":200116,
        "key":"S1",
@@ -259972,7 +259972,7 @@
        "plain":true
       },
       {
-       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@focustarget,harm,nodead]\n/cast [harm,nodead] Fire Blast\n/cast [harm,nodead] Frostbolt\n/cast [harm,nodead] !Shoot",
+       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@focustarget,harm,nodead]\n/cast [harm,nodead] Fire Blast\n/castsequence [harm,nodead] reset=target/combat Frostbolt\n/cast [harm,nodead] !Shoot",
        "group":"sequence",
        "icon":200116,
        "key":"S1",
@@ -260076,7 +260076,7 @@
        "plain":true
       },
       {
-       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@focustarget,harm,nodead]\n/cast [harm,nodead] Fire Blast\n/cast [harm,nodead] Frostbolt\n/cast [harm,nodead] !Shoot",
+       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@focustarget,harm,nodead]\n/cast [harm,nodead] Fire Blast\n/castsequence [harm,nodead] reset=target/combat Frostbolt\n/cast [harm,nodead] !Shoot",
        "group":"sequence",
        "icon":200116,
        "key":"S1",
@@ -260189,7 +260189,7 @@
        "plain":true
       },
       {
-       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@focustarget,harm,nodead]\n/cast [harm,nodead] Fire Blast\n/cast [harm,nodead] Frostbolt\n/cast [harm,nodead] !Shoot",
+       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@focustarget,harm,nodead]\n/cast [harm,nodead] Fire Blast\n/castsequence [harm,nodead] reset=target/combat Frostbolt\n/cast [harm,nodead] !Shoot",
        "group":"sequence",
        "icon":200116,
        "key":"S1",
@@ -260360,7 +260360,7 @@
        "ok":true
       },
       {
-       "body":"#showtooltip\n/cast [@mouseover,harm,nodead][harm,nodead] Fire Blast\n/cast [@mouseover,harm,nodead][harm,nodead] Frostbolt\n/cast [@mouseover,harm,nodead][harm,nodead] !Shoot",
+       "body":"#showtooltip\n/cast [@mouseover,harm,nodead][harm,nodead] Fire Blast\n/castsequence [@mouseover,harm,nodead][harm,nodead] reset=target/combat Frostbolt\n/cast [@mouseover,harm,nodead][harm,nodead] !Shoot",
        "group":"sequence",
        "icon":200116,
        "key":"S1",
@@ -260422,7 +260422,7 @@
        "ok":true
       },
       {
-       "body":"#showtooltip\n/cast [@mouseover,harm,nodead][harm,nodead] Fire Blast\n/cast [@mouseover,harm,nodead][harm,nodead] Frostbolt\n/cast [@mouseover,harm,nodead][harm,nodead] !Shoot",
+       "body":"#showtooltip\n/cast [@mouseover,harm,nodead][harm,nodead] Fire Blast\n/castsequence [@mouseover,harm,nodead][harm,nodead] reset=target/combat Frostbolt\n/cast [@mouseover,harm,nodead][harm,nodead] !Shoot",
        "group":"sequence",
        "icon":200116,
        "key":"S1",
@@ -260493,7 +260493,7 @@
        "plain":true
       },
       {
-       "body":"#showtooltip\n/cast [@mouseover,harm,nodead][harm,nodead] Fire Blast\n/cast [@mouseover,harm,nodead][harm,nodead] Frostbolt\n/cast [@mouseover,harm,nodead][harm,nodead] !Shoot",
+       "body":"#showtooltip\n/cast [@mouseover,harm,nodead][harm,nodead] Fire Blast\n/castsequence [@mouseover,harm,nodead][harm,nodead] reset=target/combat Frostbolt\n/cast [@mouseover,harm,nodead][harm,nodead] !Shoot",
        "group":"sequence",
        "icon":200116,
        "key":"S1",
@@ -260573,7 +260573,7 @@
        "plain":true
       },
       {
-       "body":"#showtooltip\n/cast [@mouseover,harm,nodead][harm,nodead] Fire Blast\n/cast [@mouseover,harm,nodead][harm,nodead] Frostbolt\n/cast [@mouseover,harm,nodead][harm,nodead] !Shoot",
+       "body":"#showtooltip\n/cast [@mouseover,harm,nodead][harm,nodead] Fire Blast\n/castsequence [@mouseover,harm,nodead][harm,nodead] reset=target/combat Frostbolt\n/cast [@mouseover,harm,nodead][harm,nodead] !Shoot",
        "group":"sequence",
        "icon":200116,
        "key":"S1",
@@ -260662,7 +260662,7 @@
        "plain":true
       },
       {
-       "body":"#showtooltip\n/cast [@mouseover,harm,nodead][harm,nodead] Fire Blast\n/cast [combat] Cone of Cold\n/cast [@mouseover,harm,nodead][harm,nodead] Frostbolt\n/cast [@mouseover,harm,nodead][harm,nodead] !Shoot",
+       "body":"#showtooltip\n/cast [@mouseover,harm,nodead][harm,nodead] Fire Blast\n/cast [combat] Cone of Cold\n/castsequence [@mouseover,harm,nodead][harm,nodead] reset=target/combat Frostbolt\n/cast [@mouseover,harm,nodead][harm,nodead] !Shoot",
        "group":"sequence",
        "icon":200116,
        "key":"S1",
@@ -260841,7 +260841,7 @@
        "ok":true
       },
       {
-       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party1target,harm,nodead]\n/cast [harm,nodead] Fire Blast\n/cast [harm,nodead] Frostbolt\n/cast [harm,nodead] !Shoot",
+       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party1target,harm,nodead]\n/cast [harm,nodead] Fire Blast\n/castsequence [harm,nodead] reset=target/combat Frostbolt\n/cast [harm,nodead] !Shoot",
        "group":"sequence",
        "icon":200116,
        "key":"S1",
@@ -260919,7 +260919,7 @@
        "ok":true
       },
       {
-       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party1target,harm,nodead]\n/cast [harm,nodead] Fire Blast\n/cast [harm,nodead] Frostbolt\n/cast [harm,nodead] !Shoot",
+       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party1target,harm,nodead]\n/cast [harm,nodead] Fire Blast\n/castsequence [harm,nodead] reset=target/combat Frostbolt\n/cast [harm,nodead] !Shoot",
        "group":"sequence",
        "icon":200116,
        "key":"S1",
@@ -261006,7 +261006,7 @@
        "plain":true
       },
       {
-       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party1target,harm,nodead]\n/cast [harm,nodead] Fire Blast\n/cast [harm,nodead] Frostbolt\n/cast [harm,nodead] !Shoot",
+       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party1target,harm,nodead]\n/cast [harm,nodead] Fire Blast\n/castsequence [harm,nodead] reset=target/combat Frostbolt\n/cast [harm,nodead] !Shoot",
        "group":"sequence",
        "icon":200116,
        "key":"S1",
@@ -261102,7 +261102,7 @@
        "plain":true
       },
       {
-       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party1target,harm,nodead]\n/cast [harm,nodead] Fire Blast\n/cast [harm,nodead] Frostbolt\n/cast [harm,nodead] !Shoot",
+       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party1target,harm,nodead]\n/cast [harm,nodead] Fire Blast\n/castsequence [harm,nodead] reset=target/combat Frostbolt\n/cast [harm,nodead] !Shoot",
        "group":"sequence",
        "icon":200116,
        "key":"S1",
@@ -261207,7 +261207,7 @@
        "plain":true
       },
       {
-       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party1target,harm,nodead]\n/cast [harm,nodead] Fire Blast\n/cast [combat] Cone of Cold\n/cast [harm,nodead] Frostbolt\n/cast [harm,nodead] !Shoot",
+       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party1target,harm,nodead]\n/cast [harm,nodead] Fire Blast\n/cast [combat] Cone of Cold\n/castsequence [harm,nodead] reset=target/combat Frostbolt\n/cast [harm,nodead] !Shoot",
        "group":"sequence",
        "icon":200116,
        "key":"S1",
@@ -261402,7 +261402,7 @@
        "ok":true
       },
       {
-       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party2target,harm,nodead]\n/cast [harm,nodead] Fire Blast\n/cast [harm,nodead] Frostbolt\n/cast [harm,nodead] !Shoot",
+       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party2target,harm,nodead]\n/cast [harm,nodead] Fire Blast\n/castsequence [harm,nodead] reset=target/combat Frostbolt\n/cast [harm,nodead] !Shoot",
        "group":"sequence",
        "icon":200116,
        "key":"S1",
@@ -261480,7 +261480,7 @@
        "ok":true
       },
       {
-       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party2target,harm,nodead]\n/cast [harm,nodead] Fire Blast\n/cast [harm,nodead] Frostbolt\n/cast [harm,nodead] !Shoot",
+       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party2target,harm,nodead]\n/cast [harm,nodead] Fire Blast\n/castsequence [harm,nodead] reset=target/combat Frostbolt\n/cast [harm,nodead] !Shoot",
        "group":"sequence",
        "icon":200116,
        "key":"S1",
@@ -261567,7 +261567,7 @@
        "plain":true
       },
       {
-       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party2target,harm,nodead]\n/cast [harm,nodead] Fire Blast\n/cast [harm,nodead] Frostbolt\n/cast [harm,nodead] !Shoot",
+       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party2target,harm,nodead]\n/cast [harm,nodead] Fire Blast\n/castsequence [harm,nodead] reset=target/combat Frostbolt\n/cast [harm,nodead] !Shoot",
        "group":"sequence",
        "icon":200116,
        "key":"S1",
@@ -261663,7 +261663,7 @@
        "plain":true
       },
       {
-       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party2target,harm,nodead]\n/cast [harm,nodead] Fire Blast\n/cast [harm,nodead] Frostbolt\n/cast [harm,nodead] !Shoot",
+       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party2target,harm,nodead]\n/cast [harm,nodead] Fire Blast\n/castsequence [harm,nodead] reset=target/combat Frostbolt\n/cast [harm,nodead] !Shoot",
        "group":"sequence",
        "icon":200116,
        "key":"S1",
@@ -261768,7 +261768,7 @@
        "plain":true
       },
       {
-       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party2target,harm,nodead]\n/cast [harm,nodead] Fire Blast\n/cast [combat] Cone of Cold\n/cast [harm,nodead] Frostbolt\n/cast [harm,nodead] !Shoot",
+       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party2target,harm,nodead]\n/cast [harm,nodead] Fire Blast\n/cast [combat] Cone of Cold\n/castsequence [harm,nodead] reset=target/combat Frostbolt\n/cast [harm,nodead] !Shoot",
        "group":"sequence",
        "icon":200116,
        "key":"S1",
@@ -261963,7 +261963,7 @@
        "ok":true
       },
       {
-       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party3target,harm,nodead]\n/cast [harm,nodead] Fire Blast\n/cast [harm,nodead] Frostbolt\n/cast [harm,nodead] !Shoot",
+       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party3target,harm,nodead]\n/cast [harm,nodead] Fire Blast\n/castsequence [harm,nodead] reset=target/combat Frostbolt\n/cast [harm,nodead] !Shoot",
        "group":"sequence",
        "icon":200116,
        "key":"S1",
@@ -262041,7 +262041,7 @@
        "ok":true
       },
       {
-       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party3target,harm,nodead]\n/cast [harm,nodead] Fire Blast\n/cast [harm,nodead] Frostbolt\n/cast [harm,nodead] !Shoot",
+       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party3target,harm,nodead]\n/cast [harm,nodead] Fire Blast\n/castsequence [harm,nodead] reset=target/combat Frostbolt\n/cast [harm,nodead] !Shoot",
        "group":"sequence",
        "icon":200116,
        "key":"S1",
@@ -262128,7 +262128,7 @@
        "plain":true
       },
       {
-       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party3target,harm,nodead]\n/cast [harm,nodead] Fire Blast\n/cast [harm,nodead] Frostbolt\n/cast [harm,nodead] !Shoot",
+       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party3target,harm,nodead]\n/cast [harm,nodead] Fire Blast\n/castsequence [harm,nodead] reset=target/combat Frostbolt\n/cast [harm,nodead] !Shoot",
        "group":"sequence",
        "icon":200116,
        "key":"S1",
@@ -262224,7 +262224,7 @@
        "plain":true
       },
       {
-       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party3target,harm,nodead]\n/cast [harm,nodead] Fire Blast\n/cast [harm,nodead] Frostbolt\n/cast [harm,nodead] !Shoot",
+       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party3target,harm,nodead]\n/cast [harm,nodead] Fire Blast\n/castsequence [harm,nodead] reset=target/combat Frostbolt\n/cast [harm,nodead] !Shoot",
        "group":"sequence",
        "icon":200116,
        "key":"S1",
@@ -262329,7 +262329,7 @@
        "plain":true
       },
       {
-       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party3target,harm,nodead]\n/cast [harm,nodead] Fire Blast\n/cast [combat] Cone of Cold\n/cast [harm,nodead] Frostbolt\n/cast [harm,nodead] !Shoot",
+       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party3target,harm,nodead]\n/cast [harm,nodead] Fire Blast\n/cast [combat] Cone of Cold\n/castsequence [harm,nodead] reset=target/combat Frostbolt\n/cast [harm,nodead] !Shoot",
        "group":"sequence",
        "icon":200116,
        "key":"S1",
@@ -262524,7 +262524,7 @@
        "ok":true
       },
       {
-       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party4target,harm,nodead]\n/cast [harm,nodead] Fire Blast\n/cast [harm,nodead] Frostbolt\n/cast [harm,nodead] !Shoot",
+       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party4target,harm,nodead]\n/cast [harm,nodead] Fire Blast\n/castsequence [harm,nodead] reset=target/combat Frostbolt\n/cast [harm,nodead] !Shoot",
        "group":"sequence",
        "icon":200116,
        "key":"S1",
@@ -262602,7 +262602,7 @@
        "ok":true
       },
       {
-       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party4target,harm,nodead]\n/cast [harm,nodead] Fire Blast\n/cast [harm,nodead] Frostbolt\n/cast [harm,nodead] !Shoot",
+       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party4target,harm,nodead]\n/cast [harm,nodead] Fire Blast\n/castsequence [harm,nodead] reset=target/combat Frostbolt\n/cast [harm,nodead] !Shoot",
        "group":"sequence",
        "icon":200116,
        "key":"S1",
@@ -262689,7 +262689,7 @@
        "plain":true
       },
       {
-       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party4target,harm,nodead]\n/cast [harm,nodead] Fire Blast\n/cast [harm,nodead] Frostbolt\n/cast [harm,nodead] !Shoot",
+       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party4target,harm,nodead]\n/cast [harm,nodead] Fire Blast\n/castsequence [harm,nodead] reset=target/combat Frostbolt\n/cast [harm,nodead] !Shoot",
        "group":"sequence",
        "icon":200116,
        "key":"S1",
@@ -262785,7 +262785,7 @@
        "plain":true
       },
       {
-       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party4target,harm,nodead]\n/cast [harm,nodead] Fire Blast\n/cast [harm,nodead] Frostbolt\n/cast [harm,nodead] !Shoot",
+       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party4target,harm,nodead]\n/cast [harm,nodead] Fire Blast\n/castsequence [harm,nodead] reset=target/combat Frostbolt\n/cast [harm,nodead] !Shoot",
        "group":"sequence",
        "icon":200116,
        "key":"S1",
@@ -262890,7 +262890,7 @@
        "plain":true
       },
       {
-       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party4target,harm,nodead]\n/cast [harm,nodead] Fire Blast\n/cast [combat] Cone of Cold\n/cast [harm,nodead] Frostbolt\n/cast [harm,nodead] !Shoot",
+       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party4target,harm,nodead]\n/cast [harm,nodead] Fire Blast\n/cast [combat] Cone of Cold\n/castsequence [harm,nodead] reset=target/combat Frostbolt\n/cast [harm,nodead] !Shoot",
        "group":"sequence",
        "icon":200116,
        "key":"S1",
@@ -263101,7 +263101,7 @@
        "ok":true
       },
       {
-       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@focustarget,harm,nodead]\n/cast [harm,nodead] Fire Blast\n/cast [harm,nodead] Frostbolt\n/cast [harm,nodead] !Shoot",
+       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@focustarget,harm,nodead]\n/cast [harm,nodead] Fire Blast\n/castsequence [harm,nodead] reset=target/combat Frostbolt\n/cast [harm,nodead] !Shoot",
        "group":"sequence",
        "icon":200116,
        "key":"S1",
@@ -263187,7 +263187,7 @@
        "ok":true
       },
       {
-       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@focustarget,harm,nodead]\n/cast [harm,nodead] Fire Blast\n/cast [harm,nodead] Frostbolt\n/cast [harm,nodead] !Shoot",
+       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@focustarget,harm,nodead]\n/cast [harm,nodead] Fire Blast\n/castsequence [harm,nodead] reset=target/combat Frostbolt\n/cast [harm,nodead] !Shoot",
        "group":"sequence",
        "icon":200116,
        "key":"S1",
@@ -263282,7 +263282,7 @@
        "plain":true
       },
       {
-       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@focustarget,harm,nodead]\n/cast [harm,nodead] Fire Blast\n/cast [harm,nodead] Frostbolt\n/cast [harm,nodead] !Shoot",
+       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@focustarget,harm,nodead]\n/cast [harm,nodead] Fire Blast\n/castsequence [harm,nodead] reset=target/combat Frostbolt\n/cast [harm,nodead] !Shoot",
        "group":"sequence",
        "icon":200116,
        "key":"S1",
@@ -263386,7 +263386,7 @@
        "plain":true
       },
       {
-       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@focustarget,harm,nodead]\n/cast [harm,nodead] Fire Blast\n/cast [harm,nodead] Frostbolt\n/cast [harm,nodead] !Shoot",
+       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@focustarget,harm,nodead]\n/cast [harm,nodead] Fire Blast\n/castsequence [harm,nodead] reset=target/combat Frostbolt\n/cast [harm,nodead] !Shoot",
        "group":"sequence",
        "icon":200116,
        "key":"S1",
@@ -263499,7 +263499,7 @@
        "plain":true
       },
       {
-       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@focustarget,harm,nodead]\n/cast [harm,nodead] Fire Blast\n/cast [combat] Cone of Cold\n/cast [harm,nodead] Frostbolt\n/cast [harm,nodead] !Shoot",
+       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@focustarget,harm,nodead]\n/cast [harm,nodead] Fire Blast\n/cast [combat] Cone of Cold\n/castsequence [harm,nodead] reset=target/combat Frostbolt\n/cast [harm,nodead] !Shoot",
        "group":"sequence",
        "icon":200116,
        "key":"S1",
@@ -263670,7 +263670,7 @@
        "ok":true
       },
       {
-       "body":"#showtooltip\n/cast [@mouseover,harm,nodead][harm,nodead] Fire Blast\n/cast [@mouseover,harm,nodead][harm,nodead] Frostbolt\n/cast [@mouseover,harm,nodead][harm,nodead] !Shoot",
+       "body":"#showtooltip\n/cast [@mouseover,harm,nodead][harm,nodead] Fire Blast\n/castsequence [@mouseover,harm,nodead][harm,nodead] reset=target/combat Frostbolt\n/cast [@mouseover,harm,nodead][harm,nodead] !Shoot",
        "group":"sequence",
        "icon":200116,
        "key":"S1",
@@ -263732,7 +263732,7 @@
        "ok":true
       },
       {
-       "body":"#showtooltip\n/cast [@mouseover,harm,nodead][harm,nodead] Fire Blast\n/cast [@mouseover,harm,nodead][harm,nodead] Frostbolt\n/cast [@mouseover,harm,nodead][harm,nodead] !Shoot",
+       "body":"#showtooltip\n/cast [@mouseover,harm,nodead][harm,nodead] Fire Blast\n/castsequence [@mouseover,harm,nodead][harm,nodead] reset=target/combat Frostbolt\n/cast [@mouseover,harm,nodead][harm,nodead] !Shoot",
        "group":"sequence",
        "icon":200116,
        "key":"S1",
@@ -263803,7 +263803,7 @@
        "plain":true
       },
       {
-       "body":"#showtooltip\n/cast [@mouseover,harm,nodead][harm,nodead] Fire Blast\n/cast [@mouseover,harm,nodead][harm,nodead] Frostbolt\n/cast [@mouseover,harm,nodead][harm,nodead] !Shoot",
+       "body":"#showtooltip\n/cast [@mouseover,harm,nodead][harm,nodead] Fire Blast\n/castsequence [@mouseover,harm,nodead][harm,nodead] reset=target/combat Frostbolt\n/cast [@mouseover,harm,nodead][harm,nodead] !Shoot",
        "group":"sequence",
        "icon":200116,
        "key":"S1",
@@ -263883,7 +263883,7 @@
        "plain":true
       },
       {
-       "body":"#showtooltip\n/cast [@mouseover,harm,nodead][harm,nodead] Fire Blast\n/cast [@mouseover,harm,nodead][harm,nodead] Frostbolt\n/cast [@mouseover,harm,nodead][harm,nodead] !Shoot",
+       "body":"#showtooltip\n/cast [@mouseover,harm,nodead][harm,nodead] Fire Blast\n/castsequence [@mouseover,harm,nodead][harm,nodead] reset=target/combat Frostbolt\n/cast [@mouseover,harm,nodead][harm,nodead] !Shoot",
        "group":"sequence",
        "icon":200116,
        "key":"S1",
@@ -263972,7 +263972,7 @@
        "plain":true
       },
       {
-       "body":"#showtooltip\n/cast [@mouseover,harm,nodead][harm,nodead] Fire Blast\n/cast [combat] Cone of Cold\n/cast [@mouseover,harm,nodead][harm,nodead] Frostbolt\n/cast [@mouseover,harm,nodead][harm,nodead] !Shoot",
+       "body":"#showtooltip\n/cast [@mouseover,harm,nodead][harm,nodead] Fire Blast\n/cast [combat] Cone of Cold\n/castsequence [@mouseover,harm,nodead][harm,nodead] reset=target/combat Frostbolt\n/cast [@mouseover,harm,nodead][harm,nodead] !Shoot",
        "group":"sequence",
        "icon":200116,
        "key":"S1",
@@ -264151,7 +264151,7 @@
        "ok":true
       },
       {
-       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party1target,harm,nodead]\n/cast [harm,nodead] Fire Blast\n/cast [harm,nodead] Frostbolt\n/cast [harm,nodead] !Shoot",
+       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party1target,harm,nodead]\n/cast [harm,nodead] Fire Blast\n/castsequence [harm,nodead] reset=target/combat Frostbolt\n/cast [harm,nodead] !Shoot",
        "group":"sequence",
        "icon":200116,
        "key":"S1",
@@ -264229,7 +264229,7 @@
        "ok":true
       },
       {
-       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party1target,harm,nodead]\n/cast [harm,nodead] Fire Blast\n/cast [harm,nodead] Frostbolt\n/cast [harm,nodead] !Shoot",
+       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party1target,harm,nodead]\n/cast [harm,nodead] Fire Blast\n/castsequence [harm,nodead] reset=target/combat Frostbolt\n/cast [harm,nodead] !Shoot",
        "group":"sequence",
        "icon":200116,
        "key":"S1",
@@ -264316,7 +264316,7 @@
        "plain":true
       },
       {
-       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party1target,harm,nodead]\n/cast [harm,nodead] Fire Blast\n/cast [harm,nodead] Frostbolt\n/cast [harm,nodead] !Shoot",
+       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party1target,harm,nodead]\n/cast [harm,nodead] Fire Blast\n/castsequence [harm,nodead] reset=target/combat Frostbolt\n/cast [harm,nodead] !Shoot",
        "group":"sequence",
        "icon":200116,
        "key":"S1",
@@ -264412,7 +264412,7 @@
        "plain":true
       },
       {
-       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party1target,harm,nodead]\n/cast [harm,nodead] Fire Blast\n/cast [harm,nodead] Frostbolt\n/cast [harm,nodead] !Shoot",
+       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party1target,harm,nodead]\n/cast [harm,nodead] Fire Blast\n/castsequence [harm,nodead] reset=target/combat Frostbolt\n/cast [harm,nodead] !Shoot",
        "group":"sequence",
        "icon":200116,
        "key":"S1",
@@ -264517,7 +264517,7 @@
        "plain":true
       },
       {
-       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party1target,harm,nodead]\n/cast [harm,nodead] Fire Blast\n/cast [combat] Cone of Cold\n/cast [harm,nodead] Frostbolt\n/cast [harm,nodead] !Shoot",
+       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party1target,harm,nodead]\n/cast [harm,nodead] Fire Blast\n/cast [combat] Cone of Cold\n/castsequence [harm,nodead] reset=target/combat Frostbolt\n/cast [harm,nodead] !Shoot",
        "group":"sequence",
        "icon":200116,
        "key":"S1",
@@ -264712,7 +264712,7 @@
        "ok":true
       },
       {
-       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party2target,harm,nodead]\n/cast [harm,nodead] Fire Blast\n/cast [harm,nodead] Frostbolt\n/cast [harm,nodead] !Shoot",
+       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party2target,harm,nodead]\n/cast [harm,nodead] Fire Blast\n/castsequence [harm,nodead] reset=target/combat Frostbolt\n/cast [harm,nodead] !Shoot",
        "group":"sequence",
        "icon":200116,
        "key":"S1",
@@ -264790,7 +264790,7 @@
        "ok":true
       },
       {
-       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party2target,harm,nodead]\n/cast [harm,nodead] Fire Blast\n/cast [harm,nodead] Frostbolt\n/cast [harm,nodead] !Shoot",
+       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party2target,harm,nodead]\n/cast [harm,nodead] Fire Blast\n/castsequence [harm,nodead] reset=target/combat Frostbolt\n/cast [harm,nodead] !Shoot",
        "group":"sequence",
        "icon":200116,
        "key":"S1",
@@ -264877,7 +264877,7 @@
        "plain":true
       },
       {
-       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party2target,harm,nodead]\n/cast [harm,nodead] Fire Blast\n/cast [harm,nodead] Frostbolt\n/cast [harm,nodead] !Shoot",
+       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party2target,harm,nodead]\n/cast [harm,nodead] Fire Blast\n/castsequence [harm,nodead] reset=target/combat Frostbolt\n/cast [harm,nodead] !Shoot",
        "group":"sequence",
        "icon":200116,
        "key":"S1",
@@ -264973,7 +264973,7 @@
        "plain":true
       },
       {
-       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party2target,harm,nodead]\n/cast [harm,nodead] Fire Blast\n/cast [harm,nodead] Frostbolt\n/cast [harm,nodead] !Shoot",
+       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party2target,harm,nodead]\n/cast [harm,nodead] Fire Blast\n/castsequence [harm,nodead] reset=target/combat Frostbolt\n/cast [harm,nodead] !Shoot",
        "group":"sequence",
        "icon":200116,
        "key":"S1",
@@ -265078,7 +265078,7 @@
        "plain":true
       },
       {
-       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party2target,harm,nodead]\n/cast [harm,nodead] Fire Blast\n/cast [combat] Cone of Cold\n/cast [harm,nodead] Frostbolt\n/cast [harm,nodead] !Shoot",
+       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party2target,harm,nodead]\n/cast [harm,nodead] Fire Blast\n/cast [combat] Cone of Cold\n/castsequence [harm,nodead] reset=target/combat Frostbolt\n/cast [harm,nodead] !Shoot",
        "group":"sequence",
        "icon":200116,
        "key":"S1",
@@ -265273,7 +265273,7 @@
        "ok":true
       },
       {
-       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party3target,harm,nodead]\n/cast [harm,nodead] Fire Blast\n/cast [harm,nodead] Frostbolt\n/cast [harm,nodead] !Shoot",
+       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party3target,harm,nodead]\n/cast [harm,nodead] Fire Blast\n/castsequence [harm,nodead] reset=target/combat Frostbolt\n/cast [harm,nodead] !Shoot",
        "group":"sequence",
        "icon":200116,
        "key":"S1",
@@ -265351,7 +265351,7 @@
        "ok":true
       },
       {
-       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party3target,harm,nodead]\n/cast [harm,nodead] Fire Blast\n/cast [harm,nodead] Frostbolt\n/cast [harm,nodead] !Shoot",
+       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party3target,harm,nodead]\n/cast [harm,nodead] Fire Blast\n/castsequence [harm,nodead] reset=target/combat Frostbolt\n/cast [harm,nodead] !Shoot",
        "group":"sequence",
        "icon":200116,
        "key":"S1",
@@ -265438,7 +265438,7 @@
        "plain":true
       },
       {
-       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party3target,harm,nodead]\n/cast [harm,nodead] Fire Blast\n/cast [harm,nodead] Frostbolt\n/cast [harm,nodead] !Shoot",
+       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party3target,harm,nodead]\n/cast [harm,nodead] Fire Blast\n/castsequence [harm,nodead] reset=target/combat Frostbolt\n/cast [harm,nodead] !Shoot",
        "group":"sequence",
        "icon":200116,
        "key":"S1",
@@ -265534,7 +265534,7 @@
        "plain":true
       },
       {
-       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party3target,harm,nodead]\n/cast [harm,nodead] Fire Blast\n/cast [harm,nodead] Frostbolt\n/cast [harm,nodead] !Shoot",
+       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party3target,harm,nodead]\n/cast [harm,nodead] Fire Blast\n/castsequence [harm,nodead] reset=target/combat Frostbolt\n/cast [harm,nodead] !Shoot",
        "group":"sequence",
        "icon":200116,
        "key":"S1",
@@ -265639,7 +265639,7 @@
        "plain":true
       },
       {
-       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party3target,harm,nodead]\n/cast [harm,nodead] Fire Blast\n/cast [combat] Cone of Cold\n/cast [harm,nodead] Frostbolt\n/cast [harm,nodead] !Shoot",
+       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party3target,harm,nodead]\n/cast [harm,nodead] Fire Blast\n/cast [combat] Cone of Cold\n/castsequence [harm,nodead] reset=target/combat Frostbolt\n/cast [harm,nodead] !Shoot",
        "group":"sequence",
        "icon":200116,
        "key":"S1",
@@ -265834,7 +265834,7 @@
        "ok":true
       },
       {
-       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party4target,harm,nodead]\n/cast [harm,nodead] Fire Blast\n/cast [harm,nodead] Frostbolt\n/cast [harm,nodead] !Shoot",
+       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party4target,harm,nodead]\n/cast [harm,nodead] Fire Blast\n/castsequence [harm,nodead] reset=target/combat Frostbolt\n/cast [harm,nodead] !Shoot",
        "group":"sequence",
        "icon":200116,
        "key":"S1",
@@ -265912,7 +265912,7 @@
        "ok":true
       },
       {
-       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party4target,harm,nodead]\n/cast [harm,nodead] Fire Blast\n/cast [harm,nodead] Frostbolt\n/cast [harm,nodead] !Shoot",
+       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party4target,harm,nodead]\n/cast [harm,nodead] Fire Blast\n/castsequence [harm,nodead] reset=target/combat Frostbolt\n/cast [harm,nodead] !Shoot",
        "group":"sequence",
        "icon":200116,
        "key":"S1",
@@ -265999,7 +265999,7 @@
        "plain":true
       },
       {
-       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party4target,harm,nodead]\n/cast [harm,nodead] Fire Blast\n/cast [harm,nodead] Frostbolt\n/cast [harm,nodead] !Shoot",
+       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party4target,harm,nodead]\n/cast [harm,nodead] Fire Blast\n/castsequence [harm,nodead] reset=target/combat Frostbolt\n/cast [harm,nodead] !Shoot",
        "group":"sequence",
        "icon":200116,
        "key":"S1",
@@ -266095,7 +266095,7 @@
        "plain":true
       },
       {
-       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party4target,harm,nodead]\n/cast [harm,nodead] Fire Blast\n/cast [harm,nodead] Frostbolt\n/cast [harm,nodead] !Shoot",
+       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party4target,harm,nodead]\n/cast [harm,nodead] Fire Blast\n/castsequence [harm,nodead] reset=target/combat Frostbolt\n/cast [harm,nodead] !Shoot",
        "group":"sequence",
        "icon":200116,
        "key":"S1",
@@ -266200,7 +266200,7 @@
        "plain":true
       },
       {
-       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party4target,harm,nodead]\n/cast [harm,nodead] Fire Blast\n/cast [combat] Cone of Cold\n/cast [harm,nodead] Frostbolt\n/cast [harm,nodead] !Shoot",
+       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@party4target,harm,nodead]\n/cast [harm,nodead] Fire Blast\n/cast [combat] Cone of Cold\n/castsequence [harm,nodead] reset=target/combat Frostbolt\n/cast [harm,nodead] !Shoot",
        "group":"sequence",
        "icon":200116,
        "key":"S1",
@@ -266411,7 +266411,7 @@
        "ok":true
       },
       {
-       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@focustarget,harm,nodead]\n/cast [harm,nodead] Fire Blast\n/cast [harm,nodead] Frostbolt\n/cast [harm,nodead] !Shoot",
+       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@focustarget,harm,nodead]\n/cast [harm,nodead] Fire Blast\n/castsequence [harm,nodead] reset=target/combat Frostbolt\n/cast [harm,nodead] !Shoot",
        "group":"sequence",
        "icon":200116,
        "key":"S1",
@@ -266497,7 +266497,7 @@
        "ok":true
       },
       {
-       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@focustarget,harm,nodead]\n/cast [harm,nodead] Fire Blast\n/cast [harm,nodead] Frostbolt\n/cast [harm,nodead] !Shoot",
+       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@focustarget,harm,nodead]\n/cast [harm,nodead] Fire Blast\n/castsequence [harm,nodead] reset=target/combat Frostbolt\n/cast [harm,nodead] !Shoot",
        "group":"sequence",
        "icon":200116,
        "key":"S1",
@@ -266592,7 +266592,7 @@
        "plain":true
       },
       {
-       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@focustarget,harm,nodead]\n/cast [harm,nodead] Fire Blast\n/cast [harm,nodead] Frostbolt\n/cast [harm,nodead] !Shoot",
+       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@focustarget,harm,nodead]\n/cast [harm,nodead] Fire Blast\n/castsequence [harm,nodead] reset=target/combat Frostbolt\n/cast [harm,nodead] !Shoot",
        "group":"sequence",
        "icon":200116,
        "key":"S1",
@@ -266696,7 +266696,7 @@
        "plain":true
       },
       {
-       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@focustarget,harm,nodead]\n/cast [harm,nodead] Fire Blast\n/cast [harm,nodead] Frostbolt\n/cast [harm,nodead] !Shoot",
+       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@focustarget,harm,nodead]\n/cast [harm,nodead] Fire Blast\n/castsequence [harm,nodead] reset=target/combat Frostbolt\n/cast [harm,nodead] !Shoot",
        "group":"sequence",
        "icon":200116,
        "key":"S1",
@@ -266809,7 +266809,7 @@
        "plain":true
       },
       {
-       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@focustarget,harm,nodead]\n/cast [harm,nodead] Fire Blast\n/cast [combat] Cone of Cold\n/cast [harm,nodead] Frostbolt\n/cast [harm,nodead] !Shoot",
+       "body":"#showtooltip\n/target [@mouseover,harm,nodead][@focustarget,harm,nodead]\n/cast [harm,nodead] Fire Blast\n/cast [combat] Cone of Cold\n/castsequence [harm,nodead] reset=target/combat Frostbolt\n/cast [harm,nodead] !Shoot",
        "group":"sequence",
        "icon":200116,
        "key":"S1",

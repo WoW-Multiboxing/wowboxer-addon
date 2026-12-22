@@ -1,5 +1,21 @@
 # WoWBoxer addon – backlog
 
+## The owner: TEST BUILD 1.3.2-test.7 – One button: the rotation, and the cast check (Forever, Rup; includes test.6 to test.1 below)
+1. `/reload` on Rup (WoW not restarted since test.4: restart it), press **Update macros**.
+2. Type `/wbx castcheck`, attack one mob and keep pressing only **WBX One Click** until the answer is in the chat.
+3. If it says "one timed sequence": after the fight press **Update macros** and fight one more mob with that button.
+4. `/reload`, then say **cast check done** → I read the answer.
+
+After the answer (Claude): set fact 1 in `docs/one-button.md`. If it stops:
+- [ ] make the timed form the default on Forever (the answer is saved per account: Rip's and Rap's do not have it);
+- [ ] Priority macros (paladin, warrior, hunter, melee shaman, druid tank, own ones) lean on the same fact: check and redo;
+- [ ] the wand line under a spell that is on cooldown leans on it too.
+
+## From CurseForge comments, 22 Dec 2026 (not looked into yet)
+- [ ] Prayer of Mending is missing in the macro builder after a respec (dbasen4).
+- [ ] The limit of 18 macros: wants more, plus an option to only make macros for spells with ranks (SilentSword65).
+- [ ] Discipline priest: Penance at level 30; mage macros stay Frost although Arcane is chosen (3ggshen).
+
 ## The owner: TEST BUILD 1.3.2-test.6 – followers fly at once (Forever, includes test.5 to test.1 below)
 1. WoW not restarted since test.4: close every WoW window and start again. Otherwise `/reload` all three.
 2. Open the same flight master on Rip, Rup and Rap first, then let Rip fly: both fly along by themselves, no click on the map.
