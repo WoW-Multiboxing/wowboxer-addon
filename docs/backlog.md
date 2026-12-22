@@ -1,5 +1,10 @@
 # WoWBoxer addon – backlog
 
+## The owner: TEST BUILD 1.3.2-test.6 – followers fly at once (Forever, includes test.5 to test.1 below)
+1. WoW not restarted since test.4: close every WoW window and start again. Otherwise `/reload` all three.
+2. Open the same flight master on Rip, Rup and Rap first, then let Rip fly: both fly along by themselves, no click on the map.
+3. Next stop: Rip flies first, then talk to the flight master on Rup and Rap: they fly too.
+
 ## The owner: TEST BUILD 1.3.2-test.5 – the window mark (all games, includes test.4 to test.1 below)
 1. **Close every WoW window and start WoW again.** `/reload` is not enough: there is a new file (`WindowMark.lua`).
 2. With the new WoWBoxer Dev build: Your squad, window titles and live previews show the right character per window.
