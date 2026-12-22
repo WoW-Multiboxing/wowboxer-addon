@@ -546,6 +546,9 @@ local function buildPriority(def, t, ctx, has)
     compact = level > 0 or #list < #spells, tooLong = #macro > MACRO_LIMIT }
 end
 
+--- One button is hidden (owner, 22 Dec 2026, for 1.3.2): no way to make a new one, and the recommended keys are plain
+--- sequences. One button macros that are already saved work and open as before. true = everything back (1.3.3).
+E.ONE_BUTTON = false
 -- ------------------------------------------------------------------ One button (owner, 21 Dec 2026)
 -- /castsequence never skips a step it cannot cast, and in stacked /cast lines a spell without a cooldown blocks the
 -- lines under it. So both, in one macro: a /cast line for each spell with a cooldown (skipped while it is not ready),
@@ -658,7 +661,7 @@ function E.buildSequences(cls, role, tier, ctxIn, has, opts)
     if not o.only or o.only == def.id then
       -- o.ctxFor(id): the context of this one key (its own extra-line choices), else the character's
       local dctx = o.ctxFor and ctxOf(o.ctxFor(def.id)) or ctx
-      local r = (def.kind == "priority" and buildPriority or def.kind == "onebutton" and recommendedOneButton or buildCastSequence)(def, def.tiers[tier], dctx, has, o)
+      local r = (def.kind == "priority" and buildPriority or def.kind == "onebutton" and E.ONE_BUTTON and recommendedOneButton or buildCastSequence)(def, def.tiers[tier], dctx, has, o)
       if r then out[#out + 1] = r end
     end
   end

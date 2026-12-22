@@ -22,7 +22,6 @@ always one action on one character.
   it to your other clients – they review and import it with a click; nothing ever acts for another client.
 - **Sequence macros** – tick *Use sequence macros* and pick Simple / Medium / Advanced; the macro gets the main spell's icon
   and a strip of small step icons on the action button that frames the next spell.
-- **One button macros** – cooldown spells when they are ready, otherwise the next step of a rotation (docs/one-button.md).
 - **Talents** – the guide's point order for your level; on Forever also what you have actually spent.
 - **Setup** – which bars your macros go on, window size, animations, multibox checklist, recommended settings (with backup/restore) and recommended addons.
 - **Share** – copy your squad as a `!WBX:1!` string to your other characters.

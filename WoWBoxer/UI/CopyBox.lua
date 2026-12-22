@@ -117,6 +117,10 @@ function CB.parse(text)
   local f = frame()
   local d, err
   if (text or ""):find("!WBXK:", 1, true) then d, err = ns.Share.decodeKey(text) else d, err = ns.Share.parseMacro(text) end
+  if d and d.kind == "onebutton" and not ns.Engine.ONE_BUTTON then -- hidden: a pasted one becomes a sequence
+    d.kind = "sequence"
+    if (tonumber(d.fills) or 0) < 1 then d.fills = 2 end
+  end
   f.parsed = d
   if not d then
     f.result:SetText((text or ""):match("^%s*$") and "" or ("|cffff8a80" .. tostring(err) .. "|r"))

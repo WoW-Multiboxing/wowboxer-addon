@@ -606,7 +606,42 @@ for _, e in ipairs(Core.db.log) do lg[#lg + 1] = e.m end
 lg = table.concat(lg, "\n")
 for _, x in ipairs({ "copy opened", "paste opened", "paste: Use it", "pasted into", "edit text WBX C1", "edit text saved" }) do H.ok(lg:find("own macro: " .. x, 1, true), "log: " .. x) end
 
--- ------------------------------------------------------------------ 21 Dec 2026: One button, Priority's order
+-- ------------------------------------------------------------------ 22 Dec 2026: One button is hidden (E.ONE_BUTTON)
+fresh()
+A.closeEditor(); if ns.CopyBox.frame then ns.CopyBox.frame:Hide() end
+H.eq(ns.Engine.ONE_BUTTON, false, "One button is hidden in this version")
+local function kindList() local t = {}; for _, v in ipairs(KE.kinds(KE.frame.draft)) do t[#t + 1] = v[1] end return table.concat(t, ",") end
+A.openNew(P)
+H.eq(KE.frame.choice.more.wbxLabel or KE.frame.choice.more:GetText(), "Priority", "hidden: the third choice of a new macro says Priority")
+KE.frame.choice.more:Click()
+H.eq(KE.frame.draft.kind, "priority", "hidden: … and makes a Priority")
+H.eq(kindList(), "single,sequence,priority", "hidden: the kind list of a new macro has no One button")
+A.closeEditor()
+for _, cls in ipairs({ "priest", "mage", "shaman" }) do
+  local sm = ns.State.newMember({ cls = cls, role = "ranged", race = "human", level = 60, seq = "advanced" })
+  for _, d in ipairs(ns.Macros.desired(sm, 60, {})) do H.ok(not (d.seq and d.seq.base == "onebutton"), "hidden: no recommended One button (" .. cls .. " " .. d.key .. ")") end
+end
+-- one saved by a test build: same text, badge and kind, opens and saves without a change, and stays shareable to its owner's squad
+me.customSeq = ns.State.cleanCustom({ { name = "Old", kind = "onebutton", aim = "harm", steps = { "Mind Blast", "Shadow Word: Pain" }, filler = "Smite", fills = 0, reset = "target/combat" } })
+Core.sync({}); W.flush()
+local hid = desired("WBX C1")
+H.ok(hid and hid.body:find("Mind Blast\n/castsequence [^\n]*Shadow Word: Pain, Smite", 1) and Book.badge(hid) == "ONE", "hidden: a saved One button is built as before")
+A.openEditor(P, "WBX C1")
+H.ok(KE.frame.draft.kind == "onebutton" and not A.unsaved(), "hidden: a saved One button opens as it is")
+H.eq(kindList(), "single,sequence,onebutton,priority", "hidden: it keeps its kind in the list")
+KE.setKind("sequence"); KE.setKind("onebutton"); H.eq(KE.frame.draft.fills, 0, "hidden: to Sequence and back")
+A.closeEditor()
+H.ok(me.customSeq[1].kind == "onebutton" and desired("WBX C1").body == hid.body, "hidden: nothing changed by opening it")
+do -- pasting a shared one makes a sequence
+  local str = KE.shareKey(me, me.customSeq[1], "WBX C1")
+  A.openNew(P); KE.frame.choice.seq:Click(); KE.frame.paste:Click()
+  local pd = ns.CopyBox.parse(str)
+  H.ok(pd and pd.kind == "sequence" and pd.fills == 2 and ns.CopyBox.frame.result:GetText():find("Sequence", 1, true), "hidden: a pasted One button is a Sequence")
+  ns.CopyBox.frame:Hide(); A.closeEditor()
+end
+
+-- ------------------------------------------------------------------ 21 Dec 2026: One button, Priority's order (switched on)
+ns.Engine.ONE_BUTTON = true
 fresh()
 A.closeEditor(); if ns.CopyBox.frame then ns.CopyBox.frame:Hide() end
 A.openNew(P); KE.frame.choice.more:Click()

@@ -51,10 +51,12 @@ local function check(body, unit, who, full, leader)
   end
 end
 
-for _, game in ipairs({ { "forever", 16001, "camelot" }, { "era", 11509 }, { "tbc", 20506 } }) do
+-- the recommended keys with One button hidden (as shipped) and switched on
+for _, game in ipairs({ { "forever", 16001, "camelot" }, { "era", 11509 }, { "tbc", 20506 }, { "forever", 16001, "camelot", true }, { "era", 11509, nil, true }, { "tbc", 20506, nil, true } }) do
   local W = Mock.new(H, { toc = game[2] })
   local ns = H.loadAddon({ env = W.env, gameType = game[3] })
   local E, K, M, S = ns.Engine, ns.Kit, ns.Macros, ns.State
+  E.ONE_BUTTON = game[4] or false
   local kinds = {}
   for _, cls in ipairs(ns.Data.classOrder) do
     for _, role in ipairs(ns.Data.classes[cls].roles) do
@@ -79,7 +81,8 @@ for _, game in ipairs({ { "forever", 16001, "camelot" }, { "era", 11509 }, { "tb
       end
     end
   end
-  for _, k in ipairs({ "single", "sequence", "priority", "onebutton" }) do H.ok(kinds[k] and kinds[k .. " off"] and kinds[k .. " leader"], game[1] .. ": " .. k .. " macros checked") end
+  H.ok(game[4] or not kinds.onebutton, game[1] .. ": hidden = no recommended One button")
+  for _, k in ipairs({ "single", "sequence", "priority", game[4] and "onebutton" or nil }) do H.ok(kinds[k] and kinds[k .. " off"] and kinds[k .. " leader"], game[1] .. ": " .. k .. " macros checked") end
 
   -- own macros, every kind; long ones keep the mouseover too
   local pm = S.newMember({ cls = "priest", race = "human", level = 60 })

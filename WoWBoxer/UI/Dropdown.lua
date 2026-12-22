@@ -248,8 +248,8 @@ function W.seqMissingText()
 end
 --- One sentence each: sequence keys vs priority keys (docs/sequences-all-classes.md §4).
 W.SEQ_KINDS = "Sequence macro: each press casts the next spell of a fixed order (DoTs first, then the filler). " ..
-  "Priority macro: each press casts the first spell in the list that is ready (Execute, Revenge, Stormstrike …). " ..
-  "One button: a ready cooldown first (Mind Blast), otherwise the next spell of the rotation."
+  "Priority macro: each press casts the first spell in the list that is ready (Execute, Revenge, Stormstrike …)." ..
+  (ns.Engine.ONE_BUTTON and " One button: a ready cooldown first (Mind Blast), otherwise the next spell of the rotation." or "")
 local SEQ_LABEL = "Use sequence macros"
 local SEQ_LABEL_SHORT = "Sequence macros" -- next to the toggle switch (the war table look)
 --- opts: {member=fn -> m, set=fn(m, tier)? (default: m.seq = tier + Core.changed()), width (dropdown, default 100)}.

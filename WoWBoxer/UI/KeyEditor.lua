@@ -12,17 +12,21 @@ ns.KeyEditor = KE
 local MAX_STEPS = 12
 -- short labels (the dropdown never cuts them); what each kind does is in the tooltip
 local KINDS = { { "single", "Single spell", "One spell, cast on the target you choose." },
-  { "sequence", "Sequence", "/castsequence: each press casts the next step." },
-  { "onebutton", "One button", "Each press casts a ready cooldown, otherwise the next spell of the rotation." } }
--- a Priority made before 21 Dec 2026 stays one until the player picks another kind (One button took its place)
+  { "sequence", "Sequence", "/castsequence: each press casts the next step." } }
+local KIND_ONE = { "onebutton", "One button", "Each press casts a ready cooldown, otherwise the next spell of the rotation." }
+-- a Priority made before 21 Dec 2026 stays one until the player picks another kind (One button took its place).
+-- While One button is hidden (E.ONE_BUTTON) it is the other way round: Priority is a choice, One button only for a
+-- macro that already is one.
 local KIND_OLD = { "priority", "Priority", "Each press casts the first ready spell: cooldowns first, one spell without a cooldown last." }
 local function kinds(d)
-  if not (d and (d.kind == "priority" or d.wasPriority)) then return KINDS end
   local v = {}
   for i, k in ipairs(KINDS) do v[i] = k end
-  v[#v + 1] = KIND_OLD
+  local on = ns.Engine.ONE_BUTTON
+  if on or (d and (d.kind == "onebutton" or d.wasOne)) then v[#v + 1] = KIND_ONE end
+  if not on or (d and (d.kind == "priority" or d.wasPriority)) then v[#v + 1] = KIND_OLD end
   return v
 end
+KE.kinds = kinds
 local AIMS = { { "harm", "Enemy" }, { "help", "Friendly" } }
 local RESETS = { { "combat", "Reset after combat" }, { "target/combat", "Reset on new target" }, { "combat/12", "Reset after 12 s" } }
 
@@ -96,7 +100,7 @@ end
 --- Sequence / Priority / Single spell. Shoot as a step of a Priority macro becomes the wand line in a sequence.
 function KE.setKind(kind)
   local d = KE.frame.draft
-  if d.kind == "priority" then d.wasPriority = true end
+  if d.kind == "priority" then d.wasPriority = true elseif d.kind == "onebutton" then d.wasOne = true end
   if kind == "onebutton" and d.kind ~= "onebutton" then d.fills, d.reset = 0, "target/combat"
   elseif kind ~= "onebutton" and (d.fills or 0) < 1 then d.fills = 2 end
   d.kind = kind
@@ -191,7 +195,7 @@ function KE.extraWarnings(c, sp, filler)
   if c.kind == "priority" and c.aim == "harm" and #sp > 1 then
     for _, s in ipairs(sp) do
       if (s.durSec or 0) > 0 and (s.cdSec or 0) == 0 and not BURN_NUKES[s.name] then
-        out[#out + 1] = s.name .. " is recast on every press: a macro cannot see if the DoT is still on the target. Use One button or a Sequence for DoTs."
+        out[#out + 1] = s.name .. " is recast on every press: a macro cannot see if the DoT is still on the target. Use " .. (E().ONE_BUTTON and "One button or " or "") .. "a Sequence for DoTs."
       end
     end
   end
@@ -220,7 +224,7 @@ function KE.shortWarning(w)
   local slow = w:match("^Long casts: (.-) – ")
   if slow then return "Long cast: " .. slow end
   local dot = w:match("^(.-) is recast on every press:")
-  if dot then return dot .. ": recast on every press – use One button" end
+  if dot then return dot .. ": recast on every press – use " .. (E().ONE_BUTTON and "One button" or "a Sequence") end
   local head = w:match("^(.-)[:;]") or w:match("^(.-)%.%s") or w
   local words, out = 0, {}
   for word in head:gmatch("%S+") do
@@ -329,7 +333,8 @@ function KE.Build(parent)
   f.fills = W.dropdown(f, { width = 110, values = function() local v = {}; if f.draft and f.draft.kind == "onebutton" then v[1] = { 0, "Filler: auto" } end; for i = 1, 6 do v[#v + 1] = { i, "Filler × " .. i } end return v end,
     get = function() return f.draft and f.draft.fills end, set = function(v) f.draft.fills = v; KE.Refresh() end })
   f.fills:SetPoint("LEFT", f.reset, "RIGHT", 6, 0)
-  W.ddTip(f.kind, "Kind", "Single spell: one spell. Sequence (/castsequence): each press casts the next step. One button: each press casts the first cooldown spell that is ready, otherwise the next spell of the rotation. Priority (older macros): each press casts the first spell in the list that is ready, so put spells with a cooldown first and one spell without a cooldown last.")
+  W.ddTip(f.kind, "Kind", "Single spell: one spell. Sequence (/castsequence): each press casts the next step. " ..
+    (E().ONE_BUTTON and "One button: each press casts the first cooldown spell that is ready, otherwise the next spell of the rotation. Priority (older macros)" or "Priority") .. ": each press casts the first spell in the list that is ready, so put spells with a cooldown first and one spell without a cooldown last.")
   W.ddTip(f.aim, "Aim", "Who the macro casts on: an enemy (your or the leader's target) or a friend.")
   f.aim:Hide()
   f.preset = W.dropdown(f, { width = 130, values = function() return KE.presetValues() end,
@@ -358,14 +363,16 @@ function KE.Build(parent)
   ch.single:SetPoint("TOPRIGHT", ch, "TOP", -8, -120)
   ch.seq = W.button(ch, "Sequence", 150, 34, function() choose("sequence") end, "Several spells: each press casts the next one (DoTs first, then a filler).")
   ch.seq:SetPoint("TOPLEFT", ch, "TOP", 8, -120)
-  ch.more = W.button(ch, "One button", 150, 34, function() choose("onebutton") end, "Cooldowns when they are ready, otherwise your rotation (DoTs, then the filler). WoWBoxer sorts the spells for you.")
+  ch.more = W.button(ch, E().ONE_BUTTON and "One button" or "Priority", 150, 34, function() choose(E().ONE_BUTTON and "onebutton" or "priority") end,
+    E().ONE_BUTTON and "Cooldowns when they are ready, otherwise your rotation (DoTs, then the filler). WoWBoxer sorts the spells for you."
+    or "A priority list: each press casts the first spell that is ready. Cooldowns first, one spell without a cooldown last.")
   ch.more:SetPoint("TOP", 0, -164)
   ch.cancel = W.button(ch, "Cancel", 80, 24, function() KE.Close() end, "Closes this. Nothing is made.")
   ch.cancel:SetPoint("BOTTOMRIGHT", -10, 8)
   ch:Hide()
   f.choice = ch
   W.ddTip(f.reset, "Starts over", "When the sequence starts again from the first step.")
-  W.ddTip(f.fills, "Filler", "How many times the filler spell is cast between the other steps. Auto (One button): so many that your DoTs come back about when they run out.")
+  W.ddTip(f.fills, "Filler", "How many times the filler spell is cast between the other steps." .. (E().ONE_BUTTON and " Auto (One button): so many that your DoTs come back about when they run out." or ""))
 
   -- steps strip: the spells as chips in order, each with a small x; drag a chip to a new place, or out to remove it;
   -- then the filler and the wand line as chips of their own (KE.layoutStrip)

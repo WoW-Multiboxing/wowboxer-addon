@@ -1,5 +1,10 @@
 # One button, the next spell and the mouseover rule (the owner, 21 Dec 2026)
 
+> **Hidden in 1.3.2** (the owner, 22 Dec 2026): `E.ONE_BUTTON = false` in `Engine.lua`. Nobody can make a new one: New
+> macro offers Priority again, a pasted one becomes a Sequence, and the recommended damage macro for priest, mage and
+> shaman is the sequence it was in 1.3.1. A One button macro that is already saved keeps its kind, text, badge and
+> editor, unchanged. The switch goes back to `true` with the fix in 1.3.3 (then regenerate `tests/golden/`).
+
 `[AFKLAR: …]` = not seen on the Forever client yet; it is on the test checklist. Nothing here is proven by the tests:
 they check the macro text and WoWBoxer's own reading of it, not the game.
 

@@ -1,5 +1,12 @@
 # WoWBoxer addon – backlog
 
+## 1.3.3: One button back on, and check Priority
+- [ ] One button is hidden in 1.3.2 (`E.ONE_BUTTON`, `docs/one-button.md`). Turn it on with the fix from
+  `fix/one-button-rotation`, regenerate the golden snapshot, put the lines back in README, `docs/features.md` and the
+  changes file (texts: `docs/changes/1.3.2-beta.md` before v1.3.2, in git).
+- [ ] **Priority macros use the same `/cast` lines (live today):** check on Forever whether a `/cast` of a spell on
+  cooldown stops the macro. If it does, Priority (recommended and own) needs the same fix as One button in 1.3.3.
+
 ## The owner: TEST BUILD 1.3.2-test.6 – followers fly at once (Forever, includes test.5 to test.1 below)
 1. WoW not restarted since test.4: close every WoW window and start again. Otherwise `/reload` all three.
 2. Open the same flight master on Rip, Rup and Rap first, then let Rip fly: both fly along by themselves, no click on the map.

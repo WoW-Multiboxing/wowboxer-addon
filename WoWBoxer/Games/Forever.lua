@@ -25,9 +25,9 @@ D.sequences = {
     _all = {
       { id = "dps", label = "Damage", kind = "onebutton", aim = "harm",
         tiers = {
-          simple = { steps = { { s = "Mind Blast" } }, filler = { "Smite" } },
-          medium = { steps = { { s = "Shadow Word: Pain" }, { s = "Mind Blast" } }, filler = { "Smite" } },
-          advanced = { steps = { { s = "Shadow Word: Pain" }, { s = "Mind Blast" }, { s = "Holy Fire" } }, filler = { "Smite" } } } },
+          simple = { steps = { { s = "Mind Blast", k = "cd" } }, filler = { "Smite" } },
+          medium = { steps = { { s = "Shadow Word: Pain", k = "dot" }, { s = "Mind Blast", k = "cd" } }, filler = { "Smite" } },
+          advanced = { steps = { { s = "Shadow Word: Pain", k = "dot" }, { s = "Mind Blast", k = "cd" }, { s = "Holy Fire" } }, filler = { "Smite" } } } },
       { id = "heal", label = "Heal", kind = "sequence", aim = "help", reset = "combat/12", fixedFill = 2,
         tiers = {
           simple = { steps = { { s = "Renew", k = "hot" } }, filler = { "Greater Heal", "Heal", "Lesser Heal" } },
@@ -77,9 +77,9 @@ D.sequences = {
     _all = {
       { id = "dps", label = "Damage", kind = "onebutton", aim = "harm",
         tiers = {
-          simple = { steps = { { s = "Fire Blast" } }, filler = { "Frostfire Bolt", "Frostbolt", "Fireball" } },
-          medium = { steps = { { s = "Fire Blast" }, { s = "Arcane Wrath" } }, filler = { "Frostfire Bolt", "Frostbolt", "Fireball" } },
-          advanced = { steps = { { s = "Pyroblast" }, { s = "Fire Blast" }, { s = "Arcane Wrath" } }, filler = { "Frostfire Bolt", "Frostbolt", "Fireball" } } } } } },
+          simple = { steps = { { s = "Fire Blast", k = "cd" } }, filler = { "Frostfire Bolt", "Frostbolt", "Fireball" } },
+          medium = { steps = { { s = "Fire Blast", k = "cd" }, { s = "Arcane Wrath", k = "cd" } }, filler = { "Frostfire Bolt", "Frostbolt", "Fireball" } },
+          advanced = { steps = { { s = "Pyroblast" }, { s = "Fire Blast", k = "cd" }, { s = "Arcane Wrath", k = "cd" } }, filler = { "Frostfire Bolt", "Frostbolt", "Fireball" } } } } } },
   shaman = {
     melee = {
       { id = "dps", label = "Damage", kind = "priority", aim = "melee", tip = "Stormstrike",
@@ -101,11 +101,11 @@ D.sequences = {
     _all = {
       { id = "dps", label = "Damage", kind = "onebutton", aim = "harm",
         tiers = {
-          simple = { steps = { { s = "Flame Shock", rot = true } }, filler = { "Lightning Bolt" } },
+          simple = { steps = { { s = "Flame Shock", k = "dot", rot = true } }, filler = { "Lightning Bolt" } },
           -- Lava Burst left WoW Forever with the live talents (11 Nov 2026): Chain Lightning takes its step (no Earth
           -- Shock: it shares the shock cooldown with Flame Shock, so a sequence would wait on it)
-          medium = { steps = { { s = "Flame Shock", rot = true }, { s = "Chain Lightning" } }, filler = { "Lightning Bolt" } },
-          advanced = { steps = { { s = "Flame Shock", rot = true }, { s = "Chain Lightning" } }, filler = { "Lightning Bolt" } } } } } },
+          medium = { steps = { { s = "Flame Shock", k = "dot", rot = true }, { s = "Chain Lightning", k = "cd" } }, filler = { "Lightning Bolt" } },
+          advanced = { steps = { { s = "Flame Shock", k = "dot", rot = true }, { s = "Chain Lightning", k = "cd" } }, filler = { "Lightning Bolt" } } } } } },
   druid = {
     tank = {
       { id = "dps", label = "Threat", kind = "priority", aim = "melee", tip = "Swipe",

@@ -12,8 +12,6 @@ WoWBoxer runs in **WoW: Forever** and **Classic Era**. Free, no ads, open source
   Redemption"), talent points to spend.
 - **All spells**, including the ones you learn later, with search, ranks and "New at <level>". Drag any spell onto
   your bar – a spell you haven't learned yet just starts working when you do.
-- **One button** (your own macros, and the recommended damage macro for priest, mage and shaman): a cooldown when it is
-  ready, otherwise the next spell of your rotation, then your wand. One press is one spell; the button shows which.
 - **Sequence macros** (Simple, Medium, Advanced) for your rotation, and your own macros in the macro editor. One press is
   still one spell.
 - **Talents:** pick a guide (each shows its source and type), see your next point, and plan ahead to any level.
