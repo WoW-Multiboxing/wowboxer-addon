@@ -25,7 +25,7 @@ read_globals = {
   "C_Timer", "C_Spell", "C_SpellBook", "C_AddOns", "C_CVar", "C_EncodingUtil", "C_ClassTalents", "C_Traits", "Enum",
   "GetBuildInfo", "GetLocale", "GetRealmName", "GetTime", "InCombatLockdown", "IsLoggedIn",
   "UnitName", "UnitClass", "UnitRace", "UnitLevel", "UnitFactionGroup", "UnitExists", "UnitIsUnit", "UnitInParty", "UnitInRaid",
-  "UnitIsGroupLeader", "GetNumGroupMembers", "IsInGroup", "IsInRaid",
+  "UnitIsGroupLeader", "UnitGUID", "GetNumGroupMembers", "IsInGroup", "IsInRaid",
   "GetNumMacros", "GetMacroInfo", "GetMacroBody", "GetMacroIndexByName", "CreateMacro", "EditMacro", "DeleteMacro",
   "MAX_ACCOUNT_MACROS", "MAX_CHARACTER_MACROS",
   "PickupMacro", "PlaceAction", "PickupAction", "ClearCursor", "GetCursorInfo", "GetActionInfo", "HasAction", "GetActionText", "GetActionTexture",

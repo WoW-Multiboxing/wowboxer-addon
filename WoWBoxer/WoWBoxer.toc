@@ -68,6 +68,7 @@ Share.lua
 Checklist.lua
 Core.lua
 Persist.lua
+WindowMark.lua
 Report.lua
 Team.lua
 Squad.lua

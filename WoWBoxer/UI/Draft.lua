@@ -61,7 +61,7 @@ end
 
 -- settings that are ON when not set: ticked and unticked again (true where it was unset) is no change
 local DEFAULT_ON = {}
-for _, k in ipairs({ "animations", "seqStrip", "nextSpell", "team" }) do DEFAULT_ON["S" .. SEP .. "s" .. k] = true end
+for _, k in ipairs({ "animations", "seqStrip", "nextSpell", "team", "windowMark" }) do DEFAULT_ON["S" .. SEP .. "s" .. k] = true end
 for _, k in ipairs({ "askReplace", "reminders", "barFit", "keepUnits" }) do DEFAULT_ON["C" .. SEP .. "s" .. k] = true end
 local function norm(p, v)
   if DEFAULT_ON[p] and (v == nil or v == NIL) then return true end

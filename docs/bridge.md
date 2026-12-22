@@ -60,6 +60,9 @@ change it.
   1.3.2) fall back to the user's Identify step. Without a `bridge` table the AddOn is not installed or never saved.
 - Only read the file. The addon writes nothing else for the app, and no chat line.
 
+**`window`** (since the window mark): the account's number and hash → name for the mark in the corner of the game window,
+which tells the app live which window runs this character: `docs/window-mark.md`.
+
 ## `bridge.bars`: action bar fit (since 1.1.2 / test 1.2.0-test.3)
 Added for the owner's bug of 6 Nov 2026: "with action bars 2 and 3 on, some buttons are missing in the smaller windows".
 The addon measures where every button of every visible Blizzard action bar actually is. That covers Edit Mode on

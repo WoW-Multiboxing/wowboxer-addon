@@ -1172,6 +1172,7 @@ end
 -- ------------------------------------------------------------------ change notification for the UI
 function Core.changed()
   Core.writeBridge("update") -- a squad or slot change reaches the bridge (written to the file at logout / reload)
+  if ns.WindowMark then ns.WindowMark.refresh() end
   if ns.SeqStrip then ns.SeqStrip.markDirty() end
   if ns.Settings then ns.Settings.check() end
   if ns.UI and ns.UI.Refresh then ns.UI.Refresh() end
@@ -1421,6 +1422,7 @@ local HELP = {
   "/wbx sound – warning sound on/off (follow warning, GM whispers); the warning text stays",
   "/wbx probe hover – log for 5 s what is under the mouse (read-only, for flicker reports)",
   "/wbx barfit – how the action bars are fitted to this window; /wbx barfit on|off; /wbx barfit min 70 (smallest size before stacking, %)",
+  "/wbx window – the window mark the WoWBoxer window app reads to tell your windows apart; /wbx window on|off",
   "/wbx names – how the game names your party and which squad member each one matches (read-only)",
 }
 --- /wbx names: the names exactly as the game gives them, the squad match per member, and the send results.
@@ -1476,6 +1478,12 @@ function Core.slash(msg)
     chat("Warning sound " .. (on and "on." or "off – the warnings still show on screen and in chat."))
     if ns.UI and ns.UI.Refresh and ns.UI.frame and ns.UI.frame:IsShown() then ns.UI.Refresh() end
   elseif cmd == "names" then for _, l in ipairs(Core.namesReport()) do chat(l) end
+  elseif cmd == "window" then
+    if rest == "on" or rest == "off" then
+      ns.WindowMark.set(rest == "on")
+      if ns.UI and ns.UI.Refresh and ns.UI.frame and ns.UI.frame:IsShown() then ns.UI.Refresh() end
+    end
+    chat(ns.WindowMark.summary())
   elseif cmd == "barfit" then
     local BF = ns.BarFit
     local arg1, arg2 = (rest or ""):match("^(%S*)%s*(%S*)")
@@ -1593,6 +1601,7 @@ function Core.onEvent(event, ...)
   elseif event == "PLAYER_LOGIN" then
     Core.charKey = (C.playerName() or "?") .. "-" .. (GetRealmName and GetRealmName() or "?")
     Core.writeBridge("login")
+    if ns.WindowMark then ns.WindowMark.resized() end -- which character runs in this window, for the window app
     if S.guidesGone and S.guidesGone > 0 then
       S.guidesGone = nil
       chat("Your talent guide was updated for " .. ((ns.Data.game and ns.Data.game.name) or "the game") .. "'s live talents.")
@@ -1666,6 +1675,7 @@ function Core.onEvent(event, ...)
     if ns.Draft then pcall(ns.Draft.atLogout) end
     if ns.Persist then local okP, err = pcall(ns.Persist.atLogout); if not okP then Core.log("error", "persist: " .. tostring(err)) end end
   elseif event == "UI_SCALE_CHANGED" or event == "DISPLAY_SIZE_CHANGED" then
+    if ns.WindowMark then ns.WindowMark.resized() end
     -- the window app (Auto-fit) or the player changed the window or the UI scale: measure again once it settles
     if C_Timer and C_Timer.After and ns.BarFit then C_Timer.After(1, function() ns.BarFit.update(event); ns.BarFit.request(event) end) end
   elseif event == "EDIT_MODE_LAYOUTS_UPDATED" then
@@ -1681,6 +1691,7 @@ function Core.onEvent(event, ...)
     local lvl = ...
     Core.log("info", "level up to " .. tostring(lvl))
     Core.writeBridge("level", lvl)
+    if ns.WindowMark then ns.WindowMark.refresh(lvl) end
     C.invalidateSpellbook()
     Core.refreshEditor()
     if C_Timer and C_Timer.After then C_Timer.After(1, function() Core.checkOffer("level " .. tostring(lvl)) end) else Core.checkOffer("level") end
