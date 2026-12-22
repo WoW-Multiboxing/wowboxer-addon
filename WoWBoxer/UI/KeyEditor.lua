@@ -308,6 +308,12 @@ function KE.Build(parent)
   f.name:SetPoint("LEFT", nl, "RIGHT", 10, 0)
   f.name:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
   f.name:SetScript("OnTextChanged", function(self, user) if user and f.draft then f.draft.name = self:GetText(); KE.Refresh() end end)
+  -- what the button will say, while you type (Macros.nameHint); orange and up to two lines when WoW cuts the name
+  f.nameHint = W.text(f, "GameFontHighlightSmall", 10, W.MUTED)
+  f.nameHint:SetPoint("TOPLEFT", 10, -51)
+  f.nameHint:SetWidth(312)
+  if f.nameHint.SetMaxLines then f.nameHint:SetMaxLines(2) end
+  f.nameHint.wbxCopy = "data"
 
   local function cyc(width, values, key)
     return W.dropdown(f, { width = width, values = function() return values end, get = function() return f.draft and f.draft[key] end,
@@ -315,11 +321,11 @@ function KE.Build(parent)
   end
   f.kind = W.dropdown(f, { width = 190, values = function() return kinds(f.draft) end, get = function() return f.draft and f.draft.kind end,
     set = function(v) KE.setKind(v) end })
-  f.kind:SetPoint("TOPLEFT", 10, -58)
+  f.kind:SetPoint("TOPLEFT", 10, -76)
   f.aim = cyc(110, AIMS, "aim")
   f.aim:SetPoint("LEFT", f.kind, "RIGHT", 6, 0)
   f.reset = cyc(170, RESETS, "reset")
-  f.reset:SetPoint("TOPLEFT", 10, -84)
+  f.reset:SetPoint("TOPLEFT", 10, -102)
   f.fills = W.dropdown(f, { width = 110, values = function() local v = {}; if f.draft and f.draft.kind == "onebutton" then v[1] = { 0, "Filler: auto" } end; for i = 1, 6 do v[#v + 1] = { i, "Filler × " .. i } end return v end,
     get = function() return f.draft and f.draft.fills end, set = function(v) f.draft.fills = v; KE.Refresh() end })
   f.fills:SetPoint("LEFT", f.reset, "RIGHT", 6, 0)
@@ -364,7 +370,7 @@ function KE.Build(parent)
   -- steps strip: the spells as chips in order, each with a small x; drag a chip to a new place, or out to remove it;
   -- then the filler and the wand line as chips of their own (KE.layoutStrip)
   local sl = W.text(f, "GameFontNormalSmall", nil, W.GOLD)
-  sl:SetPoint("TOPLEFT", 10, -112)
+  sl:SetPoint("TOPLEFT", 10, -130)
   sl:SetText("Steps")
   sl.wbxCopy = "label"
   local slHit = CreateFrame("Frame", nil, f)
@@ -373,7 +379,7 @@ function KE.Build(parent)
   -- the wand line, one tick for every kind of enemy macro (mage, priest, warlock)
   f.wand = W.check(f, "Wand: shoot your wand after", function(_, v) KE.setWand(v) end)
   f.wand.wbxNoDraft = true -- part of the editor's own Save, not of the page's
-  f.wand:SetPoint("TOPLEFT", 124, -105)
+  f.wand:SetPoint("TOPLEFT", 124, -125)
   f.wand:Hide()
   W.tip(f.wand, "Wand", "Ends the macro with /cast !Shoot: when the spells can't be cast (no mana, cooldown, moving), the press shoots your wand. The same choice as the wand icon on My macros.")
   -- One button: a header over each group of chips
@@ -387,7 +393,7 @@ function KE.Build(parent)
   f.split:SetColorTexture(1, 0.82, 0, 0.5)
   f.split:SetSize(1, 26)
   f.split:Hide()
-  f.strip:SetPoint("TOPLEFT", 10, -128)
+  f.strip:SetPoint("TOPLEFT", 10, -146)
   f.strip:SetSize(312, 34)
   f.strip:EnableMouse(true)
   local function drop()
@@ -516,10 +522,10 @@ function KE.Build(parent)
 
   -- the macro as WoW will run it: one command per line, wraps inside the box, grows downwards with a scroll bar
   local pv = W.box(f, 0.05, 0.04, 0.025, 0.95)
-  pv:SetPoint("TOPLEFT", 10, -186)
-  pv:SetSize(312, 160) -- Paste… / Copy… sit under the box, next to the character count
+  pv:SetPoint("TOPLEFT", 10, -204)
+  pv:SetSize(312, 142) -- Paste… / Copy… sit under the box, next to the character count
   local MW = 312 - 12 - W.SCROLLBAR
-  local msf, mc = W.scroll(pv, MW, 160 - 12)
+  local msf, mc = W.scroll(pv, MW, 142 - 12)
   msf:SetPoint("TOPLEFT", 6, -6)
   f.macroSf, f.macroContent = msf, mc
   f.body = W.text(mc, "GameFontHighlightSmall", 10, { 0.72, 0.8, 0.62 })
@@ -798,6 +804,10 @@ function KE.Refresh()
   if not m then return end
   local L = ns.Compat.playerLevel()
   local d = f.draft
+  local hint, cut = ns.Macros.nameHint(m, f.index, d.name)
+  local hc = cut and W.ORANGE or W.MUTED
+  f.nameHint:SetText((hint:gsub(" %- the button", " -\nthe button"))) -- too long for one line: the name stays whole on the second
+  f.nameHint:SetTextColor(hc[1], hc[2], hc[3])
   f.kind.Refresh(); f.aim.Refresh(); f.reset.Refresh(); f.fills.Refresh(); f.preset.Refresh()
   local one = d.kind == "onebutton"
   local seq = d.kind == "sequence" or one
@@ -842,12 +852,12 @@ function KE.Refresh()
   f.rotLabel:SetShown(one); f.split:SetShown(one)
   if one then
     local x = KE.gapX(f.readyN + 1)
-    f.rotLabel:ClearAllPoints(); f.rotLabel:SetPoint("TOPLEFT", 10 + x, -112)
+    f.rotLabel:ClearAllPoints(); f.rotLabel:SetPoint("TOPLEFT", 10 + x, -130)
     f.split:ClearAllPoints(); f.split:SetPoint("LEFT", x - 5, 0)
   end
   -- the wand tick: on the header line, or under the strip when that line has two headers
   f.wand:ClearAllPoints()
-  if one then f.wand:SetPoint("TOPLEFT", 6, -163) else f.wand:SetPoint("TOPLEFT", 124, -105) end
+  if one then f.wand:SetPoint("TOPLEFT", 6, -181) else f.wand:SetPoint("TOPLEFT", 124, -125) end
   if fillOn then put(f.fillChip, byName[d.filler] and byName[d.filler].icon or "INV_Misc_QuestionMark"); f.fillChip.count:SetText("×" .. ((one and d.fills == 0) and (E().buildCustom(m.cls, KE.engineDraft(d), ns.Kit.keyCtx(m, m.lines, { wand = d.wand }), ns.Kit.seqHas(m, L, nil), {}).fills or 1) or d.fills)) else f.fillChip:Hide() end
   if wandOn then put(f.wandChip) else f.wandChip:Hide() end
   -- the macro as it is now: the wand line is the first thing left out when it gets too long

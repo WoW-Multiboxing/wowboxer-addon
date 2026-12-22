@@ -517,21 +517,46 @@ function M.buildName(text, tail)
 end
 --- {[key name] = game name} for member m's own macros, by slot. A name that is taken – by another own macro, a
 --- WoWBoxer key or the key of one of the class's spells (made or not, so a name never moves) – gets a digit.
+--- Second value: {[key name] = true} for the names that were cut to fit.
 function M.ownNames(m, spells)
-  local keys, taken, out, list = {}, {}, {}, {}
+  local keys, taken, out, list, cuts = {}, {}, {}, {}, {}
   for _, k in ipairs(M.ORDER) do keys[(R.PREFIX .. " " .. k):lower()] = true end
   for _, s in ipairs(spells or K.customSpellsOf(m)) do keys[M.shortName(s.name):lower()] = true end
   for i, c in ipairs(m.customSeq or {}) do list[#list + 1] = { slot = c.slot or i, name = c.name } end
   table.sort(list, function(a, b) return a.slot < b.slot end)
   for _, x in ipairs(list) do
-    local name, n = M.buildName(x.name), 1
+    local n, name, cut = 1, M.buildName(x.name)
     if name then
-      while taken[name:lower()] or keys[name:lower()] do n = n + 1; name = M.buildName(x.name, " " .. n) end
+      while taken[name:lower()] or keys[name:lower()] do n = n + 1; name, cut = M.buildName(x.name, " " .. n) end
       taken[name:lower()] = true
-      out[R.PREFIX .. " C" .. x.slot] = name
+      out[R.PREFIX .. " C" .. x.slot], cuts[R.PREFIX .. " C" .. x.slot] = name, cut or nil
     end
   end
-  return out
+  return out, cuts
+end
+--- The line under a macro's name box: what the button will say when the own macro in `slot` (nil = a new one) of member m
+--- is saved with the name `text`. The same steps as saving and updating: State.cleanCustom, M.ownNames, M.accountName.
+--- Plain words without colour codes or symbols, so it also reads well aloud. Returns the line, true when the name is cut.
+function M.nameHint(m, slot, text)
+  local S = ns.State
+  local list = S.pinSlots(S.cleanCustom(m.customSeq)) -- copies: the saved macros are not touched
+  local isNew = slot == nil
+  slot = slot or S.freeSlot(list) or S.CUSTOM_MAX + 1
+  local cur = S.customAt(list, slot)
+  if not cur then cur = { slot = slot }; list[#list + 1] = cur end
+  cur.name = S.cleanCustom({ { name = text } })[1].name
+  local key = R.PREFIX .. " C" .. slot
+  local now = not isNew and M.gameName(key) or nil
+  if now and ns.Binds and ns.Binds.held(now) then return "Button name: " .. now .. " (kept, an account-wide keybind uses it)", false end
+  local names, cuts = M.ownNames({ customSeq = list }, K.customSpellsOf(m))
+  local name, cut = names[key], cuts[key] or false
+  local general -- a general slot adds this character's tag
+  if not name then name = now or key -- no letter or digit typed: the macro keeps the name it has
+  elseif now then general = M.isMineAccount(now) else general = M.tag ~= nil and #C.characterMacros() >= select(2, C.macroLimits()) end
+  if general then name, cut = M.accountName(name), cut or #M.tag + #name > R.NAME_LIMIT end
+  if cut then return "WoW allows only " .. R.NAME_LIMIT .. " characters - the button will show: " .. name, true end
+  local left = R.NAME_LIMIT - #name
+  return "Button name: " .. name .. " (" .. left .. (left == 1 and " character" or " characters") .. " left)", false
 end
 --- Key `key`'s macro is now called `to` in the game (it was `from`): remember it and take its keybinds along.
 local function named(key, from, to)

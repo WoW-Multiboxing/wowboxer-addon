@@ -1,5 +1,13 @@
 # WoWBoxer addon – backlog
 
+## The owner: TEST BUILD 1.3.2-test.4 – the line under the macro name box (Forever, includes test.3, test.2 and test.1 below)
+1. /reload all three. Macro editor → New macro, or edit one of your own.
+2. Type a long name: the line under the box turns orange and shows what the button will say.
+3. Save, **Update macros**: the button says exactly that.
+
+How it works: `Macros.nameHint(member, slot, text)` builds the line with the same steps as saving (`State.cleanCustom`,
+`Macros.ownNames`/`buildName`, `accountName`), so digits for taken names and general-slot tags are in it too.
+
 ## The owner: TEST BUILD 1.3.2-test.3 – own macros carry your name on the action bar (Forever, includes test.2 and test.1 below)
 1. /reload all three, press **Update macros** on each.
 2. Rup: hover the button that said "WBX C2" → it says "WBX " + the name you gave it; same button, same key.
