@@ -154,6 +154,47 @@ do
   local d = ns.Core.selftest(true)
   H.ok(d.auto.flight and d.auto.flight.takeTaxi == true and d.auto.flight.last, "diagnose: TakeTaxiNode probe and the last decision")
 end
+-- ------------------------------------------------------------------ the flight master is open here before the leader flies
+-- (owner, 22 Dec 2026: the followers flew only after a click on the map option – the leader's message came while their
+-- flight master's window was open already, and nothing looked at that window again)
+do
+  local W, ns = boot("Anna")
+  local AU = ns.Auto
+  AU.set("flyLeader", true)
+  local picked, npc = {}, "Dungar Longdrink"
+  local opts = { { name = "Show me where I can fly.", gossipOptionID = 12, icon = 132057 } }
+  local unitName = W.env.UnitName
+  W.env.UnitName = function(u) if u == "npc" then return npc end return unitName(u) end
+  W.env.C_GossipInfo = { GetOptions = function() return opts end,
+    SelectOption = function(id) picked[#picked + 1] = id; W.fire("GOSSIP_CLOSED"); W.fire("TAXIMAP_OPENED") end }
+  local function fly() msg(W, "Dorin", "FL|Lakeshire|Stormwind|1795440000"); msg(W, "Dorin", "D|taxi|t|2|Lakeshire") end
+  local function reset() picked = {}; W.took = {}; W.fire("TAXIMAP_CLOSED"); W.fire("GOSSIP_CLOSED"); AU.lastFlight = nil; W.now = W.now + 60 end
+  for _, dialog in ipairs({ false, true }) do
+    local tag = dialog and "Follow dialogs on: " or "Follow dialogs off: "
+    AU.set("dialog", dialog)
+    reset(); W.fire("GOSSIP_SHOW")
+    H.eq(#picked, 0, tag .. "window open, the leader has not flown: nothing")
+    fly()
+    H.eq(picked[1], 12, tag .. "the leader flies: the open window goes to the map by itself")
+    H.eq(#W.took, 1, tag .. "and the flight is taken, once"); H.eq(W.took[1], 2, tag .. "to Lakeshire")
+    H.eq(AU.lastFlight, nil, tag .. "used up")
+    reset(); W.fire("TAXIMAP_OPENED"); fly()
+    H.eq(#W.took, 1, tag .. "flight map open: the flight is taken, once"); H.eq(W.took[1], 2, tag .. "to Lakeshire from the map")
+  end
+  npc = nil; reset(); W.fire("GOSSIP_SHOW"); fly()
+  H.eq(#W.took, 1, "the game gives no NPC name: still flies"); npc = "Dungar Longdrink"
+  reset(); W.fire("GOSSIP_SHOW"); W.fire("GOSSIP_CLOSED"); fly()
+  H.eq(#picked + #W.took, 0, "window closed again: nothing until the next talk")
+  W.fire("GOSSIP_SHOW"); H.eq(W.took[1], 2, "the next talk flies")
+  reset(); AU.set("flyLeader", false); AU.set("dialog", false); W.fire("GOSSIP_SHOW"); fly()
+  H.eq(#picked + #W.took, 0, "option off: the open window stays as it is")
+  AU.set("flyLeader", true); reset(); W.fire("GOSSIP_SHOW"); msg(W, "Stranger", "FL|Lakeshire|Stormwind|1795440000")
+  H.eq(#picked + #W.took, 0, "a stranger's flight: the open window stays as it is")
+  -- no flight option found: one log line says what the window had
+  opts = { { name = "Browse goods", gossipOptionID = 11, icon = 132060 } }
+  reset(); msg(W, "Dorin", "FL|Lakeshire|Stormwind|1795440000"); W.fire("GOSSIP_SHOW")
+  H.ok(AU.flyLast:find("no flight option", 1, true) and AU.flyLast:find("Browse goods [132060]", 1, true), "the log names the options and icons")
+end
 -- the leader opening a flight master flies nowhere by itself
 do
   local W, ns = boot("Dorin")

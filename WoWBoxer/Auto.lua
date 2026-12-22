@@ -2376,6 +2376,7 @@ function AU.applyDialog(npc, kind, index, text, from)
   local GI = G.C_GossipInfo
   if kind == "t" then
     if not AU.window.taxi or not G.NumTaxiNodes then return false end
+    if AU.flown and AU.flown.dest == text and now() - AU.flown.at < 5 then return false end -- the FL message just before took it
     for i = 1, G.NumTaxiNodes() do
       if G.TaxiNodeName(i) == text then
         local cost = G.TaxiNodeCost and G.TaxiNodeCost(i) or 0
@@ -2412,10 +2413,12 @@ end
 -- The leader takes a flight: "FL|destination|start|time" (data only). A follower remembers the last one; when it opens
 -- a flight master with its own interact key (TAXIMAP_OPENED), it takes that destination once: less than FLY_FRESH
 -- seconds old, in its own list and reachable, at most TAXI_LIMIT, never in combat, Shift skips. Then it is used up.
--- The same-window sync above (D|taxi) stays as it is. [AFKLAR: TakeTaxiNode without a key press on Forever – until
+-- When its flight master (gossip or map) is open already as the message arrives, it does the same at once (owner,
+-- 22 Dec 2026). The same-window sync above (D|taxi) then finds AU.flown and does nothing. [AFKLAR: TakeTaxiNode without a key press on Forever – until
 -- the owner's test shows "Took the flight" in the log; the probe is diag.auto.api.TakeTaxiNode.]
 AU.FLY_FRESH = 600
 AU.lastFlight = nil -- {dest, start, sent, at, from}
+AU.flown = nil      -- the last flight taken here {dest, at}
 --- Leader (TakeTaxiNode hook): tell the followers where it flies.
 function AU.leaderFlew(i)
   if not (AU.isLeader() and C().inParty()) then return false end
@@ -2434,6 +2437,8 @@ function AU.leaderFlewTo(dest, start, sent, from)
   if AU.isLeader() or type(dest) ~= "string" or dest == "" then return end
   AU.lastFlight = { dest = dest, start = start, sent = sent, at = now(), from = from.name }
   Core().log("info", "auto: " .. from.name .. " flew to " .. dest .. " (from " .. tostring(start) .. ")")
+  -- the flight master is open here already: no GOSSIP_SHOW / TAXIMAP_OPENED comes any more, so go on from here
+  if AU.window.taxi then AU.flyLikeLeader() elseif AU.window.gossipOpen then AU.flyGossip() end
 end
 local function flyLog(text) AU.flyLast = text; Core().log("info", "auto: fly where the leader flew – " .. text) end
 AU.TAXI_ICON = 132057 -- Interface\GossipFrame\TaxiGossipIcon (modern gossip options carry the icon file id)
@@ -2453,7 +2458,15 @@ function AU.flyGossip()
   local F = AU.lastFlight
   if not F or now() - F.at > AU.FLY_FRESH or not AU.member(F.from, true) or inFight() or shift() then return false end
   local o = AU.taxiOption()
-  if not o then return false end
+  if not o then
+    if not F.noOption then -- once per flight: any other NPC on the way lands here too
+      F.noOption = true
+      local seen = {}
+      for _, x in ipairs(AU.gossipOptions()) do seen[#seen + 1] = tostring(x.text) .. " [" .. tostring(x.icon or x.type) .. "]" end
+      flyLog("no flight option at " .. tostring(npcName()) .. ": " .. (#seen > 0 and table.concat(seen, ", ") or "no options"))
+    end
+    return false
+  end
   local GI = G.C_GossipInfo
   local ok = GI and GI.SelectOption and pcall(GI.SelectOption, o.id) or call(G.SelectGossipOption, o.id)
   if ok then flyLog("opened the flight map for " .. F.dest) end
@@ -2483,7 +2496,7 @@ function AU.flyLikeLeader()
   AU.applying = true
   local ok = call(G.TakeTaxiNode, idx)
   AU.applying = false
-  if ok then flyLog("took the flight to " .. F.dest); AU.did("Took the flight to " .. F.dest .. " like " .. F.from .. "."); return true end
+  if ok then AU.flown = { dest = F.dest, at = now() }; flyLog("took the flight to " .. F.dest); AU.did("Took the flight to " .. F.dest .. " like " .. F.from .. "."); return true end
   flyLog("TakeTaxiNode failed")
   return false
 end
@@ -3032,10 +3045,10 @@ f:SetScript("OnEvent", function(_, event, a, b, c, d)
       AU.detailShown, AU.window.greeting, AU.progressDone, AU.progressOpen = nil, nil, nil, nil
       AU.detailSerial = AU.detailSerial + 1
       AU.windowClosed()
-    elseif event == "GOSSIP_SHOW" then AU.window.gossip = npcName(); if not AU.flyGossip() then AU.atNpc(false) end
+    elseif event == "GOSSIP_SHOW" then AU.window.gossip = npcName(); AU.window.gossipOpen = true; if not AU.flyGossip() then AU.atNpc(false) end
     elseif event == "QUEST_GREETING" then AU.atNpc(true)
-    elseif event == "GOSSIP_CLOSED" then AU.window.gossip = nil; AU.windowClosed()
-    elseif event == "TAXIMAP_OPENED" then AU.window.taxi = true; AU.flyLikeLeader()
+    elseif event == "GOSSIP_CLOSED" then AU.window.gossip, AU.window.gossipOpen = nil, nil; AU.windowClosed()
+    elseif event == "TAXIMAP_OPENED" then AU.window.taxi, AU.flown = true, nil; AU.flyLikeLeader()
     elseif event == "TAXIMAP_CLOSED" then AU.window.taxi = nil
     elseif event == "RESURRECT_REQUEST" then AU.onResurrect(a)
     elseif event == "CONFIRM_SUMMON" then AU.onSummon()

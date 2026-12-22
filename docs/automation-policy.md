@@ -183,7 +183,8 @@ the boring parts (invites, quests, dialogs, vendor, loot) with WoW's own addon A
      skips. A path it lacks: "You don't know the flight path to X." Confirmed on Forever 30 Nov 2026 ("Took the flight
      to Darkshire"). Since 30 Nov (owner): talking to the flight master is enough – with a fresh leader flight the
      follower picks the flight master's taxi option itself (`C_GossipInfo.SelectOption`, Classic `SelectGossipOption`),
-     then flies. [AFKLAR: the taxi gossip icon id on Forever; the English "where I can fly" text is the fallback.]
+     then flies. Since 22 Dec (owner): the same when the follower's flight master or flight map is open already as the
+     leader's message arrives – no second talk, no click on the map option. [AFKLAR: the taxi gossip icon id on Forever; the English "where I can fly" text is the fallback.]
 4. **Accept resurrection and summons** from squad members (`AcceptResurrect`, `ConfirmSummon`). Option, on by default.
    Also accept LFG role checks.
    - **Checked accepts** (owner, 25 Nov 2026): a resurrection WoWBoxer "accepted" did not take and its box was hidden.
