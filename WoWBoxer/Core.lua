@@ -393,7 +393,7 @@ end
 
 -- ------------------------------------------------------------------ bridge for WoWBoxer Window Layouts (WS-C)
 --- Which character this account has logged in, for the window app (it reads WTF\Account\<ACC>\SavedVariables--- WoWBoxer.lua; contract in wowboxer-layouts/docs/classes-and-accounts.md). Only our own SavedVariables are written.
-function Core.writeBridge(event)
+function Core.writeBridge(event, level)
   local db = Core.db
   if not db then return end
   local b = type(db.bridge) == "table" and db.bridge or {}
@@ -406,11 +406,47 @@ function Core.writeBridge(event)
   b.character = C.playerName() or b.character
   b.realm = (GetRealmName and C.safe(GetRealmName())) or b.realm
   b.class = cls and cls:upper() or b.class
-  b.level = C.playerLevel()
+  b.level = tonumber(level) or C.playerLevel()
   local t = time and time() or 0
   if event == "login" then b.loggedInAt = t end
   b.savedAt = t
+  -- since 1.3.2 (docs/bridge.md "Squad slot"): the place in the WoWBoxer squad, so the app can match windows to slots
+  local slot, size = Core.bridgeSlot()
+  b.slot, b.squadSize = slot, size
+  local okF, fac = pcall(UnitFactionGroup, "player")
+  fac = okF and C.safe(fac) or nil
+  b.faction = (fac == "Alliance" and "alliance") or (fac == "Horde" and "horde") or nil
+  -- one entry per character played on this account (the file is per account); the oldest go past BRIDGE_CHARS
+  if b.character then
+    local key = b.character .. "-" .. tostring(b.realm or "?")
+    local chars = type(b.chars) == "table" and b.chars or {}
+    chars[key] = { name = b.character, realm = b.realm, class = b.class, level = b.level, faction = b.faction,
+      slot = slot, squadSize = size, lastSeen = t }
+    while true do
+      local n, oldest, oldT = 0, nil, nil
+      for k, e in pairs(chars) do
+        n = n + 1
+        local seen = type(e) == "table" and tonumber(e.lastSeen) or 0
+        if k ~= key and (not oldT or seen < oldT) then oldest, oldT = k, seen end
+      end
+      if n <= Core.BRIDGE_CHARS or not oldest then break end
+      chars[oldest] = nil
+    end
+    b.chars, b.last = chars, key
+  end
+  b.updated = t
   db.bridge = b
+end
+Core.BRIDGE_CHARS = 40
+--- This character's place in its WoWBoxer squad for the bridge: slot (1 = the leader, then the followers in squad
+--- order = the follow line), squad size. nil, nil when it is in no squad. Reads only (no class sync, no log).
+function Core.bridgeSlot()
+  local db, cdb = Core.db, Core.cdb
+  if not (db and cdb and type(db.squads) == "table") then return nil, nil end
+  local ok, s, m = pcall(S.findMe, db, cdb, C.playerName())
+  if not (ok and s and m) then return nil, nil end
+  for i, x in ipairs(S.line(s)) do if x == m then return i, #s.members end end
+  return nil, nil
 end
 
 -- ------------------------------------------------------------------ single character
@@ -1128,6 +1164,7 @@ end
 
 -- ------------------------------------------------------------------ change notification for the UI
 function Core.changed()
+  Core.writeBridge("update") -- a squad or slot change reaches the bridge (written to the file at logout / reload)
   if ns.SeqStrip then ns.SeqStrip.markDirty() end
   if ns.Settings then ns.Settings.check() end
   if ns.UI and ns.UI.Refresh then ns.UI.Refresh() end
@@ -1635,6 +1672,7 @@ function Core.onEvent(event, ...)
   elseif event == "PLAYER_LEVEL_UP" then
     local lvl = ...
     Core.log("info", "level up to " .. tostring(lvl))
+    Core.writeBridge("level", lvl)
     C.invalidateSpellbook()
     Core.refreshEditor()
     if C_Timer and C_Timer.After then C_Timer.After(1, function() Core.checkOffer("level " .. tostring(lvl)) end) else Core.checkOffer("level") end

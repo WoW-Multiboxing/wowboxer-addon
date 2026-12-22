@@ -8,9 +8,57 @@ The addon writes `WoWBoxerDB.bridge` in its account SavedVariables
 WoW writes SavedVariables only at **logout and `/reload`**. The app therefore sees the state from the last
 logout/reload, never live values.
 
-## `bridge` (version 1, since 0.9)
-`{version, character, realm, class, level, loggedInAt, savedAt}`: which character this account last logged in,
-written at login and logout.
+## `bridge` (version 1, since 0.9; squad slot and `chars` since 1.3.2)
+Which character this account last logged in, its squad slot, and every character played on this account. For the
+app's "names, classes and levels from the AddOn" (QoL round 20 Dec 2026, item 3). All fields are additive: version
+stays 1, nothing older was renamed or removed.
+
+```lua
+WoWBoxerDB.bridge = {
+  version = 1,
+  -- the last character logged in on this account (since 0.9)
+  character = "Rap",              -- UnitName("player"); on Forever the first part of the two-part name
+  realm = "And",                  -- GetRealmName()
+  class = "MAGE",                 -- class file name, upper case (UnitClass second return)
+  level = 20,                     -- also updated on PLAYER_LEVEL_UP (the event's level)
+  loggedInAt = 1766400000,        -- time() at login
+  savedAt = 1766403600,           -- time() of the last write
+  -- since 1.3.2
+  faction = "alliance" | "horde" | nil,   -- nil while neutral
+  slot = 3 | nil,                 -- place in the WoWBoxer squad: 1 = leader, then the followers in squad order
+  squadSize = 3 | nil,            -- members in that squad; both nil when the character is in no squad
+  last = "Rap-And",               -- key of this character in chars
+  updated = 1766403600,           -- time() of the last write (same as savedAt)
+  chars = {                       -- one entry per character played on this account, at most 40 (oldest lastSeen go first)
+    ["Rap-And"] = { name = "Rap", realm = "And", class = "MAGE", level = 20, faction = "alliance",
+                    slot = 3, squadSize = 3, lastSeen = 1766403600 },
+  },
+  -- bar fit fields (barFit, barMode, barScale, barRows, barAddon, barLayout, bars): unchanged, see below
+}
+```
+
+**Keys:** `chars` keys are `name .. "-" .. realm` exactly as above (Forever realm names can contain spaces). Names are
+never escaped or normalised: compare case-insensitively when matching to WTF folder names.
+
+**`slot`** is the character's place in the follow line of its WoWBoxer squad (Setup → Squad): the leader is 1, the
+followers follow in the squad's member order. It is the same order the squad list shows, with the leader moved to
+the top. `nil` when this character is in no squad (or the squad has no leader yet; then `squadSize` is nil too).
+WoWBoxer creates a solo squad (slot 1, size 1) the first time its window is opened, so a slot of 1 with size 1
+means "alone", not "the leader of a team". The slot is the squad's, not the party's: party order (party1–4) does not
+change it.
+
+**When it is written** (into `WoWBoxerDB`; WoW puts it in the file only at logout and `/reload`):
+- login (`PLAYER_LOGIN`), logout and `/reload` (`PLAYER_LOGOUT`);
+- level up (`PLAYER_LEVEL_UP`);
+- every squad or settings change in the addon (`Core.changed`: squad order, leader, members, the active squad).
+
+**For the app:**
+- The file is per account: `character`/`last` is the account's last character; `chars` also has the others played on
+  that account, each with the slot it had at its own last write. A slot in another entry can be stale when the
+  squad was changed on a different character since then; prefer the entry with the newest `lastSeen` per slot.
+- The data is as of the last logout or `/reload`; it can be days old or missing. Without `slot` (AddOn before
+  1.3.2) fall back to the user's Identify step. Without a `bridge` table the AddOn is not installed or never saved.
+- Only read the file. The addon writes nothing else for the app, and no chat line.
 
 ## `bridge.bars`: action bar fit (since 1.1.2 / test 1.2.0-test.3)
 Added for the owner's bug of 6 Nov 2026: "with action bars 2 and 3 on, some buttons are missing in the smaller windows".
