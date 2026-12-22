@@ -1,5 +1,11 @@
 # WoWBoxer addon – backlog
 
+## The owner: TEST BUILD 1.3.2-test.2 – bridge slot for the window app (installed 22 Dec; includes test.1 below)
+1. Forever: log in Rip, Rup and Rap (squad as usual), then `/reload` all three once.
+2. Classic Era: log in one character and `/reload` once.
+3. Tell me "read the bridge" → I check `slot` 1/2/3, class, level and `chars` in each account's WoWBoxer.lua.
+4. The 1.3.2 checklist below still stands; then **ship it** for v1.3.2-beta.
+
 ## The owner: TEST BUILD 1.3.2 – One button, next spell, mouse first, macro editor (Forever, Rip/Rup/Rap, /reload all three)
 1. /reload all three, press **Update macros** on each. Rup: New macro → **One button**: Mind Blast, Shadow Word: Pain,
    filler Smite, wand on; put it on the bar.
