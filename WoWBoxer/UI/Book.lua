@@ -60,6 +60,10 @@ function Book.slotText(it)
   if it.account then
     return "Uses a general macro slot (shared by this WoW account), named " .. tostring(it.gameName) .. " so your other characters never use it."
   end
+  if it.group == "custom" then
+    if it.rename then return "Uses a character macro slot. Update macros names it " .. it.rename .. " in the game (now " .. it.gameName .. ")." end
+    return "Uses a character macro slot, named " .. it.gameName .. " in the game."
+  end
   return "Uses a character macro slot."
 end
 --- How a key looks: {glow, dot = colour?, dim (not on a bar), off (left out), word, color}.

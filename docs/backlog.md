@@ -1,5 +1,15 @@
 # WoWBoxer addon – backlog
 
+## The owner: TEST BUILD 1.3.2-test.3 – own macros carry your name on the action bar (Forever, includes test.2 and test.1 below)
+1. /reload all three, press **Update macros** on each.
+2. Rup: hover the button that said "WBX C2" → it says "WBX " + the name you gave it; same button, same key.
+3. My macros → rename one, Save → the button shows the new name.
+
+How it works: key `WBX C<slot>` stays inside WoWBoxer; the game macro is `WBX <name>` (`Macros.ownNames`, at most 16
+characters, letters/digits/spaces; `cdb.macroNames` remembers it). A taken name (own macro, spell key, WoWBoxer key) gets
+a digit (`WBX Smite 2`). Direct keybinds follow the rename. Exception: a macro still called `WBX C<n>` that an **account-wide**
+keybind presses keeps that name, because the same key presses `WBX C<n>` on the account's other characters.
+
 ## The owner: TEST BUILD 1.3.2-test.2 – bridge slot for the window app (installed 22 Dec; includes test.1 below)
 1. Forever: log in Rip, Rup and Rap (squad as usual), then `/reload` all three once.
 2. Classic Era: log in one character and `/reload` once.

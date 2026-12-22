@@ -191,6 +191,21 @@ function KB.unbind(name)
   return n
 end
 
+--- An own macro got another name in the game (Macros.apply, out of combat): keys that pressed it by its old name press
+--- it by the new one.
+function KB.renamed(from, to)
+  if ns.Compat.inCombat() or not G.SetBindingMacro then return 0 end
+  local n = 0
+  for _, k in ipairs(keysOf("MACRO " .. from)) do if KB.writeMacro(k, to, "macro renamed") then n = n + 1 end end
+  if n > 0 then save("macro renamed") end
+  return n
+end
+--- True when macro "WBX C<n>" must keep that name: a key of the ACCOUNT-WIDE keybinds presses it, and that one key also
+--- presses "WBX C<n>" on the account's other characters.
+function KB.held(name)
+  return name:find("^WBX C%d$") ~= nil and KB.currentSet() == 1 and #keysOf("MACRO " .. name) > 0
+end
+
 --- Every key that presses a WBX macro directly: {{key, macro, prev}} (read-only, for the diagnose and the repair).
 function KB.directWbx()
   local out, seen = {}, {}

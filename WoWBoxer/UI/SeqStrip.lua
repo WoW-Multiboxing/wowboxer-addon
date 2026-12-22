@@ -236,7 +236,7 @@ function SS.scan()
   if next(keys) then
     for _, slot in ipairs(SLOTS) do
       local name = macroNameAt(slot)
-      local d = name and keys[name]
+      local d = name and keys[ns.Macros.keyName(name)] -- an own macro has the player's name in the game
       if d and d.seq.base == "sequence" and not SS.enabled() then d = nil end -- a sequence has only the strip
       local btn = d and ns.Fly.buttonForSlot(slot)
       if btn and not used[btn] then

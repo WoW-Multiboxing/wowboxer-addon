@@ -1,5 +1,6 @@
 --[[ WoWBoxer – macros.
-  desired(m)  -> the WBX macros this character should have at its level (names are stable: WBX K1.., S1/S2, C1.., helpers)
+  desired(m)  -> the WBX macros this character should have at its level (names are stable: WBX K1.., S1/S2, C1.., helpers;
+                 in the game an own macro C1.. is called WBX <the player's name>, M.ownNames)
   plan(list)  -> diff against the character's existing WBX macros: create / update / same / noslot / invalid
   apply(plan) -> CreateMacro / EditMacro, out of combat only (the caller queues it otherwise)
   Never touches a macro whose name does not start with WBX. ]]
@@ -356,6 +357,8 @@ function M.desired(m, L, opts)
       end
     end
   end
+  local own = M.ownNames(m, all)
+  for _, d in ipairs(out) do if d.group == "custom" then d.gameWant = own[d.name] end end
   local map = M.nameMap(m)
   local byName = {}
   for _, s in ipairs(all) do byName[s.name] = s end
@@ -446,6 +449,16 @@ local function hash2(s)
   local a, b = math.floor(h / 36) + 1, h % 36 + 1
   return A:sub(a, a) .. A:sub(b, b)
 end
+--- The first n bytes of s, never half a letter (UTF-8).
+local function cutText(s, n)
+  if #s <= n then return s end
+  while n > 0 do
+    local b = s:byte(n + 1)
+    if b < 128 or b > 191 then break end
+    n = n - 1
+  end
+  return s:sub(1, n)
+end
 --- The general-slot name of key `name` for character tag `tag` (≤ 16 characters, WBX prefix).
 function M.accountName(name, tag)
   tag = tag or M.tag
@@ -453,7 +466,7 @@ function M.accountName(name, tag)
   local suffix = name:sub(1, #R.PREFIX + 1) == R.PREFIX .. " " and name:sub(#R.PREFIX + 2) or name:sub(#R.PREFIX + 1)
   local head = R.PREFIX .. tag .. " "
   local room = R.NAME_LIMIT - #head
-  if #suffix > room then suffix = suffix:sub(1, room - 2) .. hash2(suffix) end
+  if #suffix > room then suffix = cutText(suffix, room - 2) .. hash2(suffix) end
   return head .. suffix
 end
 --- Is general macro `name` this character's (its tag)?
@@ -463,20 +476,79 @@ function M.isMineAccount(name, tag)
   local head = R.PREFIX .. tag .. " "
   return name:sub(1, #head) == head
 end
---- Key name -> the macro's name in the game (the general-slot name when the last plan put it there), and back.
-M.gameNames, M.keyNames = {}, {}
-function M.gameName(name) return M.gameNames[name] or name end
-function M.keyName(gameName) return M.keyNames[gameName] or gameName end
+--- Key name -> the macro's name in the game as the last plan saw it (general slots, own macros), and back.
+--- M.names (cdb.macroNames, saved): the same for own macros only, so they are found again after a login or a rename.
+M.gameNames, M.keyNames, M.names = {}, {}, {}
+function M.setNames(t) M.names = t or {} end
+function M.gameName(name) return M.gameNames[name] or M.names[name] or name end
+function M.keyName(gameName)
+  if M.keyNames[gameName] then return M.keyNames[gameName] end
+  for key, g in pairs(M.names) do if g == gameName then return key end end
+  return gameName
+end
+--- Remember own macro `key`'s game name; a macro still called like its key needs no note.
+local function remember(key, name)
+  if name == key then name = nil end
+  M.names[key] = name
+  if Core() and Core().cdb then Core().cdb.macroNames = next(M.names) and M.names or nil end
+end
+local function isOwnKey(name) return type(name) == "string" and name:find("^WBX C%d$") ~= nil end
 --- True when the game macro called `gameName` is WoWBoxer key `name` (its own name, or its general-slot name).
 function M.isMacro(gameName, name)
   if gameName == nil or name == nil then return false end
+  local g = M.gameNames[name] or M.names[name]
+  if g and isOwnKey(name) then return gameName == g end
   return gameName == name or (M.tag ~= nil and gameName == M.accountName(name)) or false
+end
+
+-- ------------------------------------------------------------------ own macros: the player's name in the game
+-- An own macro is key "WBX C<slot>" inside WoWBoxer (targeting, extra lines, bars) and "WBX <the player's name>" in
+-- the game, so hovering its button says which macro it is (owner, 22 Dec 2026).
+--- The game name for a name the player typed: "WBX " + its letters, digits and spaces, cut to 16 characters (tail, e.g.
+--- " 2", is kept whole). Returns nil when nothing is left; second value: true when it was cut.
+function M.buildName(text, tail)
+  tail = tail or ""
+  -- ASCII by number, not %p: that depends on the system's locale and can break non-English letters
+  text = (text or ""):gsub("'", ""):gsub("[\1-\47\58-\64\91-\96\123-\127]", " "):gsub(" +", " "):gsub("^ ", ""):gsub(" $", ""):gsub("^WBX ", "")
+  if text == "" then return nil end
+  local full = R.PREFIX .. " " .. text
+  local cut = cutText(full, R.NAME_LIMIT - #tail)
+  return (cut:gsub(" $", "")) .. tail, #cut < #full
+end
+--- {[key name] = game name} for member m's own macros, by slot. A name that is taken – by another own macro, a
+--- WoWBoxer key or the key of one of the class's spells (made or not, so a name never moves) – gets a digit.
+function M.ownNames(m, spells)
+  local keys, taken, out, list = {}, {}, {}, {}
+  for _, k in ipairs(M.ORDER) do keys[(R.PREFIX .. " " .. k):lower()] = true end
+  for _, s in ipairs(spells or K.customSpellsOf(m)) do keys[M.shortName(s.name):lower()] = true end
+  for i, c in ipairs(m.customSeq or {}) do list[#list + 1] = { slot = c.slot or i, name = c.name } end
+  table.sort(list, function(a, b) return a.slot < b.slot end)
+  for _, x in ipairs(list) do
+    local name, n = M.buildName(x.name), 1
+    if name then
+      while taken[name:lower()] or keys[name:lower()] do n = n + 1; name = M.buildName(x.name, " " .. n) end
+      taken[name:lower()] = true
+      out[R.PREFIX .. " C" .. x.slot] = name
+    end
+  end
+  return out
+end
+--- Key `key`'s macro is now called `to` in the game (it was `from`): remember it and take its keybinds along.
+local function named(key, from, to)
+  if from then M.keyNames[from] = nil end
+  M.gameNames[key], M.keyNames[to] = to, key
+  if isOwnKey(key) then remember(key, to) end
+  if from and from ~= to then
+    if Core() then Core().log("info", "own macro: " .. key .. " renamed in the game: " .. from .. " -> " .. to) end
+    if ns.Binds then ns.Binds.renamed(from, to) end
+  end
 end
 
 --- Diff desired against existing macros. skip = {[name]=true} to leave out. tag (optional, default M.tag): this
 --- character's general-slot tag; without one only character slots are used.
 --- Item status: create | update | same | noslot | invalid | skipped | spell (a plain spell: no macro at all).
---- it.account = the macro is (or will be) in a general slot, it.gameName = its name in the game.
+--- it.account = the macro is (or will be) in a general slot, it.gameName = its name in the game now (create: the name
+--- it gets), it.rename = the name it gets with this update (an own macro the player named, d.gameWant).
 function M.plan(desired, skip, tag)
   skip = skip or {}
   tag = tag or M.tag
@@ -489,32 +561,78 @@ function M.plan(desired, skip, tag)
   local items, wanted = {}, {}
   local counts = { create = 0, update = 0, same = 0, noslot = 0, invalid = 0, skipped = 0, spell = 0, account = 0 }
   M.gameNames, M.keyNames = {}, {}
+  local function general(n) return tag and M.accountName(n, tag) or nil end
+  -- which macro belongs to which key: own macros by the name they got last, then every key by its own name, then an own
+  -- macro by the player's name (made on another computer, or WoWBoxer's data was reset)
+  local curOf, owner = {}, {}
+  local function claim(d, n)
+    if not n or curOf[d.name] then return end
+    local x = byName[n] or accBy[n] or accBy[general(n) or ""]
+    if x and not owner[x] then owner[x], curOf[d.name] = d.name, x end
+  end
+  for _, d in ipairs(desired) do if d.group == "custom" then claim(d, M.names[d.name]) end end
+  for _, d in ipairs(desired) do claim(d, d.name) end
+  for _, d in ipairs(desired) do claim(d, d.gameWant) end
+  local itemOf = {}
   for _, d in ipairs(desired) do
     local it = { name = d.name, key = d.key, label = d.label, body = d.body, icon = d.icon, group = d.group, seq = d.seq ~= nil, gameName = d.name }
-    local an = tag and M.accountName(d.name, tag) or nil
-    local cur, inAcc = byName[d.name], false
-    if not cur and an and accBy[an] then cur, inAcc = accBy[an], true end
+    local cur = curOf[d.name]
+    local inAcc = cur ~= nil and byName[cur.name] ~= cur
     if d.plain then
       it.status, it.plain = "spell", true -- no macro: an old WBX macro of this name is offered for removal (unused)
     else
-      wanted[d.name] = true
-      if an then wanted[an] = true end
+      if cur then wanted[cur.name] = true end
+      if d.group ~= "custom" then
+        wanted[d.name] = true
+        if tag then wanted[general(d.name)] = true end
+      end
+      local goal = d.gameWant
+      if cur then
+        it.gameName = cur.name
+        if goal and inAcc then goal = general(goal) end
+        if goal and goal ~= cur.name and not (ns.Binds and ns.Binds.held(cur.name)) then it.rename = goal end
+      elseif goal then
+        if byName[goal] then it.rename = goal else it.gameName = goal end -- taken by a macro that is about to be renamed
+      end
       if skip[d.name] then it.status = "skipped"
       elseif not d.ok then it.status = "invalid"; it.why = d.why
-      elseif cur and cur.body == d.body and not M.iconChanged(cur.icon, d.icon) then it.status = "same"; it.index = cur.index
+      elseif cur and cur.body == d.body and not M.iconChanged(cur.icon, d.icon) then
+        it.status = it.rename and "update" or "same"; it.index = cur.index; it.old = it.rename and cur.body or nil
+        it.oldIcon, it.nameOnly = it.rename and cur.icon or nil, it.rename and true or nil
       elseif cur then it.status = "update"; it.index = cur.index; it.old = cur.body; it.oldIcon = cur.icon
       elseif free > 0 then it.status = "create"; free = free - 1
-      elseif an and accFree > 0 then it.status = "create"; inAcc = true; accFree = accFree - 1
+      elseif tag and accFree > 0 then
+        it.status = "create"; inAcc = true; accFree = accFree - 1
+        it.gameName, it.rename = general(d.gameWant or d.name), nil
+        if accBy[it.gameName] then it.gameName, it.rename = general(d.name), it.gameName end
       else it.status = "noslot" end
+      if it.status ~= "update" and it.status ~= "create" then it.rename = nil end
       if inAcc then
-        it.account, it.gameName = true, an
-        M.gameNames[d.name], M.keyNames[an] = an, d.name
+        it.account = true
         counts.account = counts.account + 1
       end
+      if inAcc or d.group == "custom" then
+        M.gameNames[d.name], M.keyNames[it.gameName] = it.gameName, d.name
+        if cur and d.group == "custom" then remember(d.name, cur.name) end
+      end
     end
-    counts[it.status] = counts[it.status] + 1
+    itemOf[d.name] = it
     items[#items + 1] = it
   end
+  -- a new name that a macro keeps (unused, or left out) waits until that macro is gone
+  local again = true
+  while again do
+    again = false
+    for _, it in ipairs(items) do
+      local x = it.rename and (byName[it.rename] or accBy[it.rename])
+      local holder = x and itemOf[owner[x] or ""]
+      if x and not (holder and holder.rename) then
+        it.rename, again = nil, true
+        if it.nameOnly then it.status, it.nameOnly, it.old, it.oldIcon = "same", nil, nil, nil end
+      end
+    end
+  end
+  for _, it in ipairs(items) do counts[it.status] = counts[it.status] + 1 end
   local unused = {}
   for _, x in ipairs(existing) do if R.isOurs(x.name) and not wanted[x.name] then unused[#unused + 1] = x.name end end
   for _, x in ipairs(accList) do if M.isMineAccount(x.name, tag) and not wanted[x.name] then unused[#unused + 1] = x.name end end
@@ -527,20 +645,66 @@ function M.plan(desired, skip, tag)
     changes = counts.create + counts.update }
 end
 
---- Index of our macro with this name (re-read every time: indices move when macros are sorted): a character macro,
---- else this character's general macro of that name or of that key.
-function M.findIndex(name)
-  for _, x in ipairs(C.characterMacros()) do if x.name == name then return x.index end end
-  if not R.isOurs(name) then return nil end
-  local an = M.isMineAccount(name) and name or M.accountName(name)
-  if an then for _, x in ipairs(C.accountMacros()) do if x.name == an then return x.index end end end
+--- Index of the macro called exactly `gameName`: a character macro, else this character's general macro.
+local function indexOf(gameName)
+  for _, x in ipairs(C.characterMacros()) do if x.name == gameName then return x.index end end
+  if M.isMineAccount(gameName) then for _, x in ipairs(C.accountMacros()) do if x.name == gameName then return x.index end end end
   return nil
+end
+--- Index of the macro of key `name` (re-read every time: indices move when macros are sorted): under the name it has in
+--- the game, else a character macro of that name, else this character's general macro of that name or of that key.
+function M.findIndex(name)
+  local g = R.isOurs(name) and (M.gameNames[name] or M.names[name])
+  local i = g and indexOf(g) or indexOf(name)
+  if i or not R.isOurs(name) then return i end
+  local an = M.accountName(name)
+  return an and indexOf(an) or nil
+end
+
+--- Give own macros their new names (it.rename) when the name was still taken a moment ago: the macro that had it is
+--- renamed first; two macros that swap names go through the key's own name ("WBX C2").
+local function renameLater(list, res)
+  local function rename(it, to)
+    local idx = M.findIndex(it.name)
+    local from = idx and C.macroInfo(idx)
+    local ok, err = false, "macro disappeared"
+    if from then ok, err = pcall(EditMacro, idx, to, it.icon, it.body) end
+    if ok then named(it.name, from, to) else res.failed[#res.failed + 1] = { name = it.name, err = tostring(err) } end
+    return ok
+  end
+  local parked = {}
+  while #list > 0 do
+    local moved = false
+    for i = #list, 1, -1 do
+      if not indexOf(list[i].rename) then rename(list[i], list[i].rename); table.remove(list, i); moved = true end
+    end
+    if not moved then
+      local has = {}
+      for _, it in ipairs(list) do has[M.gameName(it.name)] = true end
+      for _, it in ipairs(list) do
+        local own = it.account and M.accountName(it.name) or it.name
+        if not moved and has[it.rename] and not parked[it] and not indexOf(own) then parked[it] = true; moved = rename(it, own) end
+      end
+      if not moved then return end
+    end
+  end
 end
 
 --- Apply create/update items. Must be called out of combat. Returns {done, failed={{name, err}}}
 function M.apply(plan)
   local res = { created = 0, updated = 0, failed = {}, changed = {} }
   if C.inCombat() then res.failed[1] = { name = "*", err = "in combat" }; return res end
+  local later = {}
+  --- Write the body (and the new name when it is free) of the existing macro #idx.
+  local function edit(idx, it)
+    local from = M.nameAt(idx, it.gameName or it.name)
+    local to = (it.rename and not indexOf(it.rename)) and it.rename or from
+    local okc, err = pcall(EditMacro, idx, to, it.icon, it.body)
+    if not okc then res.failed[#res.failed + 1] = { name = it.name, err = tostring(err) }; return end
+    if to ~= from then named(it.name, from, to)
+    elseif it.rename then later[#later + 1] = it end
+    res.updated = res.updated + 1; res.changed[#res.changed + 1] = it.name
+  end
   for _, it in ipairs(plan.items) do
     if it.status == "create" or it.status == "update" then
       local ok, why = R.validateMacro(it.name, it.body)
@@ -549,9 +713,7 @@ function M.apply(plan)
       elseif it.status == "create" then
         local gname = it.gameName or it.name
         if M.findIndex(it.name) then -- created meanwhile: edit instead
-          local idx = M.findIndex(it.name)
-          local okc, err = pcall(EditMacro, idx, M.nameAt(idx, gname), it.icon, it.body)
-          if okc then res.updated = res.updated + 1; res.changed[#res.changed + 1] = it.name else res.failed[#res.failed + 1] = { name = it.name, err = tostring(err) } end
+          edit(M.findIndex(it.name), it)
         else
           -- perCharacter: true = a character slot; nil = a general slot (named for this character, M.accountName)
           local okc, err = pcall(CreateMacro, gname, it.icon, it.body, (not it.account) or nil)
@@ -559,7 +721,10 @@ function M.apply(plan)
             if Core() and Core().macroTag then Core().macroTag(true) end -- from now on this tag is this character's
             Core().log("info", "macro " .. it.name .. " created in a general slot as " .. gname)
           end
-          if okc and err then res.created = res.created + 1; res.changed[#res.changed + 1] = it.name
+          if okc and err then
+            res.created = res.created + 1; res.changed[#res.changed + 1] = it.name
+            if it.group == "custom" then named(it.name, nil, gname) end
+            if it.rename then later[#later + 1] = it end
           else
             res.failed[#res.failed + 1] = { name = it.name, err = tostring(err or "no free macro slot") }
             -- the game says full below the limit we counted with: that count is the real limit here (Mhortar, 18 Dec)
@@ -571,13 +736,11 @@ function M.apply(plan)
       else
         local idx = M.findIndex(it.name)
         if not idx then res.failed[#res.failed + 1] = { name = it.name, err = "macro disappeared" }
-        else
-          local okc, err = pcall(EditMacro, idx, M.nameAt(idx, it.gameName or it.name), it.icon, it.body)
-          if okc then res.updated = res.updated + 1; res.changed[#res.changed + 1] = it.name else res.failed[#res.failed + 1] = { name = it.name, err = tostring(err) } end
-        end
+        else edit(idx, it) end
       end
     end
   end
+  renameLater(later, res)
   return res
 end
 --- The name to keep when editing macro #idx: the name it has now (a general macro keeps its per-character name).
@@ -593,7 +756,7 @@ function M.deleteUnused(names)
   if C.inCombat() then return 0 end
   for _, name in ipairs(names) do
     if R.isOurs(name) then
-      local idx = M.findIndex(name)
+      local idx = indexOf(name) -- exactly this macro, never the one key `name` has now
       local real = idx and C.macroInfo(idx)
       local mine = real ~= nil and R.isOurs(real) and (idx > select(1, C.macroLimits()) or M.isMineAccount(real))
       if mine and pcall(DeleteMacro, idx) then n = n + 1 end

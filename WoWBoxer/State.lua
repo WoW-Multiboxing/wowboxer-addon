@@ -490,6 +490,12 @@ function S.initDB(db, cdb)
   cdb.primaryBar = tonumber(cdb.primaryBar)
   cdb.secondaryBar = tonumber(cdb.secondaryBar)
   cdb.slots = type(cdb.slots) == "table" and cdb.slots or {}
+  -- own macros: key "WBX C2" -> the name its macro has in the game ("WBX Dots"), Macros.names
+  local names = {}
+  for k, v in pairs(type(cdb.macroNames) == "table" and cdb.macroNames or {}) do
+    if type(k) == "string" and k:find("^WBX C%d$") and R.isOurs(v) and #v <= R.NAME_LIMIT then names[k] = v end
+  end
+  cdb.macroNames = next(names) and names or nil
   cdb.skip = type(cdb.skip) == "table" and cdb.skip or {}
   cdb.extras = type(cdb.extras) == "table" and cdb.extras or {}
   cdb.squadKeys = type(cdb.squadKeys) == "table" and cdb.squadKeys or {}

@@ -145,6 +145,7 @@ function Core.computeFresh()
     overrides = Core.cdb.overrides, ovCtx = { squad = s, me = m }, keyLines = Core.cdb.keyLines })
   for _, d in ipairs(desired) do d.keepOff = Core.keptOff(d.name, d.group) end
   M.setTag(Core.macroTag())
+  M.setNames(Core.cdb.macroNames)
   local mplan = M.plan(desired, Core.cdb.skip)
   local bplan = B.plan(desired, Core.cdb, Core.cdb.skip)
   local ctx = { squad = s, member = m, level = L, live = live, desired = desired, macros = mplan, bars = bplan,
@@ -562,6 +563,12 @@ end
 function Core.scanBars()
   local cdb = Core.cdb
   if not cdb then return end
+  -- own macros carry the player's names: without the saved list (another computer, a reset) one plan finds them again
+  if not cdb.macroNames and not Core.namesSought then
+    Core.namesSought = true
+    local _, me = Core.me()
+    if me and me.customSeq and #me.customSeq > 0 then pcall(Core.compute) end
+  end
   local found = {}
   for slot = 1, 120 do
     local a = C.actionInfo(slot)
@@ -614,7 +621,7 @@ function Core.bindKey(name, key)
   return Core.whenSafe("Bind " .. name, function()
     local ok, info = ns.Binds.bind(name, key)
     if ok then
-      chat(Core.keyLabel(name) .. " now has keybind " .. key .. (info and info ~= ("MACRO " .. name) and (" (was: " .. ns.Binds.bindingText(info) .. ")") or "") .. " on this character.")
+      chat(Core.keyLabel(name) .. " now has keybind " .. key .. (info and info ~= ("MACRO " .. ns.Binds.realName(name)) and (" (was: " .. ns.Binds.bindingText(info) .. ")") or "") .. " on this character.")
       Core.log("info", "bind " .. key .. " -> " .. name .. " (was " .. tostring(info) .. ")")
     else chat("|cffff6060Could not bind:|r " .. tostring(info)); Core.log("warn", "bind failed " .. name .. ": " .. tostring(info)) end
     Core.changed()
@@ -1582,6 +1589,7 @@ function Core.onEvent(event, ...)
     if name ~= ADDON then return end
     Core.db, Core.cdb = S.initDB(_G.WoWBoxerDB, _G.WoWBoxerCharDB)
     _G.WoWBoxerDB, _G.WoWBoxerCharDB = Core.db, Core.cdb
+    M.setNames(Core.cdb.macroNames)
   elseif event == "PLAYER_LOGIN" then
     Core.charKey = (C.playerName() or "?") .. "-" .. (GetRealmName and GetRealmName() or "?")
     Core.writeBridge("login")
