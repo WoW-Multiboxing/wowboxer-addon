@@ -79,6 +79,7 @@ Auto.lua
 Equip.lua
 GearJudge.lua
 Loot.lua
+LootWatch.lua
 Relay.lua
 GatherGeo.lua
 GatherNames.lua
@@ -99,6 +100,7 @@ UI\SeqStrip.lua
 UI\KeyEditor.lua
 UI\CopyBox.lua
 UI\TeamFrame.lua
+UI\LootPanel.lua
 UI\Audit.lua
 UI\Shots.lua
 UI\Community.lua

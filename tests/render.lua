@@ -98,6 +98,7 @@ end
 local CM = ns.Community
 CM.ShowLink("discord"); dump("community-link", { CM.box }); CM.box:Hide()
 CM.ShowReport(); dump("community-report", { CM.rf }); CM.rf:Hide()
+ns.LootPanel.Sample(); dump("loot-panel", { ns.LootPanel.frame }); ns.LootPanel.frame:Hide()
 -- hover and on/off states (docs/ui-redesign.md §2)
 UI.Select("keys")
 local row = UI.tabButtons.spells

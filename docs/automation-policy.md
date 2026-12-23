@@ -35,6 +35,8 @@
     threshold: Off · Common and below (the rule above) · Uncommon / Rare / Epic and below (Greed on every item of that
     quality and lower, better ones by the rule above); still never Need, bind on pickup still the player's;
   - trade fill.
+- **Not an automation:** the loot panel (owner, 23 Dec 2026; `docs/loot-panel.md`) only shows which squad member still
+  has loot on a corpse. The follower loots with its own key press; nothing is looted for it.
 
   MAMA, Multibox Follower Helper, EMA and Jamba have done this for years.
 
@@ -184,7 +186,12 @@ the boring parts (invites, quests, dialogs, vendor, loot) with WoW's own addon A
      to Darkshire"). Since 30 Nov (owner): talking to the flight master is enough – with a fresh leader flight the
      follower picks the flight master's taxi option itself (`C_GossipInfo.SelectOption`, Classic `SelectGossipOption`),
      then flies. Since 22 Dec (owner): the same when the follower's flight master or flight map is open already as the
-     leader's message arrives – no second talk, no click on the map option. [AFKLAR: the taxi gossip icon id on Forever; the English "where I can fly" text is the fallback.]
+     leader's message arrives – no second talk, no click on the map option. The game needs no click for either call:
+     Forever log 22 Dec 14:58 and 16:37 (1.60.1.71542), "opened the flight map" and "took the flight" right after the
+     talk. Field report the same evening: they only flew after the map was opened. Since 1.3.3-test.1 the option is
+     picked by its place in the list when its ID is missing, fails or does nothing after a second (once; never after the
+     game blocked the call), a window on the screen counts even when its event was lost, a fight that ends with the
+     window open goes on, and every step is in the log. [AFKLAR: which of these the owner's case was – the next log says.]
 4. **Accept resurrection and summons** from squad members (`AcceptResurrect`, `ConfirmSummon`). Option, on by default.
    Also accept LFG role checks.
    - **Checked accepts** (owner, 25 Nov 2026): a resurrection WoWBoxer "accepted" did not take and its box was hidden.
