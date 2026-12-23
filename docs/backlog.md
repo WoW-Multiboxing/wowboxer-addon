@@ -7,6 +7,32 @@
 - [ ] **Priority macros use the same `/cast` lines (live today):** check on Forever whether a `/cast` of a spell on
   cooldown stops the macro. If it does, Priority (recommended and own) needs the same fix as One button in 1.3.3.
 
+## Ideas from other multibox add-ons (research 23 Dec 2026; ideas, nothing decided or built)
+Ranked by value, effort (S/M/L) and the hard rules. **Reuse:** only code from the MIT add-ons named per item, with the
+notice in the file header and a README credit. GPL, LGPL, All Rights Reserved and unlicensed add-ons: ideas only.
+- [ ] **1. Squad data only to the squad (S–M):** with someone outside the squad in the group, team status, gold, bags and
+  forwarded whispers go to squad members only, not to the party channel; a "Stranger in the group" line. Free for all
+  back to Group loot then: the owner decides. Reuse: HaploBox (MIT), Forever Multibox (MIT).
+- [ ] **2. Why a follower isn't casting (S):** out of range, line of sight, not facing, no mana, stunned on the leader's
+  team panel, one line per follower, rate-limited, secret values handled. Display only. Reuse: HaploBox (MIT).
+- [ ] **3. Squad quest progress (M):** each quest with who still needs what, finished parts folded, Share on a click for a
+  missing quest. Extends Quest check. Reuse: TwinkBuddy (MIT), HaploBox (MIT).
+- [ ] **4. Trade helper (M):** extends *Profession mats in trade* below with merging stacks and exact quest-item counts;
+  squad only, the player presses Trade on both. Reuse: DualBoxHelper, BoxStack, HaploBox (all MIT).
+- [ ] **5. Master loot to the one who needs it (L):** option; quest need (leader last), profession, bag space; bind on
+  pickup stays a click; stops when an outsider can get the loot; dry run first. After the loot panel. Reuse:
+  multibox-loot (MIT).
+- [ ] **6. Take the lead (M):** one key makes this character the squad leader; party lead optional. Followers' macros still
+  need a click each, unless the owner makes a new exception to rule 4. Reuse: HaploBox (MIT).
+- [ ] **7. Window border and Identify (M):** follow, mana and target state as a thin border on follower windows; a big name
+  and number on demand. Display only. Ideas only, no code to reuse.
+- [ ] **8. Better follow and away alerts (S):** warn only when the leader moves on, lost or parked, the place, a warning
+  before a follower logs out for being away, away by hand. Reuse: TwinkBuddy (MIT), Forever Multibox (MIT).
+- [ ] **9. Squad setup without strings (L):** own accounts find each other and offer the squad, one click each. Rule 5:
+  offers only, no automation outside the party; contact outside the party: the owner decides. Ideas only.
+- [ ] **10. "Upgrade for <member>" (M):** a drop that suits another squad member shows on the leader with the time left to
+  trade it; uses GearJudge. Display only. Reuse: Forever Multibox (MIT), DualBoxHelper (MIT).
+
 ## The owner: TEST BUILD 1.3.2-test.6 – followers fly at once (Forever, includes test.5 to test.1 below)
 1. WoW not restarted since test.4: close every WoW window and start again. Otherwise `/reload` all three.
 2. Open the same flight master on Rip, Rup and Rap first, then let Rip fly: both fly along by themselves, no click on the map.
