@@ -1360,6 +1360,7 @@ function Core.selftest(quiet)
   r.ui.helpPlate = (ns.Help and ns.Help.blizzard and ns.Help.blizzard()) and "blizzard" or "own"
   r.ui.helpUsed = ns.Help and ns.Help.diag or nil
   if ns.Gather then local okG, gd = pcall(ns.Gather.diag); r.gather = okG and gd or { error = tostring(gd) } end
+  if ns.LootWatch then local okL, ld = pcall(ns.LootWatch.diag); r.loot = okL and ld or { error = tostring(ld) } end
   if ns.GearJudge then local okF, fd = pcall(ns.GearJudge.diag); r.equip = { flb = okF and fd or { error = tostring(fd) } } end
   local okX, extra = pcall(Core.extraSpellsDiag)
   r.extraSpells = okX and extra or { error = tostring(extra) }
@@ -1412,6 +1413,7 @@ local HELP = {
   "/wbx keys – open the game's key bindings (Quick Keybind mode where available)",
   "/wbx team – is the team box on, why it shows or not, and who reports; /wbx team on|off switches it, /wbx team reset brings the box back to the top right (display only: follow, target, mana of your other clients)",
   "/wbx gather – gather sharing status (herbs and veins on the minimap); /wbx gather clear – forget the known spots",
+  "/wbx loot – the loot panel on the leader (who still has loot on a corpse): on|off, test (an example to drag), reset (back to its place)",
   "/wbx sell [add|remove] [item] – your sell list (sold with Sell junk; shared with Share sell list)",
   "/wbx scale 0.9 – window size (0.7–1.3); /wbx reset – window back to the middle; /wbx reset all – Reset to default…",
   "/wbx show – list your macros and what would change",
@@ -1508,6 +1510,9 @@ function Core.slash(msg)
     end
   elseif cmd == "sell" then if ns.Relay then ns.Relay.slash(rest) end
   elseif cmd == "gather" then if ns.Gather then ns.Gather.slash(rest) end
+  elseif cmd == "loot" then
+    if ns.LootWatch then ns.LootWatch.slash(rest) end
+    if ns.UI and ns.UI.Refresh and ns.UI.frame and ns.UI.frame:IsShown() then ns.UI.Refresh() end
   elseif cmd == "questcheck" or cmd == "qc" then if ns.Relay then ns.Relay.questStatus() end
   elseif cmd == "team" then
     -- one switch (Talex, #help 10 Nov: "team off" then "team on" did not bring the box back – `on and nil or false`
@@ -1650,6 +1655,7 @@ function Core.onEvent(event, ...)
     if ns.Loot and ns.Loot.Init then ns.Loot.Init() end
     if ns.Relay and ns.Relay.Init then ns.Relay.Init() end
     if ns.Gather and ns.Gather.Init then ns.Gather.Init() end
+    if ns.LootWatch then ns.LootWatch.Init() end
     if ns.BarFit and ns.BarFit.Init then ns.BarFit.Init() end
     if ns.PartySlots and ns.PartySlots.Init then ns.PartySlots.Init() end
     if C_Timer and C_Timer.After then C_Timer.After(3, function() Core.checkOffer("login") end) end
@@ -1667,6 +1673,7 @@ function Core.onEvent(event, ...)
     -- Gather sharing: what this session saw (the login diag only knows the first seconds)
     local dg = Core.db and Core.db.diag and Core.db.diag[Core.charKey or "?"]
     if dg and ns.Gather then local okG, gd = pcall(ns.Gather.diag); if okG then dg.gather = gd end end
+    if dg and ns.LootWatch then local okL, ld = pcall(ns.LootWatch.diag); if okL then dg.loot = ld end end
     -- the checked accepts and Revive together of this session (the login diag only knows the first seconds)
     if dg and type(dg.auto) == "table" and ns.Auto then dg.auto.accepts, dg.auto.revive = ns.Auto.accepts, ns.Auto.reviveInfo end
     if dg and ns.GearJudge then local okF, fd = pcall(ns.GearJudge.diag); if okF then dg.equip = { flb = fd } end end

@@ -333,6 +333,17 @@ def main():
                     print("     -> AFKLAR answered: soft interact sees herbs WITHOUT Herbalism on this character")
             elif isinstance(ga, dict):
                 print(f"   gather: error {ga.get('error')}")
+            lo = d.get("loot")
+            if isinstance(lo, dict):
+                print(f"   loot panel: {'on' if lo.get('on') else 'off'}{' (leader)' if lo.get('leader') else ''}; waiting {lo.get('waiting')}, "
+                      f"quest {lo.get('quest')}; api {lo.get('api')}{' error ' + str(lo.get('error')) if lo.get('error') else ''}")
+                wh = lo.get("why") if isinstance(lo.get("why"), dict) else {}
+                if wh:
+                    print("     " + ", ".join(f"{k} {wh[k]}" for k in sorted(wh)))
+                if wh.get("inst.lootYes"):
+                    print("     -> AFKLAR answered: UNIT_LOOT's GUID is readable inside an instance")
+                elif wh.get("inst.lootSecret"):
+                    print("     -> AFKLAR answered: UNIT_LOOT's GUID is SECRET inside an instance")
             fl = (d.get("equip") or {}).get("flb") if isinstance(d.get("equip"), dict) else None
             if isinstance(fl, dict) and fl.get("error"):
                 print(f"   equip.flb: error {fl.get('error')}")
