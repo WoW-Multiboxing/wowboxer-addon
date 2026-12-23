@@ -580,6 +580,7 @@ function AU.onBlocked(addon, fn)
   for _, p in pairs(AU.pending) do if p.tried and now() - p.tried <= 2 then p.blocked = fn or "?" end end
   local r = AU.revive
   if r and r.tried and now() - r.tried <= 2 then r.blocked = fn or "?" end
+  AU.flyStop = tostring(fn or "?") -- a flight step the game blocked is never tried again
   -- the game names no function (UNKNOWN()) for some blocks: say what WoWBoxer did just before (diag for the next build)
   Core().log("info", "auto: blocked " .. tostring(fn) .. (AU.last and (" (just after: " .. tostring(AU.last) .. ")") or ""))
 end
@@ -2349,7 +2350,7 @@ function AU.gossipOptions()
   local GI = G.C_GossipInfo
   if GI and GI.GetOptions then
     local ok, list = pcall(GI.GetOptions)
-    for _, o in ipairs(ok and list or {}) do out[#out + 1] = { text = o.name, id = o.gossipOptionID, icon = o.icon } end
+    for _, o in ipairs(ok and list or {}) do out[#out + 1] = { text = o.name, id = o.gossipOptionID, icon = o.icon, icon2 = o.overrideIconID, index = o.orderIndex } end
   elseif G.GetGossipOptions then
     local r = { G.GetGossipOptions() }
     for i = 1, #r, 2 do out[#out + 1] = { text = r[i], id = (i + 1) / 2, type = r[i + 1] } end
@@ -2436,28 +2437,69 @@ end
 function AU.leaderFlewTo(dest, start, sent, from)
   if AU.isLeader() or type(dest) ~= "string" or dest == "" then return end
   AU.lastFlight = { dest = dest, start = start, sent = sent, at = now(), from = from.name }
-  Core().log("info", "auto: " .. from.name .. " flew to " .. dest .. " (from " .. tostring(start) .. ")")
+  Core().log("info", "auto: " .. from.name .. " flew to " .. dest .. " (from " .. tostring(start) .. "); here: " .. AU.flyWindow())
   -- the flight master is open here already: no GOSSIP_SHOW / TAXIMAP_OPENED comes any more, so go on from here
-  if AU.window.taxi then AU.flyLikeLeader() elseif AU.window.gossipOpen then AU.flyGossip() end
+  AU.flyNow()
 end
+-- Every step says in the log what it did or why not (owner, 22 Dec 2026: "they only fly after the map is opened").
 local function flyLog(text) AU.flyLast = text; Core().log("info", "auto: fly where the leader flew – " .. text) end
+local function onScreen(name) local w = G[name]; return type(w) == "table" and w.IsShown and w:IsShown() and true or false end
+--- Which flight master window is open here: "map", "gossip" or "no window". The window itself counts too: the game may
+--- send GOSSIP_CLOSED for the old dialog after GOSSIP_SHOW of the new one, and a map without nodes is no map.
+function AU.flyWindow()
+  if (AU.window.taxi or onScreen("TaxiFrame") or onScreen("FlightMapFrame")) and ((G.NumTaxiNodes and G.NumTaxiNodes()) or 0) > 0 then return "map" end
+  if AU.window.gossipOpen or onScreen("GossipFrame") then return "gossip" end
+  return "no window"
+end
+--- Follower: go on from the window that is open now (the leader's message came, or combat ended).
+function AU.flyNow()
+  local w = AU.flyWindow()
+  if w == "map" then return AU.flyLikeLeader() elseif w == "gossip" then return AU.flyGossip() end
+  return false
+end
 AU.TAXI_ICON = 132057 -- Interface\GossipFrame\TaxiGossipIcon (modern gossip options carry the icon file id)
 --- The flight master's "Show me where I can fly" option here, or nil (Classic: type "taxi"; modern: the taxi icon).
 function AU.taxiOption()
   for _, o in ipairs(AU.gossipOptions()) do
-    -- [AFKLAR: the taxi icon id on Forever – the English text is the fallback]
     local t = type(o.text) == "string" and o.text:lower() or ""
-    if o.type == "taxi" or o.icon == AU.TAXI_ICON or t:find("where i can fly", 1, true) then return o end
+    if o.type == "taxi" or o.icon == AU.TAXI_ICON or o.icon2 == AU.TAXI_ICON or t:find("where i can fly", 1, true) then return o end
   end
   return nil
 end
+--- Why no flight may be taken now, or nil. A flight that can never be used again is forgotten.
+local function flyBlocked(F)
+  if now() - F.at > AU.FLY_FRESH then AU.lastFlight = nil; return F.dest .. " is older than 10 minutes" end
+  if not AU.member(F.from, true) then AU.lastFlight = nil; return F.from .. " is not in your party" end
+  if inFight() then return "not in combat" end
+  if shift() then return "skipped (Shift held)" end
+  return nil
+end
+--- Pick a gossip option: by its ID, or by its place in the list (Blizzard's own button does that; the ID may be nil).
+local function pickOption(o, byIndex)
+  local GI = G.C_GossipInfo
+  if not (GI and GI.GetOptions) then return call(G.SelectGossipOption, o.id), "option " .. tostring(o.id) end
+  if o.id and not byIndex and GI.SelectOption then
+    local ok, err = pcall(GI.SelectOption, o.id)
+    if ok then return true, "ID " .. tostring(o.id) end
+    flyLog("SelectOption failed: " .. tostring(err))
+  end
+  if o.index and GI.SelectOptionByIndex then
+    local ok, err = pcall(GI.SelectOptionByIndex, o.index)
+    return ok, ok and ("place " .. tostring(o.index)) or tostring(err)
+  end
+  return false, "no option ID or place"
+end
+AU.FLY_CHECK = 1 -- seconds until WoWBoxer looks whether the map opened / the flight started
 --- Follower, GOSSIP_SHOW at a flight master with a fresh leader flight: open the flight map at once (owner 30 Nov
 --- 2026: no extra click), so TAXIMAP_OPENED below takes the flight. Nothing happens without a fresh flight to follow.
-function AU.flyGossip()
-  if not AU.on("flyLeader") or AU.isLeader() then return false end
-  local F = AU.lastFlight
-  if not F or now() - F.at > AU.FLY_FRESH or not AU.member(F.from, true) or inFight() or shift() then return false end
-  local o = AU.taxiOption()
+--- The map did not open: one more try by the option's place in the list, never after the game blocked the call.
+function AU.flyGossip(again)
+  if AU.isLeader() then return false end
+  local F, o = AU.lastFlight, AU.taxiOption()
+  if not AU.on("flyLeader") then if F and o then flyLog("the option is off here") end return false end
+  if not F then if o then flyLog("flight master open, the leader has not flown yet") end return false end
+  local why = flyBlocked(F)
+  if why then if o then flyLog("flight option not picked: " .. why) end return false end
   if not o then
     if not F.noOption then -- once per flight: any other NPC on the way lands here too
       F.noOption = true
@@ -2467,38 +2509,60 @@ function AU.flyGossip()
     end
     return false
   end
-  local GI = G.C_GossipInfo
-  local ok = GI and GI.SelectOption and pcall(GI.SelectOption, o.id) or call(G.SelectGossipOption, o.id)
-  if ok then flyLog("opened the flight map for " .. F.dest) end
-  return ok and true or false
+  AU.last, AU.flyStop = "picked the flight option", nil
+  flyLog("picking the flight option for " .. F.dest .. (again and " (second try)" or ""))
+  local ok, how = pickOption(o, again)
+  if not ok then flyLog("flight option not picked: " .. tostring(how)); return false end
+  flyLog("picked the flight option by " .. how)
+  local after = G.C_Timer and G.C_Timer.After
+  if after then
+    after(AU.FLY_CHECK, function()
+      if AU.lastFlight ~= F then return end -- flown, or a newer flight
+      local w = AU.flyWindow()
+      if w == "map" then AU.flyLikeLeader(); return end
+      flyLog("the map did not open (" .. (AU.flyStop and ("the game blocked " .. AU.flyStop) or w) .. ")")
+      if w == "gossip" and not again and not AU.flyStop then AU.flyGossip(true) end
+    end)
+  end
+  return true
 end
 --- Follower, TAXIMAP_OPENED: fly to the leader's last destination. True = took the flight.
 function AU.flyLikeLeader()
-  if not AU.on("flyLeader") or AU.isLeader() then return false end
+  if AU.isLeader() then return false end
   local F = AU.lastFlight
   if not F then return false end
-  if now() - F.at > AU.FLY_FRESH then AU.lastFlight = nil; flyLog(F.dest .. " is older than 10 minutes"); return false end
-  if not AU.member(F.from, true) then AU.lastFlight = nil; flyLog(F.from .. " is not in your party"); return false end
-  if inFight() then flyLog("not in combat"); return false end
-  if shift() then flyLog("skipped (Shift held)"); return false end
+  if not AU.on("flyLeader") then flyLog("the option is off here"); return false end
+  local why = flyBlocked(F)
+  if why then flyLog(why); return false end
+  local count = (G.NumTaxiNodes and G.NumTaxiNodes()) or 0
+  if count == 0 then flyLog("map open without flight points yet"); return false end
   AU.lastFlight = nil -- used up from here on
   local idx
-  for i = 1, ((G.NumTaxiNodes and G.NumTaxiNodes()) or 0) do if G.TaxiNodeName(i) == F.dest then idx = i end end
+  for i = 1, count do if G.TaxiNodeName(i) == F.dest then idx = i end end
   local kind = idx and G.TaxiNodeGetType and G.TaxiNodeGetType(idx) or (idx and "REACHABLE") or "NONE"
   if kind == "CURRENT" then flyLog("you are at " .. F.dest .. " already"); return false end
   if kind ~= "REACHABLE" then
     Core().print("You don't know the flight path to " .. F.dest .. ".")
-    flyLog(F.dest .. " not known or not reachable here (" .. tostring(kind) .. ")")
+    flyLog(F.dest .. " not known or not reachable here (" .. tostring(kind) .. ", " .. count .. " points)")
     return false
   end
   local cost = G.TaxiNodeCost and G.TaxiNodeCost(idx) or 0
   if cost > AU.TAXI_LIMIT then flyLog(F.dest .. " costs " .. cost .. " copper (more than the limit)"); return false end
+  AU.last, AU.flyStop = "TakeTaxiNode", nil
+  flyLog("map open, " .. F.dest .. " known (point " .. idx .. " of " .. count .. "), calling TakeTaxiNode")
   AU.applying = true
-  local ok = call(G.TakeTaxiNode, idx)
+  local ok, err = call(G.TakeTaxiNode, idx)
   AU.applying = false
-  if ok then AU.flown = { dest = F.dest, at = now() }; flyLog("took the flight to " .. F.dest); AU.did("Took the flight to " .. F.dest .. " like " .. F.from .. "."); return true end
-  flyLog("TakeTaxiNode failed")
-  return false
+  if not ok then flyLog("TakeTaxiNode failed: " .. tostring(err)); return false end
+  AU.flown = { dest = F.dest, at = now() }
+  flyLog("took the flight to " .. F.dest); AU.did("Took the flight to " .. F.dest .. " like " .. F.from .. ".")
+  if G.C_Timer and G.C_Timer.After and G.UnitOnTaxi then
+    G.C_Timer.After(AU.FLY_CHECK * 3, function()
+      if C().safe(G.UnitOnTaxi("player")) then flyLog("in the air"); return end
+      flyLog("not in the air 3 seconds later" .. (AU.flyStop and (" (the game blocked " .. AU.flyStop .. ")") or ""))
+    end)
+  end
+  return true
 end
 
 -- ------------------------------------------------------------------ 3b. leader: take every quest a quest giver offers
@@ -3030,7 +3094,7 @@ f:SetScript("OnEvent", function(_, event, a, b, c, d)
       if event == "PLAYER_UNGHOST" then AU.corpseInRange = false end
     elseif event == "CORPSE_IN_RANGE" then AU.corpseInRange = true; AU.reviveTry()
     elseif event == "CORPSE_OUT_OF_RANGE" then AU.corpseInRange = false
-    elseif event == "PLAYER_REGEN_ENABLED" then AU.attempt("summon"); AU.reviveTry(); if AU.lootPending then AU.applyLoot("after combat") end
+    elseif event == "PLAYER_REGEN_ENABLED" then AU.attempt("summon"); AU.reviveTry(); if AU.lastFlight then AU.flyNow() end; if AU.lootPending then AU.applyLoot("after combat") end
     elseif event == "PARTY_LEADER_CHANGED" then AU.lootSoon("leader changed")
     elseif event == "CANCEL_SUMMON" then if AU.pending.summon and not AU.pending.summon.tried then AU.pending.summon = nil; Core().log("info", "auto: the summon was cancelled") end
     elseif event == "ADDON_ACTION_BLOCKED" or event == "ADDON_ACTION_FORBIDDEN" then AU.onBlocked(a, b)

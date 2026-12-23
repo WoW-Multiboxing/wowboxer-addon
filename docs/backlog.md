@@ -7,6 +7,11 @@
 
 How it works and what is still open: `docs/loot-panel.md`.
 
+## The owner: TEST BUILD 1.3.3-test.1 – followers fly from the talk alone, with a full flight log (Forever)
+1. `/reload` on all three. Rip flies, then talk to the flight master on Rup and Rap. Do not click the map option.
+2. Next stop: talk to the flight master on Rup and Rap first, then Rip flies.
+3. `/reload` on all three, also when it failed: the log then says which step stopped.
+
 ## 1.3.3: One button back on, and check Priority
 - [ ] One button is hidden in 1.3.2 (`E.ONE_BUTTON`, `docs/one-button.md`). Turn it on with the fix from
   `fix/one-button-rotation`, regenerate the golden snapshot, put the lines back in README, `docs/features.md` and the
