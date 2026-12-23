@@ -27,7 +27,7 @@ ns.LootWatch = LW
 local G = _G
 LW.PREFIX = "WBXL"
 LW.SHORT = "Loot panel"
-LW.TIP = "Shows on the leader which of your characters still has loot on a corpse, quest items marked. Display only: you loot with that character's own key."
+LW.TIP = "Shows on the leader which of your characters still has loot on a corpse, quest items marked. Display only: you loot with that character's own keybind."
 LW.TICK = 2          -- seconds between two looks at the corpses (only while there are any)
 LW.WAIT = 4          -- a corpse is reported when it still has loot after this long (looted at once = no message)
 LW.GONE = 30         -- the client no longer knows the corpse for this long: it is gone
@@ -316,7 +316,11 @@ function LW.receive(prefix, text, _, sender)
   C().arrived(prefix, sender)
   if C().isMe(sender) then return end
   local m = ns.Auto.member(sender, true)
-  if not m then count("dropped"); return C().drop(prefix, sender, "not a squad member in your party (name not matched)") end
+  if not m then
+    count("dropped")
+    if text == "Q" then return end -- a leader asks before this character has the squad: nothing lost, no log line
+    return C().drop(prefix, sender, "not a squad member in your party (name not matched)")
+  end
   local msg, why = LW.decode(text)
   if not msg then count("dropped"); return C().drop(prefix, sender, why) end
   count("received")

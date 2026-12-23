@@ -41,7 +41,7 @@ function LP.Build()
       for _, e in ipairs(r.list) do GT:AddLine(r.m.name .. ": " .. LP.entry(e), 1, 1, 1) end
     end
     GT:AddLine("[quest item]: seen in the loot window and left there. [quest?]: this mob can drop an item for that character's quest.", 0.7, 0.7, 0.7, true)
-    GT:AddLine("Display only: loot with that character's own key. Drag to move; /wbx loot off hides it.", 0.7, 0.7, 0.7, true)
+    GT:AddLine("Display only: loot with that character's own keybind. Drag to move; /wbx loot off hides it.", 0.7, 0.7, 0.7, true)
   end)
   f.rows = {}
   place(f)
