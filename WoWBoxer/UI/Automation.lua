@@ -224,7 +224,10 @@ function tab.build(p)
     p.tryNew = W.button(p.classic, "New layout – beta", 100, 20, function() AP.setTiles(true) end,
       { "Try the new layout – beta", "The same automations as big tiles, with presets at the top. Your choices stay as they are, and you can switch back at any time." })
     p.tryNew.wbxBig = true
-    p.tryNew:SetWidth(math.ceil(p.tryNew:GetTextWidth() or 100) + 12) -- fits between the hint and Accept from
+    -- it fits between the hint and Accept from, which stay where they are: a wide font gets the short label
+    local function fit() p.tryNew:SetWidth(math.ceil(p.tryNew:GetTextWidth() or 100) + 12); return p.tryNew:GetWidth() end
+    local room = UI.PanelSize() - 200 - (p.fromLabel:GetStringWidth() or 0) - 8 - (2 + (p.title:GetStringWidth() or 0) + 12 + (p.sub:GetStringWidth() or 0) + 6)
+    if fit() > room then p.tryNew:SetText("Try beta"); fit() end
     p.tryNew:SetPoint("RIGHT", p.fromLabel, "LEFT", -8, 0)
   end
 end
