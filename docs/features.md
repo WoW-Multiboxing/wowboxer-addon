@@ -25,8 +25,9 @@ WoWBoxer runs in **WoW: Forever** and **Classic Era**. Free, no ads, open source
   the world map if you want). Followers with Herbalism or Mining spot nodes near them by themselves, the spot where
   someone gathers is shared, and gathered nodes disappear for everyone. Known spots are remembered; with Questie
   installed you also see where nodes can grow. WoWBoxer never sweeps the minimap: it only reads what the game shows.
-- **Loot panel:** the leader sees which character still has loot on a corpse, with quest items marked. It only shows
-  it: you loot with that character's own key.
+- **Loot panel:** the leader sees which character still has loot on a corpse, with quest items marked. Choose
+  quest items only, all loot or a lowest quality; by default it shows quest items only in dungeons with players outside
+  your squad. It only shows it: you loot with that character's own key.
 
 ## What it never does
 - **One key press = one action on one character.** No input broadcasting, no key cloning between windows.

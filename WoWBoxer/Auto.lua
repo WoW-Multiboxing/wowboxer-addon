@@ -760,7 +760,7 @@ function AU.lootNow()
   return type(v) == "string" and v or nil
 end
 --- Squad members only in this group (this character, and others that are squad members in the party)?
-local function squadOnlyGroup()
+function AU.squadOnlyGroup()
   local s, me = Core().me()
   local inGroup = 1
   for _, m in ipairs(s and s.members or {}) do if m ~= me and ns.Squad.unitOf(m) then inGroup = inGroup + 1 end end
@@ -774,7 +774,7 @@ function AU.applyLoot(why)
   if not (G.UnitIsGroupLeader and C().safe(G.UnitIsGroupLeader("player"))) then return false end
   local info = AU.lootInfo
   local function note(ok, whyNot) info.want, info.ok, info.why, info.at, info.trigger = want, ok, whyNot, now(), why end
-  if not squadOnlyGroup() then note(false, "someone outside the squad is in the group"); return false end
+  if not AU.squadOnlyGroup() then note(false, "someone outside the squad is in the group"); return false end
   local had = AU.lootNow()
   info.had = had
   if had == want then note(true, "already set"); return false end
