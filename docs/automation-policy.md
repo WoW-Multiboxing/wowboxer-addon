@@ -35,6 +35,8 @@
     threshold: Off · Common and below (the rule above) · Uncommon / Rare / Epic and below (Greed on every item of that
     quality and lower, better ones by the rule above); still never Need, bind on pickup still the player's;
   - trade fill.
+- **Not an automation:** the loot panel (owner, 23 Dec 2026; `docs/loot-panel.md`) only shows which squad member still
+  has loot on a corpse. The follower loots with its own key press; nothing is looted for it.
 
   MAMA, Multibox Follower Helper, EMA and Jamba have done this for years.
 

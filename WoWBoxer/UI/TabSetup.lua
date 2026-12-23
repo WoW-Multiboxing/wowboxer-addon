@@ -58,9 +58,15 @@ function tab.build(p)
     return ns.BarFit.about() .. "\n\n" .. ns.BarFit.fitSummary() end)
   -- extra lines (Talex, #help 10 Nov): one switch each for all this character's macros (also on the Squad page)
   p.linesLbl = W.text(p, "GameFontHighlightSmall", nil, W.TEXT)
-  p.linesLbl:SetPoint("TOPLEFT", 0, -172)
+  p.linesLbl:SetPoint("TOPLEFT", 0, -194)
   p.linesLbl:SetText("Extra lines:")
   p.linesLbl.wbxCopy = "label"
+  -- the leader's loot panel (owner, 23 Dec 2026). Guarded: a new file, so it is missing until WoW is restarted
+  if ns.LootWatch then
+    p.lootPanel = W.check(p, ns.LootWatch.SHORT, function(_, v) ns.LootWatch.set(v and true or false); Core().changed() end)
+    p.lootPanel:SetPoint("TOPLEFT", -4, -170)
+    W.tip(p.lootPanel, ns.LootWatch.SHORT, ns.LootWatch.TIP)
+  end
   p.lineChecks = {}
   for _, def in ipairs(ns.Macros.LINES) do
     local key = def.key
@@ -70,7 +76,7 @@ function tab.build(p)
     p.lineChecks[#p.lineChecks + 1] = c
   end
   p.guideBtn = W.button(p, "Guide", 80, 22, function() ns.Book.ShowGuide() end, "Opens the 3-step guide again on the My macros page.")
-  p.guideBtn:SetPoint("TOPLEFT", 0, -238)
+  p.guideBtn:SetPoint("TOPLEFT", 0, -260)
   p.macrosOnly = W.button(p, "Macros only", 100, 22, function() Core().sync({ macrosOnly = true }) end,
     "Creates or updates your WoWBoxer macros without touching your action bars (drag them yourself from the book).")
   p.macrosOnly:SetPoint("LEFT", p.guideBtn, "RIGHT", 6, 0)
@@ -78,14 +84,14 @@ function tab.build(p)
     "Squad automation: accept invites, quests, resurrections and summons, follow the leader's dialogs, sell junk, repair – each one a tick.")
   p.autoBtn:SetPoint("LEFT", p.macrosOnly, "RIGHT", 6, 0)
   p.copySet = W.button(p, "Copy settings", 120, 22, function() if ns.Settings then ns.Settings.send() end end,
-    { "Copy settings", "WoWBoxer's settings are per WoW account, so with one account per character each one has its own. This sends this character's settings (Standard/Advanced, Automation, Accept from, quest reward, Gathering (not Show on my minimap), Auto-equip's gear judge and Spec for gear, window size, window mark, animations, sequence strip, team panel, minimap button, reminders) to your squad in the party. Each character shows Use them / Ignore." })
-  p.copySet:SetPoint("TOPLEFT", 0, -264)
+    { "Copy settings", "WoWBoxer's settings are per WoW account, so with one account per character each one has its own. This sends this character's settings (Standard/Advanced, Automation, Accept from, quest reward, Gathering (not Show on my minimap), Auto-equip's gear judge and Spec for gear, window size, window mark, loot panel, animations, sequence strip, team panel, minimap button, reminders) to your squad in the party. Each character shows Use them / Ignore." })
+  p.copySet:SetPoint("TOPLEFT", 0, -286)
   p.gatherBtn = W.button(p, "Gathering…", 96, 22, function() UI.Select("gather") end,
     "Gather sharing: herbs and veins your squad finds, on the leader's minimap (nearby detection, known spots, Questie spawn points).")
   p.gatherBtn:SetPoint("LEFT", p.copySet, "RIGHT", 6, 0)
   -- which character runs in this window, for the window app (owner, 22 Dec 2026)
   p.windowMark = W.check(p, "Mark", function(_, v) ns.WindowMark.set(v and true or false); Core().changed() end)
-  p.windowMark:SetPoint("TOPLEFT", 232, -263)
+  p.windowMark:SetPoint("TOPLEFT", 232, -285)
   W.tip(p.windowMark, ns.WindowMark.SHORT, ns.WindowMark.TIP)
   -- Reset to default (docs/advanced-mode.md §5): a red text button at the bottom; opens a two-step window
   p.resetAll = CreateFrame("Button", nil, p)
@@ -100,10 +106,10 @@ function tab.build(p)
 
   -- checklist
   local h1 = W.text(p, "GameFontNormal", nil, W.GOLD)
-  h1:SetPoint("TOPLEFT", 0, -294)
+  h1:SetPoint("TOPLEFT", 0, -316)
   h1:SetText("Multibox checklist")
-  local sf, content = W.scroll(p, LEFT_W - 24, 106)
-  sf:SetPoint("TOPLEFT", 0, -312)
+  local sf, content = W.scroll(p, LEFT_W - 24, 84)
+  sf:SetPoint("TOPLEFT", 0, -334)
   p.checkSf, p.checks = sf, content
   p.checkPool = W.pool(content, function(parent)
     local r = CreateFrame("Frame", nil, parent)
@@ -185,6 +191,7 @@ function tab.refresh(p)
   p.nextSpell:SetChecked(Core().db.settings.nextSpell ~= false)
   p.barFit:SetChecked(ns.BarFit.fitOn())
   p.windowMark:SetChecked(ns.WindowMark.on())
+  if p.lootPanel then p.lootPanel:SetChecked(ns.LootWatch.on()) end
   p.remind:SetChecked(Core().remindersOn())
   p.keepUnits:SetChecked(ns.PartySlots.on())
   -- the extra lines this character's class has: two per row (at most four apply to one character)
@@ -195,7 +202,7 @@ function tab.refresh(p)
     c:SetShown(on)
     if on then
       c:ClearAllPoints()
-      c:SetPoint("TOPLEFT", -4 + (n % 2) * 150, -188 - math.floor(n / 2) * 24)
+      c:SetPoint("TOPLEFT", -4 + (n % 2) * 150, -210 - math.floor(n / 2) * 24)
       c:SetChecked(Core().lineOn(c.def.key))
       n = n + 1
     end
