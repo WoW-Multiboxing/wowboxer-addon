@@ -127,13 +127,20 @@ function D.defer(key, prev, cur, fn, label)
   return true
 end
 
+-- what the Automation page remembers for its Custom preset and card switches: put back by Cancel, but not a change the
+-- player made, so not counted
+local QUIET = { "S" .. SEP .. "sautoCustom", "S" .. SEP .. "sautoGroup" }
+local function isMemory(p)
+  for _, q in ipairs(QUIET) do if p == q or p:sub(1, #q + 1) == q .. SEP then return true end end
+  return false
+end
 --- The paths of the draft that differ from what is saved: {path = original}.
 function D.changes()
   local cur, out, n = D.flatten(), {}, 0
   for p, orig in pairs(D.j) do
     local now = cur[p]
     local differs = norm(p, now) ~= norm(p, orig)
-    if differs and (now ~= nil or alive(p)) then out[p] = orig; if now ~= TBL and orig ~= TBL then n = n + 1 end end
+    if differs and (now ~= nil or alive(p)) then out[p] = orig; if now ~= TBL and orig ~= TBL and not isMemory(p) then n = n + 1 end end
   end
   for _, e in pairs(D.fx) do if e.cur ~= e.prev and n == 0 then n = 1 end end
   return out, n

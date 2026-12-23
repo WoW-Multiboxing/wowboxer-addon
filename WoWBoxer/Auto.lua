@@ -64,8 +64,24 @@ AU.OPTIONS = {
 }
 AU.BY_KEY = {}
 for _, o in ipairs(AU.OPTIONS) do AU.BY_KEY[o[1]] = o end
-AU.PRESET_LEVELLING = { "invite", "questGivers", "questShared", "share", "turnin", "dialog", "res", "summon", "rolecheck", "sell", "repair", "shareSell",
-  "whispers", "followWarn", "questCheck", "warnSound" }
+--- The cards on the Automation page (docs/automation-ui.md): {key, label, line, option keys in page order}.
+AU.GROUPS = {
+  { "quest", "Questing", "Takes, shares and hands in quests with the leader.",
+    { "questGivers", "questShared", "questAny", "share", "turnin", "dialog", "abandon" } },
+  { "group", "Group and travel", "Accepts invites, resurrections, summons and role checks.",
+    { "invite", "autoInvite", "res", "summon", "rolecheck", "flyLeader" } },
+  { "loot", "Loot and vendor", "Sells junk and repairs. Can also restock, equip and greed.",
+    { "sell", "repair", "restock", "autoEquip", "greed" } },
+  { "alerts", "Alerts", "Warns when a follower falls behind, forwards whispers.",
+    { "followWarn", "questCheck", "whispers", "chat" } },
+}
+AU.GROUP_BY = {}
+do
+  local seen = {}
+  for _, g in ipairs(AU.GROUPS) do AU.GROUP_BY[g[1]] = g; for _, k in ipairs(g[4]) do seen[k] = true end end
+  -- an option nobody put in a group still shows (last card), so no automation can go missing from the page
+  for _, o in ipairs(AU.OPTIONS) do if not o[6] and not seen[o[1]] then table.insert(AU.GROUPS[#AU.GROUPS][4], o[1]) end end
+end
 AU.REWARD_RULES = { "leader", "value", "ask" }
 --- Abandon together: {value, label, the one sentence under it}. Stored as settings.auto.abandonMode.
 AU.ABANDON_MODES = {
@@ -250,17 +266,114 @@ function AU.setAll(v)
 end
 --- WoWBoxer's recommendation (the owner, 30 Oct 2026): everything on except these three.
 AU.RECOMMENDED_OFF = { abandon = true, questAny = true, restock = true, autoEquip = true, greed = true, flyLeader = true, reviveTogether = true, lootMethod = true }
+--- (equipAsk, a setting of Auto-equip, stays as it is.)
 function AU.defaults()
-  for _, o in ipairs(AU.OPTIONS) do AU.set(o[1], not AU.RECOMMENDED_OFF[o[1]]) end
+  for _, o in ipairs(AU.OPTIONS) do if o[1] ~= "equipAsk" then AU.set(o[1], not AU.RECOMMENDED_OFF[o[1]]) end end
   AU.setAbandonMode(AU.ABANDON_DEFAULT)
   AU.setQuestGivers(AU.QG_DEFAULT)
 end
-function AU.preset()
-  for _, o in ipairs(AU.OPTIONS) do if o[1] ~= "equipAsk" then AU.set(o[1], false) end end
-  for _, k in ipairs(AU.PRESET_LEVELLING) do AU.set(k, true) end
-  AU.set("chat", true)
-  AU.setAbandonMode(AU.ABANDON_DEFAULT)
-  AU.setQuestGivers(AU.QG_DEFAULT)
+--- The guide, the checklist and the login question turn on the same set as Recommended on the page (23 Dec 2026).
+AU.preset = AU.defaults
+
+-- ------------------------------------------------------------------ presets and groups (docs/automation-ui.md)
+--- Does option `key` do something? Like AU.on, but Abandon together also counts when it asks.
+function AU.active(key)
+  if key == "abandon" then return AU.abandonMode() ~= "never" end
+  return AU.on(key)
+end
+--- How many automations are on, of how many: one group, or all of them. The small extras inside a card don't count.
+function AU.count(groupKey)
+  local n, all = 0, 0
+  for _, g in ipairs(AU.GROUPS) do
+    if not groupKey or g[1] == groupKey then
+      for _, k in ipairs(g[4]) do all = all + 1; if AU.active(k) then n = n + 1 end end
+    end
+  end
+  return n, all
+end
+--- Nothing chosen yet (a new player): only the built-in defaults apply.
+local function untouched()
+  local o = opts()
+  if o.quests ~= nil or o.abandonMode ~= nil then return false end
+  for _, x in ipairs(AU.OPTIONS) do if x[1] ~= "equipAsk" and o[x[1]] ~= nil then return false end end
+  return true
+end
+--- The preset the switches match now: off, recommended, everything, custom, or "start" (nothing chosen yet). Only
+--- reads: the preset itself is never stored.
+function AU.presetNow()
+  if untouched() then return "start" end
+  local off, rec, all = true, true, true
+  for _, o in ipairs(AU.OPTIONS) do
+    local k = o[1]
+    if k ~= "equipAsk" and k ~= "abandon" then
+      local on = AU.on(k)
+      if on then off = false else all = false end
+      if on ~= not AU.RECOMMENDED_OFF[k] then rec = false end
+    end
+  end
+  local ab, qg = AU.abandonMode(), AU.questGiverMode()
+  if off and ab == "never" then return "off" end
+  if rec and ab == AU.ABANDON_DEFAULT and qg == AU.QG_DEFAULT then return "recommended" end
+  if all and ab == "auto" and qg == AU.QG_DEFAULT then return "everything" end
+  return "custom"
+end
+--- The options of a group with their extras (Loot method, Revive, …), or of every group. Not equipAsk.
+local function keysOf(groupKey)
+  local out, inGroup = {}, {}
+  for _, g in ipairs(AU.GROUPS) do if not groupKey or g[1] == groupKey then for _, k in ipairs(g[4]) do inGroup[k] = true end end end
+  for _, o in ipairs(AU.OPTIONS) do if o[1] ~= "equipAsk" and inGroup[o[6] or o[1]] then out[#out + 1] = o[1] end end
+  return out
+end
+--- The choices as data {key = true/false or the dropdown's value}, and back (every value goes through its setter).
+local function snapshot(groupKey)
+  local t = {}
+  for _, k in ipairs(keysOf(groupKey)) do
+    local mode = AU.BY_KEY[k].modes
+    if mode then t[k] = AU.MODES[mode].get() else t[k] = AU.on(k) end
+  end
+  return t
+end
+local function restore(t, groupKey)
+  for _, k in ipairs(keysOf(groupKey)) do
+    local v, mode = t[k], AU.BY_KEY[k].modes
+    if mode and type(v) == "string" then AU.MODES[mode].set(v) elseif not mode and type(v) == "boolean" then AU.set(k, v) end
+  end
+end
+--- Pick a preset on the page. Your own mix is remembered when you leave it; "custom" brings it back (false: nothing
+--- remembered, or it is what you have now).
+function AU.pickPreset(name)
+  local s, cur = db(), AU.presetNow()
+  if name == "custom" then
+    if cur == "custom" or type(s.autoCustom) ~= "table" then return false end
+    restore(s.autoCustom)
+    return true
+  end
+  if cur == "custom" then s.autoCustom = snapshot() end
+  if name == "off" then AU.setAll(false) elseif name == "everything" then AU.setAll(true)
+  elseif name == "recommended" then AU.defaults() else return false end
+  return true
+end
+--- A card's switch. Off remembers the group's choices; on brings them back, else the group's recommended ones.
+function AU.setGroup(groupKey, v)
+  local s = db()
+  if not AU.GROUP_BY[groupKey] then return false end
+  local saved = type(s.autoGroup) == "table" and s.autoGroup or nil
+  if not v then
+    if AU.count(groupKey) > 0 then
+      saved = saved or {}
+      s.autoGroup = saved
+      saved[groupKey] = snapshot(groupKey)
+    end
+    for _, k in ipairs(keysOf(groupKey)) do AU.set(k, false) end
+    if groupKey == "quest" then AU.setAbandonMode("never") end
+    return true
+  end
+  if saved and type(saved[groupKey]) == "table" then restore(saved[groupKey], groupKey) end
+  if AU.count(groupKey) == 0 then
+    for _, k in ipairs(keysOf(groupKey)) do AU.set(k, not AU.RECOMMENDED_OFF[k]) end
+    if groupKey == "quest" then AU.setAbandonMode(AU.ABANDON_DEFAULT); AU.setQuestGivers(AU.QG_DEFAULT) end
+  end
+  return true
 end
 function AU.rewardRule() local r = db().autoReward; for _, x in ipairs(AU.REWARD_RULES) do if x == r then return r end end return "leader" end
 
@@ -2915,9 +3028,9 @@ function AU.nudge()
   local s = Core().me()
   if not cdb or cdb.autoNudged or AU.anyOn() or not (s and #s.members >= 2) or not (ns.UI and ns.UI.Popup) then return false end
   cdb.autoNudged = true
-  ns.UI.Popup("Automation is off – turn on Default squad values? Invites, quests, dialogs, resurrections, summons and the vendor, for your squad only.", {
-    { "Yes", function() AU.preset(); Core().log("info", "automation: default squad values (nudge)"); Core().changed() end, "Turns on the Default squad values preset." },
-    { "Choose…", function() ns.UI.Open("automation") end, "Opens the Automation page: one tick per automation." },
+  ns.UI.Popup("Most automation is off. Turn on the recommended set? Invites, quests, dialogs, resurrections, summons and the vendor, for your squad only.", {
+    { "Yes", function() AU.preset(); Core().log("info", "automation: recommended (nudge)"); Core().changed() end, "Turns on Recommended, as on the Automation page." },
+    { "Choose…", function() ns.UI.Open("automation") end, "Opens the Automation page: pick a preset or your own mix." },
     { "Not now", function() end, "Does not ask again on this character. Automation is in the book." } })
   Core().log("info", "automation nudge shown")
   return true

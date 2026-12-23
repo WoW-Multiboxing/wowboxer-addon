@@ -285,7 +285,7 @@ do
   local subs = 0
   for _, o in ipairs(ns.Auto.OPTIONS) do if o[6] or o.modes then subs = subs + 1 end end
   H.ok(f:IsShown() and #f.ticks == #ns.Auto.OPTIONS - subs and ns.UI.current == "automation", "the Automation bookmark: one tick per option (Warning sound inside Follow warning; Abandon together is a dropdown)")
-  f.preset:Click()
+  f.preset.recommended:Click()
   local on = {}
   for _, c in ipairs(f.ticks) do
     if c:GetChecked() then on[#on + 1] = c.key end
@@ -299,13 +299,15 @@ do
   H.ok(not ns.Auto.on("warnSound") and fw.sub:GetText():find("Sound off", 1, true), "the button turns the sound off, warning stays on")
   H.ok(ns.Auto.on("followWarn"), "Follow warning still on")
   fw.sub:Click()
-  H.eq(table.concat(on, ","), "invite,questShared,share,turnin,dialog,res,summon,rolecheck,sell,shareSell,repair,whispers,followWarn,warnSound,questCheck,equipAsk,chat", "Default squad values preset (Ask about… is a setting of Auto-equip, on by default)")
-  H.eq(ns.Auto.questGiverMode(), "squad", "Default squad values: Quest givers = Leader takes, squad hands in first")
-  f.allOff:Click()
+  H.eq(table.concat(on, ","), "questShared,share,turnin,dialog,invite,autoInvite,res,summon,rolecheck,sell,shareSell,repair,equipAsk,followWarn,warnSound,questCheck,whispers,chat", "Recommended (Ask about… is a setting of Auto-equip, on by default)")
+  H.eq(ns.Auto.questGiverMode(), "squad", "Recommended: Quest givers = Leader takes, squad hands in first")
+  f.preset.off:Click()
   for _, c in ipairs(f.ticks) do H.ok(not c:GetChecked(), "All off: " .. c.key) end
-  f.allOn:Click()
+  f.preset.everything:Click()
   H.ok(ns.Auto.on("restock") and ns.Auto.on("questAny"), "All on")
-  f.ticks[1]:Click()
+  local inv
+  for _, c in ipairs(f.ticks) do if c.key == "invite" then inv = c end end
+  inv:Click()
   H.ok(not ns.Auto.on("invite"), "a tick turns one option off")
   H.eq(ns.Core.db.settings.auto.invite, false, "stored account-wide")
 end
@@ -353,13 +355,15 @@ do
   H.ok(ns.UI.popup:IsShown() and ns.UI.popup.text:GetText():find("Anyone can then invite you", 1, true), "the warning")
   ns.UI.popup.btns[1]:Click()
   H.eq(ns.Core.db.settings.acceptFrom, "everyone", "confirmed: Everyone")
+  local invite
+  for _, c in ipairs(p.ticks) do if c.key == "invite" then invite = c end end
   ns.UI.Refresh()
-  H.ok(p.ticks[1].line:GetText():find("^Accepts from: Everyone"), "each accept row shows the choice: " .. p.ticks[1].line:GetText())
+  H.ok(invite.line:GetText():find("^Accepts from: Everyone"), "each accept row shows the choice: " .. invite.line:GetText())
   -- Advanced: one row overrides it
   ns.Core.db.settings.advanced = true
   ns.UI.Refresh()
-  H.ok(p.ticks[1].own:IsShown(), "Advanced: a row has its own Accept from")
-  p.ticks[1].own.select("squad")
+  H.ok(invite.own:IsShown(), "Advanced: a row has its own Accept from")
+  invite.own.select("squad")
   H.eq(AU.acceptFrom("invite"), "squad", "the row's own choice wins")
   H.eq(AU.acceptFrom("res"), "everyone", "the others keep the top choice")
   ns.Core.db.settings.advanced = nil
@@ -371,7 +375,7 @@ do
   local W, ns = boot("Anna")
   local AU = ns.Auto
   H.ok(AU.nudge(), "automation off in a squad: the nudge")
-  H.ok(ns.UI.popup.text:GetText():find("Automation is off – turn on Default squad values?", 1, true), "the question")
+  H.ok(ns.UI.popup.text:GetText():find("Most automation is off. Turn on the recommended set?", 1, true), "the question")
   local labels = {}
   for _, b in ipairs(ns.UI.popup.btns) do if b:IsShown() then labels[#labels + 1] = b:GetText() end end
   H.eq(table.concat(labels, ","), "Yes,Choose…,Not now", "Yes / Choose… / Not now")
@@ -397,7 +401,7 @@ do
   local ns = H.loadAddon({ env = W.env })
   W.fire("ADDON_LOADED", "WoWBoxer"); W.fire("PLAYER_LOGIN")
   ns.UI.Open("automation")
-  ns.UI.panels.automation.defaults:Click()
+  ns.UI.panels.automation.preset.recommended:Click()
   for _, o in ipairs(ns.Auto.OPTIONS) do
     local want = not (o[1] == "abandon" or o[1] == "questAny" or o[1] == "restock" or o[1] == "autoEquip" or o[1] == "greed" or o[1] == "flyLeader" or o[1] == "reviveTogether" or o[1] == "lootMethod") -- Auto-equip (owner 5 Nov 2026) and Auto greed (10 Nov): off by default
     H.eq(ns.Auto.on(o[1]) and true or false, want, "Default: " .. o[1] .. (want and " on" or " off"))

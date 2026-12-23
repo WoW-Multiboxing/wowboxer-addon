@@ -77,4 +77,45 @@ for _, game in ipairs({ "forever", "era" }) do
     end
   end
 end
+
+-- ------------------------------------------------------------------ the simpler Automation page (docs/automation-ui.md)
+-- Every form of saved automation choices: a login, looking at the page and at every card, and a logout leave them exactly
+-- as the last version without the new page leaves them (Quest givers' own 1.3.1 change included), and nothing new is stored.
+do
+  local function session(auto, extra, look)
+    local W = Mock.new(H, { toc = SV.GAMES.forever, name = "Anna", class = "PRIEST", race = "Scourge", level = 20 })
+    local db, cdb = SV.parse(H.readFile(SV.folder(H, VERSION) .. "/forever-before.lua"))
+    db.settings.auto = SV.parse(SV.serialize(auto, {}))
+    for k, v in pairs(extra or {}) do db.settings[k] = v end
+    W.env.WoWBoxerDB, W.env.WoWBoxerCharDB = db, cdb
+    local ns = H.loadAddon({ env = W.env })
+    W.fire("ADDON_LOADED", "WoWBoxer"); W.fire("PLAYER_LOGIN")
+    for _ = 1, 4 do W.flush() end
+    if look then
+      ns.AutomationPage.Open()
+      for _, g in ipairs(ns.Auto.GROUPS) do ns.AutomationPage.openGroup(g[1]) end
+      ns.AutomationPage.openGroup(nil)
+      H.eq(ns.Draft.dirty(), false, "looking at the page changes nothing")
+    end
+    W.fire("PLAYER_LOGOUT")
+    return W.env.WoWBoxerDB.settings, ns
+  end
+  for _, x in ipairs({
+    { "nothing chosen", {}, want = {} },
+    { "own mix", { invite = false, restock = true }, want = { invite = false, restock = true } },
+    { "Off by hand", { invite = false, res = false, summon = false, whispers = false, followWarn = false, questCheck = false, warnSound = false, abandonMode = "never" }, same = true },
+    { "every dropdown", { questGivers = "followers", qgSquad = true, questShared = true, abandonMode = "auto", lootMethod = "master", greed = true, greedUpTo = "3", reviveTogether = true, equipAsk = false }, same = true },
+    { "old Abandon tick", { abandon = true, turnin = true }, same = true },
+    { "old Accept quests tick, off", { quests = false, share = true }, same = true },
+    { "Quest givers off", { questGivers = "off", questShared = false, sell = true }, same = true },
+    { "old Accept quests tick, on (the 1.3.1 change)", { quests = true, share = true }, want = { questGivers = "squad", qgSquad = true, questShared = true, share = true } },
+    { "unknown option of a later version", { invite = true, futureThing = true }, same = true },
+  }) do
+    local want = x.same and x[2] or x.want
+    local st = session(x[2], { acceptFrom = "friends", autoReward = "value" }, true)
+    H.eq(SV.serialize(st.auto, {}), SV.serialize(want, {}), "saved automation untouched: " .. x[1])
+    H.ok(st.acceptFrom == "friends" and st.autoReward == "value", "… Accept from and Quest reward too")
+    H.ok(st.autoCustom == nil and st.autoGroup == nil, "… nothing new stored")
+  end
+end
 os.exit(H.report("savedvars") and 0 or 1)

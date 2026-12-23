@@ -111,6 +111,14 @@ end
 function H.deqMsg(a, b, msg)
   return H.ok(H.deq(a, b), (msg or "tables differ") .. "\n    got:      " .. show(a) .. "\n    expected: " .. show(b))
 end
+--- Long matrix tests in parts that run side by side (tests/run_all.sh with JOBS): WBX_SHARD="2/6" = part 2 of 6.
+--- H.mine() is called once per matrix item, in order, and is true for this part's items. Without WBX_SHARD: every item.
+local shardK, shardN = (os.getenv("WBX_SHARD") or ""):match("^(%d+)/(%d+)$")
+local shardI = 0
+function H.mine()
+  shardI = shardI + 1
+  return not shardK or (shardI - 1) % tonumber(shardN) + 1 == tonumber(shardK)
+end
 function H.report(name)
   print(string.format("%s: %d passed, %d failed", name, H.passed, H.failed))
   for _, f in ipairs(H.failures) do print("  FAIL: " .. f) end
