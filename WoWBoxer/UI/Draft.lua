@@ -23,7 +23,7 @@ D.depth = 0
 
 -- the settings a draft can hold: WoWBoxerDB.settings (minus window spots and bookkeeping), these per-character keys,
 -- each member's own choices and the squad's "Leader's level"
-local SKIP_SETTINGS = { window = true, minimapAngle = true, debug = true, squadGuideOffered = true, addons = true }
+local SKIP_SETTINGS = { window = true, minimapAngle = true, debug = true, squadGuideOffered = true, addons = true, automationTiles = true }
 D.CDB_KEYS = { "primaryBar", "secondaryBar", "askReplace", "reminders", "barFit", "barFitMin", "keepUnits", "keyLines",
   "gearSpec", "planTo", "squadKeys", "offBars", "extras", "skip" }
 D.MEMBER_KEYS = { "role", "seq", "seqTier", "seqTarget", "assist", "lines", "guide", "build", "buildName", "talented", "pins", "tags" }
@@ -127,13 +127,10 @@ function D.defer(key, prev, cur, fn, label)
   return true
 end
 
--- what the Automation page remembers for its Custom preset and card switches: put back by Cancel, but not a change the
--- player made, so not counted
-local QUIET = { "S" .. SEP .. "sautoCustom", "S" .. SEP .. "sautoGroup" }
-local function isMemory(p)
-  for _, q in ipairs(QUIET) do if p == q or p:sub(1, #q + 1) == q .. SEP then return true end end
-  return false
-end
+-- your own mix, which the tile view remembers for its Custom preset: put back by Cancel, but not a change the player
+-- made, so not counted
+local MIX = "S" .. SEP .. "sautoCustom"
+local function isMemory(p) return p == MIX or p:sub(1, #MIX + 1) == MIX .. SEP end
 --- The paths of the draft that differ from what is saved: {path = original}.
 function D.changes()
   local cur, out, n = D.flatten(), {}, 0

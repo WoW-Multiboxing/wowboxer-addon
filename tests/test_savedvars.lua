@@ -78,8 +78,8 @@ for _, game in ipairs({ "forever", "era" }) do
   end
 end
 
--- ------------------------------------------------------------------ the simpler Automation page (docs/automation-ui.md)
--- Every form of saved automation choices: a login, looking at the page and at every card, and a logout leave them exactly
+-- ------------------------------------------------------------------ the new layout of the Automation page (docs/automation-ui.md)
+-- Every form of saved automation choices: a login, looking at both layouts and every group, and a logout leave them exactly
 -- as the last version without the new page leaves them (Quest givers' own 1.3.1 change included), and nothing new is stored.
 do
   local function session(auto, extra, look)
@@ -93,8 +93,8 @@ do
     for _ = 1, 4 do W.flush() end
     if look then
       ns.AutomationPage.Open()
-      for _, g in ipairs(ns.Auto.GROUPS) do ns.AutomationPage.openGroup(g[1]) end
-      ns.AutomationPage.openGroup(nil)
+      ns.AutomationPage.setTiles(true)
+      for _, g in ipairs(ns.Auto.GROUPS) do ns.AutomationTiles.openGroup(g[1]) end
       H.eq(ns.Draft.dirty(), false, "looking at the page changes nothing")
     end
     W.fire("PLAYER_LOGOUT")
@@ -115,7 +115,7 @@ do
     local st = session(x[2], { acceptFrom = "friends", autoReward = "value" }, true)
     H.eq(SV.serialize(st.auto, {}), SV.serialize(want, {}), "saved automation untouched: " .. x[1])
     H.ok(st.acceptFrom == "friends" and st.autoReward == "value", "… Accept from and Quest reward too")
-    H.ok(st.autoCustom == nil and st.autoGroup == nil, "… nothing new stored")
+    H.ok(st.autoCustom == nil and st.automationTiles == true, "… only the choice of layout is stored")
   end
 end
 os.exit(H.report("savedvars") and 0 or 1)

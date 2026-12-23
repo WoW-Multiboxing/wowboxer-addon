@@ -111,8 +111,11 @@ dump("hover-dropdown", { UI.frame, L }); L:Hide()
 A.confirm(); dump("dialog-advanced-off", { UI.frame })
 A.confirmFrame.tick:Click(); dump("dialog-advanced-on", { UI.frame }); A.confirmFrame:Hide()
 ns.Auto.set("invite", true); ns.Auto.set("quests", true); UI.Select("automation"); dump("page-automation-on", { UI.frame })
-for _, g in ipairs(ns.Auto.GROUPS) do ns.AutomationPage.openGroup(g[1]); dump("page-automation-" .. g[1], { UI.frame }) end
-ns.Auto.pickPreset("recommended"); ns.AutomationPage.openGroup(nil); dump("page-automation-recommended", { UI.frame })
+-- the new layout, beta (docs/automation-ui.md): each group's tiles, then after Recommended
+ns.AutomationPage.setTiles(true)
+for _, g in ipairs(ns.Auto.GROUPS) do ns.AutomationTiles.openGroup(g[1]); dump("page-automation-new-" .. g[1], { UI.frame }) end
+ns.AutomationTiles.pick("recommended"); ns.AutomationTiles.openGroup("quest"); dump("page-automation-new-recommended", { UI.frame })
+ns.AutomationPage.setTiles(false); ns.Draft.cancel()
 -- Save and Cancel (owner, 2 Dec 2026): a page with an unsaved change, and a marked wand icon on a My macros card
 UI.Select("setup"); UI.panels.setup.anim:Click(); dump("page-setup-unsaved", { UI.frame }); ns.Draft.cancel()
 do

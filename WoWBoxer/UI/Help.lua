@@ -69,9 +69,13 @@ Help.PAGES = {
   ["squad:plan"] = { tip = { "Levelling together: trainer and talents." },
     callouts = function() local f = sq("plan")
       return { { f.heads and f.heads[3], "Next trainer visit" }, { f.heads and f.heads[4], "Next talent" }, { f.link, "Plan at the leader's level" } } end },
-  automation = { tip = { "Pick a preset, or switch a whole card on or off.", "Customize shows the single switches of a card.", "Hold Shift in the game to skip once." },
+  automation = { tip = { "Squad automation: one tick each.", "Quest givers: all hand in, the leader takes and shares.", "Accept from: who it reacts to. Shift skips once." },
     callouts = function() local p = UI.panels.automation
-      return { { p.presets, "One click sets everything" }, { p.groups[1].toggle, "Switch the whole card" }, { p.groups[1].more, "The single switches" } } end },
+      if ns.AutomationPage.tilesOn() then
+        local t = p.tiles
+        return { { t.preset.recommended, "One click sets everything" }, { t.tabs[2], "Four groups" }, { t.shownTile(), "Click a tile: on or off" }, { t.back, "Back to the classic layout" } }
+      end
+      return { { p.from, "Who it accepts from" }, { p.ticks[1], "One tick per automation" }, { p.preset, "One click: default squad values" } } end },
   gather = { tip = { "Herbs and veins your squad finds, on your minimap.", "Tick Gather sharing on every character.", "Gathered nodes vanish for everyone." },
     callouts = function() local p = UI.panels.gather
       return { { p.all, "Everything recommended, one tick" }, { p.customBtn, "Single options" }, { p.status, "What it sees now" } } end },
