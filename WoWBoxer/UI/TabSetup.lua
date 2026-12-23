@@ -66,6 +66,11 @@ function tab.build(p)
     p.lootPanel = W.check(p, ns.LootWatch.SHORT, function(_, v) ns.LootWatch.set(v and true or false); Core().changed() end)
     p.lootPanel:SetPoint("TOPLEFT", -4, -170)
     W.tip(p.lootPanel, ns.LootWatch.SHORT, ns.LootWatch.TIP)
+    p.lootShow = W.dropdown(p, { width = 170, values = function() return ns.LootWatch.SHOWS end, get = ns.LootWatch.show,
+      set = function(v) ns.LootWatch.setShow(v); Core().changed() end })
+    p.lootShow:SetPoint("TOPLEFT", 120, -170)
+    W.ddTip(p.lootShow, "Loot panel shows", function()
+      return ns.LootWatch.showWords() .. ": " .. ns.LootWatch.SHOW_BY[ns.LootWatch.show()][3] .. "\n\n" .. ns.LootWatch.SHOW_TIP end)
   end
   p.lineChecks = {}
   for _, def in ipairs(ns.Macros.LINES) do
@@ -191,7 +196,7 @@ function tab.refresh(p)
   p.nextSpell:SetChecked(Core().db.settings.nextSpell ~= false)
   p.barFit:SetChecked(ns.BarFit.fitOn())
   p.windowMark:SetChecked(ns.WindowMark.on())
-  if p.lootPanel then p.lootPanel:SetChecked(ns.LootWatch.on()) end
+  if p.lootPanel then p.lootPanel:SetChecked(ns.LootWatch.on()); p.lootShow.Refresh(); p.lootShow:SetEnabled(ns.LootWatch.on()) end
   p.remind:SetChecked(Core().remindersOn())
   p.keepUnits:SetChecked(ns.PartySlots.on())
   -- the extra lines this character's class has: two per row (at most four apply to one character)

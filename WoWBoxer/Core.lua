@@ -1413,7 +1413,7 @@ local HELP = {
   "/wbx keys – open the game's key bindings (Quick Keybind mode where available)",
   "/wbx team – is the team box on, why it shows or not, and who reports; /wbx team on|off switches it, /wbx team reset brings the box back to the top right (display only: follow, target, mana of your other clients)",
   "/wbx gather – gather sharing status (herbs and veins on the minimap); /wbx gather clear – forget the known spots",
-  "/wbx loot – the loot panel on the leader (who still has loot on a corpse): on|off, test (an example to drag), reset (back to its place)",
+  "/wbx loot – the loot panel on the leader (who still has loot on a corpse): on|off, auto|quest|all|white|green (what it shows), test (an example to drag), reset (back to its place)",
   "/wbx sell [add|remove] [item] – your sell list (sold with Sell junk; shared with Share sell list)",
   "/wbx scale 0.9 – window size (0.7–1.3); /wbx reset – window back to the middle; /wbx reset all – Reset to default…",
   "/wbx show – list your macros and what would change",

@@ -39,6 +39,9 @@ ST.ITEMS = {
     function(v) local b = s2b(v); if b == nil then return false end ns.WindowMark.set(b); return true end },
   { "lp", "Loot panel", function() return b2s(ns.LootWatch.on()) end,
     function(v) local b = s2b(v); if b == nil then return false end ns.LootWatch.set(b); return true end },
+  { "ls", "Loot panel shows", function() return ns.LootWatch.show() end,
+    function(v) return ns.LootWatch.setShow(v) end,
+    function(v) local x = ns.LootWatch.SHOW_BY[v]; return x and x[2] or v end },
   { "mm", "Minimap button", function() return b2s(not st().minimapHidden) end,
     function(v) local b = s2b(v); if b == nil then return false end
       if ns.Minimap and ns.Minimap.SetHidden then ns.Minimap.SetHidden(not b) else st().minimapHidden = (not b) or nil end

@@ -5,6 +5,8 @@
 2. In the next dungeon (Group Loot): when a follower has loot on a corpse, the leader shows it. Loot it: the line goes.
 3. `/reload` all three afterwards, then read `diag.loot.why` with `tools/read_log.py`.
 
+4. Setup → the list next to *Loot panel*: what it shows (branch `feature/loot-panel-filter`; Automatic by default).
+
 How it works and what is still open: `docs/loot-panel.md`.
 
 ## 1.3.3: One button back on, and check Priority

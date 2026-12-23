@@ -10,7 +10,7 @@ LP.MAX_W = 260
 LP.ROW_H = 15
 LP.SAMPLE_SECS = 20
 LP.DEFAULT = { "TOP", "TOP", 0, -130 }
-LP.MARK = { [2] = "|cffffd100[quest item]|r ", [1] = "|cffffd100[quest?]|r ", [0] = "" }
+LP.MARK = { [2] = "|cffffd100[quest item]|r ", [1] = "|cffffd100[quest?]|r ", [0] = "", [3] = "" }
 
 local function settings() return ns.Core.db and ns.Core.db.settings or {} end
 local function place(f)
@@ -41,6 +41,7 @@ function LP.Build()
       for _, e in ipairs(r.list) do GT:AddLine(r.m.name .. ": " .. LP.entry(e), 1, 1, 1) end
     end
     GT:AddLine("[quest item]: seen in the loot window and left there. [quest?]: this mob can drop an item for that character's quest.", 0.7, 0.7, 0.7, true)
+    GT:AddLine("Shows: " .. ns.LootWatch.showWords() .. ". Change it in Setup.", 0.7, 0.7, 0.7, true)
     GT:AddLine("Display only: loot with that character's own keybind. Drag to move; /wbx loot off hides it.", 0.7, 0.7, 0.7, true)
   end)
   f.rows = {}
