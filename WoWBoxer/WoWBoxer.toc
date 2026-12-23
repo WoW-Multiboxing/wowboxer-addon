@@ -105,6 +105,7 @@ UI\Community.lua
 UI\Book.lua
 UI\TabTalents.lua
 UI\TabSetup.lua
+UI\AutomationTiles.lua
 UI\Automation.lua
 UI\GatherPins.lua
 UI\TabGather.lua

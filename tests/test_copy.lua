@@ -190,10 +190,11 @@ for _, sc in ipairs({
       A.openText(UI.panels.keys, kc.name, kc.label); add(copyProblems(W, A.xf, tag .. " macro text")); A.xf:Hide()
     end
     ns.AutomationPage.Open(); add(copyProblems(W, ns.AutomationPage.frame, tag .. " automation"))
+    ns.AutomationPage.setTiles(true)
     for _, g in ipairs(ns.Auto.GROUPS) do
-      ns.AutomationPage.openGroup(g[1]); add(copyProblems(W, ns.AutomationPage.frame, tag .. " automation " .. g[1]))
+      ns.AutomationTiles.openGroup(g[1]); add(copyProblems(W, ns.AutomationPage.frame, tag .. " automation " .. g[1]))
     end
-    ns.AutomationPage.openGroup(nil); UI.Select("keys")
+    ns.AutomationPage.setTiles(false); UI.Select("keys")
     A.openReset(); add(copyProblems(W, A.rf, tag .. " reset 1")); A.rf.next:Click(); add(copyProblems(W, A.rf, tag .. " reset 2")); A.rf:Hide()
     A.setMode(false)
   end

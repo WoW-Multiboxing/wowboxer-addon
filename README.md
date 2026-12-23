@@ -28,7 +28,7 @@ always one action on one character.
 - **Team status** (optional, display only) – a small panel showing which of your clients lost follow, has another
   target than the leader, is low on mana, is away, and each character's gold and free bag slots. The leader also sees
   whispers your followers get (GM whispers tagged, with a sound) and a loud warning when a follower stops following.
-- **Automation** (Setup → Automation: one click for the recommended set, or choose each one; squad only) – accept invites, quests, resurrections and summons,
+- **Automation** (Setup → Automation, one tick each, squad only) – accept invites, quests, resurrections and summons,
   share and turn in quests, follow the leader's dialog and flight choices, sell junk and a shared sell list, repair,
   restock reagents.
 - Minimap button (left-click open, right-click menu, drag to move) and an Addon Compartment entry on Forever.

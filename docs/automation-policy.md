@@ -239,9 +239,8 @@ the boring parts (invites, quests, dialogs, vendor, loot) with WoW's own addon A
 
 **Setup → Automation:** one page with every option above.
 
-- **Since 23 Dec 2026** (owner: too many switches at once; every automation stays): a preset row (*Off, Recommended,
-  Everything, Custom*) and four cards with one switch each; the single options below sit behind *Customize*
-  (`docs/automation-ui.md`). *Recommended* replaces the preset "Levelling squad" / "Default squad values".
+- **Since 23 Dec 2026** (owner; every automation stays): the page has a second layout, *New layout – beta*, with large tiles
+  and preset buttons (`docs/automation-ui.md`). The page described here is the default. Both use the same saved settings.
 - Each option is a tick with one line explaining it, plus **All on / All off**.
 - A preset "Levelling squad" turns on invites, quests (Quest givers: Leader takes, squad hands in first; Shared quests), dialogs,
   resurrections and merchant.

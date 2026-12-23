@@ -60,7 +60,7 @@ for _, scenario in ipairs({
   local onBar = 0
   for slot = 1, 12 do if (W.slotMacroName(slot) or ""):sub(1, 3) == "WBX" then onBar = onBar + 1 end end
   H.ok(onBar > 0, tag .. "keys on action bar 1")
-  H.ok(anyText(W, "^Step 3 of 4") ~= nil and findButton(W, "Recommended") ~= nil, tag .. "guide step 3: automation")
+  H.ok(anyText(W, "^Step 3 of 4") ~= nil and findButton(W, "Default squad values") ~= nil, tag .. "guide step 3: automation")
   findButton(W, "Next"):Click()
   H.ok(anyText(W, "^Step 4 of 4") ~= nil, tag .. "guide step 4")
   findButton(W, "Close"):Click()
@@ -306,8 +306,9 @@ local function layoutPass(screen, opts)
     A.openText(kp, kc.name, kc.label); check("macro text window"); A.xf:Hide()
   end
   ns.AutomationPage.Open(); check("automation")
-  for _, g in ipairs(ns.Auto.GROUPS) do ns.AutomationPage.openGroup(g[1]); check("automation: " .. g[1] .. " open") end
-  ns.AutomationPage.openGroup(nil); UI.Select("keys")
+  ns.AutomationPage.setTiles(true)
+  for _, g in ipairs(ns.Auto.GROUPS) do ns.AutomationTiles.openGroup(g[1]); check("automation, new layout: " .. g[1]) end
+  ns.AutomationPage.setTiles(false); UI.Select("keys")
   A.openReset(); check("reset step 1")
   A.rf.next:Click(); check("reset step 2")
   A.rf:Hide()

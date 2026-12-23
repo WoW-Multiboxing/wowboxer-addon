@@ -86,7 +86,7 @@ local function scenario(size, advanced, game)
   step("reset step 2", function() A.rf.next:Click() end)
   pcall(function() A.rf:Hide() end)
   -- dialogs outside the window
-  step("popup", function() UI.Popup("Most automation is off. Turn on the recommended set?", { { "Yes", function() end }, { "Choose…", function() end }, { "Not now", function() end } }) end,
+  step("popup", function() UI.Popup("Automation is off – turn on Default squad values?", { { "Yes", function() end }, { "Choose…", function() end }, { "Not now", function() end } }) end,
     { UI.popup })
   pcall(function() UI.popup:Hide() end)
   step("settings card", function()
