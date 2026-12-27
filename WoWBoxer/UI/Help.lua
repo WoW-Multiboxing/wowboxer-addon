@@ -71,6 +71,10 @@ Help.PAGES = {
       return { { f.heads and f.heads[3], "Next trainer visit" }, { f.heads and f.heads[4], "Next talent" }, { f.link, "Plan at the leader's level" } } end },
   automation = { tip = { "Squad automation: one tick each.", "Quest givers: all hand in, the leader takes and shares.", "Accept from: who it reacts to. Shift skips once." },
     callouts = function() local p = UI.panels.automation
+      if ns.AutomationPage.tilesOn() then
+        local t = p.tiles
+        return { { t.preset.recommended, "One click sets everything" }, { t.tabs[2], "Four groups" }, { t.shownTile(), "Click a tile: on or off" }, { t.back, "Back to the classic layout" } }
+      end
       return { { p.from, "Who it accepts from" }, { p.ticks[1], "One tick per automation" }, { p.preset, "One click: default squad values" } } end },
   gather = { tip = { "Herbs and veins your squad finds, on your minimap.", "Tick Gather sharing on every character.", "Gathered nodes vanish for everyone." },
     callouts = function() local p = UI.panels.gather

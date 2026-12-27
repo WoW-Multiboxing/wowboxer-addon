@@ -66,6 +66,23 @@ AU.BY_KEY = {}
 for _, o in ipairs(AU.OPTIONS) do AU.BY_KEY[o[1]] = o end
 AU.PRESET_LEVELLING = { "invite", "questGivers", "questShared", "share", "turnin", "dialog", "res", "summon", "rolecheck", "sell", "repair", "shareSell",
   "whispers", "followWarn", "questCheck", "warnSound" }
+--- The groups of the tile view (docs/automation-ui.md): {key, label, icon, option keys in page order}.
+AU.GROUPS = {
+  { "quest", "Questing", "INV_Misc_Book_07",
+    { "questGivers", "turnin", "questShared", "share", "questAny", "dialog", "abandon" } },
+  { "group", "Group and travel", "INV_Misc_GroupLooking",
+    { "invite", "autoInvite", "res", "summon", "rolecheck", "flyLeader" } },
+  { "loot", "Loot and vendor", "INV_Misc_Coin_01",
+    { "sell", "repair", "restock", "autoEquip", "greed" } },
+  { "alerts", "Alerts", "INV_Misc_Bell_01",
+    { "followWarn", "questCheck", "whispers", "chat" } },
+}
+do
+  local seen = {}
+  for _, g in ipairs(AU.GROUPS) do for _, k in ipairs(g[4]) do seen[k] = true end end
+  -- an option nobody put in a group still shows (last card), so no automation can go missing from the page
+  for _, o in ipairs(AU.OPTIONS) do if not o[6] and not seen[o[1]] then table.insert(AU.GROUPS[#AU.GROUPS][4], o[1]) end end
+end
 AU.REWARD_RULES = { "leader", "value", "ask" }
 --- Abandon together: {value, label, the one sentence under it}. Stored as settings.auto.abandonMode.
 AU.ABANDON_MODES = {
@@ -261,6 +278,83 @@ function AU.preset()
   AU.set("chat", true)
   AU.setAbandonMode(AU.ABANDON_DEFAULT)
   AU.setQuestGivers(AU.QG_DEFAULT)
+end
+
+-- ------------------------------------------------------------------ presets and groups (docs/automation-ui.md)
+--- Does option `key` do something? Like AU.on, but Abandon together also counts when it asks.
+function AU.active(key)
+  if key == "abandon" then return AU.abandonMode() ~= "never" end
+  return AU.on(key)
+end
+--- How many automations are on, of how many: one group, or all of them. The small extras inside a card don't count.
+function AU.count(groupKey)
+  local n, all = 0, 0
+  for _, g in ipairs(AU.GROUPS) do
+    if not groupKey or g[1] == groupKey then
+      for _, k in ipairs(g[4]) do all = all + 1; if AU.active(k) then n = n + 1 end end
+    end
+  end
+  return n, all
+end
+--- Nothing chosen yet (a new player): only the built-in defaults apply.
+local function untouched()
+  local o = opts()
+  if o.quests ~= nil or o.abandonMode ~= nil then return false end
+  for _, x in ipairs(AU.OPTIONS) do if x[1] ~= "equipAsk" and o[x[1]] ~= nil then return false end end
+  return true
+end
+--- The preset the switches match now: off, recommended, everything, custom, or "start" (nothing chosen yet). Only
+--- reads: the preset itself is never stored.
+function AU.presetNow()
+  if untouched() then return "start" end
+  local off, rec, all = true, true, true
+  for _, o in ipairs(AU.OPTIONS) do
+    local k = o[1]
+    if k ~= "equipAsk" and k ~= "abandon" then
+      local on = AU.on(k)
+      if on then off = false else all = false end
+      if on ~= not AU.RECOMMENDED_OFF[k] then rec = false end
+    end
+  end
+  local ab, qg = AU.abandonMode(), AU.questGiverMode()
+  if off and ab == "never" then return "off" end
+  if rec and ab == AU.ABANDON_DEFAULT and qg == AU.QG_DEFAULT then return "recommended" end
+  if all and ab == "auto" and qg == AU.QG_DEFAULT then return "everything" end
+  return "custom"
+end
+--- Every choice as data {key = true/false or the dropdown's value}, and back (every value goes through its setter).
+--- Not equipAsk: a setting of Auto-equip, which no preset touches.
+local function snapshot()
+  local t = {}
+  for _, o in ipairs(AU.OPTIONS) do
+    if o[1] ~= "equipAsk" then if o.modes then t[o[1]] = AU.MODES[o.modes].get() else t[o[1]] = AU.on(o[1]) end end
+  end
+  return t
+end
+local function restore(t)
+  for _, o in ipairs(AU.OPTIONS) do
+    local k, v = o[1], t[o[1]]
+    if o.modes and type(v) == "string" then AU.MODES[o.modes].set(v)
+    elseif not o.modes and k ~= "equipAsk" and type(v) == "boolean" then AU.set(k, v) end
+  end
+end
+--- Pick a preset on the page. Your own mix is remembered when you leave it; "custom" brings it back (false: nothing
+--- remembered, or it is what you have now).
+function AU.pickPreset(name)
+  local s, cur = db(), AU.presetNow()
+  if name == "custom" then
+    if cur == "custom" or type(s.autoCustom) ~= "table" then return false end
+    restore(s.autoCustom)
+    return true
+  end
+  if cur == "custom" then s.autoCustom = snapshot() end
+  if name == "off" then AU.setAll(false) elseif name == "everything" then AU.setAll(true)
+  elseif name == "recommended" then
+    local ask = opts().equipAsk
+    AU.defaults()
+    opts().equipAsk = ask
+  else return false end
+  return true
 end
 function AU.rewardRule() local r = db().autoReward; for _, x in ipairs(AU.REWARD_RULES) do if x == r then return r end end return "leader" end
 

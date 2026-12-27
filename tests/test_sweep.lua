@@ -120,9 +120,11 @@ local shown = 0
 for _, game in ipairs({ "forever", "era" }) do
   for _, size in ipairs({ 1, 3, 5 }) do
     for _, adv in ipairs({ false, true }) do
-      local tag, probs = scenario(size, adv, game)
-      for _, m in ipairs(probs) do if shown < 40 then shown = shown + 1; print("  " .. tag .. m) end end
-      H.eq(#probs, 0, tag .. "no Lua errors, layout problems or odd texts")
+      if H.mine() then
+        local tag, probs = scenario(size, adv, game)
+        for _, m in ipairs(probs) do if shown < 40 then shown = shown + 1; print("  " .. tag .. m) end end
+        H.eq(#probs, 0, tag .. "no Lua errors, layout problems or odd texts")
+      end
     end
   end
 end

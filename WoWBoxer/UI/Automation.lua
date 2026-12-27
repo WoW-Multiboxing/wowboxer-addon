@@ -35,6 +35,7 @@ local function modesTip(o)
   for _, m in ipairs(AU().MODES[o.modes].list) do t[#t + 1] = m[2] .. ": " .. m[3] end
   return table.concat(t, "\n")
 end
+AP.modesTip = modesTip
 --- A card with a dropdown instead of a switch (Abandon together, owner 10 Nov 2026; Quest givers, 25 Nov 2026): the
 --- option's name, the dropdown at the right and one muted line saying what the chosen value does.
 local function modeCard(p, o, col, row, pitch, cardH, themed)
@@ -68,19 +69,24 @@ local function modeCard(p, o, col, row, pitch, cardH, themed)
   return c
 end
 
-function tab.build(p)
-  p.title = W.text(p, "GameFontNormalLarge", 15, W.GOLD)
+--- The page as it always was: every control on its own layer (p.classic), so the tile view can take its place.
+local function buildClassic(p)
+  local layer = CreateFrame("Frame", nil, p)
+  layer:SetAllPoints(p)
+  p.classic = layer
+  p.title = W.text(layer, "GameFontNormalLarge", 15, W.GOLD)
   p.title:SetPoint("TOPLEFT", 2, -2)
   p.title:SetText("Automation")
   p.title.wbxCopy = "label"
-  p.sub = W.text(p, "GameFontHighlightSmall", nil, W.MUTED)
+  p.sub = W.text(layer, "GameFontHighlightSmall", nil, W.MUTED)
   p.sub:SetPoint("LEFT", p.title, "RIGHT", 12, 0)
   p.sub:SetText("Hold Shift to skip once")
   p.sub.wbxCopy = "hint"
-  p.from = W.dropdown(p, { width = 190,
+  p.from = W.dropdown(layer, { width = 190,
     values = function() local v = {}; for _, f in ipairs(AU().FROM) do v[#v + 1] = { f[1], f[2] } end return v end,
     get = function() return AU().acceptFrom() end, set = function(v) AP.setFrom(v) end })
-  local fl = W.labelled(p, "Accept from", p.from)
+  local fl = W.labelled(layer, "Accept from", p.from)
+  p.fromLabel = fl
   fl:SetPoint("TOPRIGHT", p, "TOPRIGHT", -200, -6)
   W.ddTip(p.from, "Accept from", "Who the accepting automations react to: your WoWBoxer squad in your party (safest), also your friends and guild, or everyone.")
   p.ticks, p.modes = {}, {}
@@ -96,15 +102,15 @@ function tab.build(p)
   local top, bottom = cardH < 33 and -2 or (cardH < 35 and -3 or -4), cardH < 33 and 2 or (cardH < 35 and 3 or 5)
   for i, o in ipairs(shown) do
     local col, row = math.floor((i - 1) / per), (i - 1) % per
-    if o.modes then p.modes[#p.modes + 1] = modeCard(p, o, col, row, pitch, cardH, themed); p[o.modes] = p.modes[#p.modes] else
+    if o.modes then p.modes[#p.modes + 1] = modeCard(layer, o, col, row, pitch, cardH, themed); p[o.modes] = p.modes[#p.modes] else
     local function onClick(_, v) AU().set(o[1], v); ns.Core.log("info", "automation " .. o[1] .. (v and " on" or " off")); UI.Refresh() end
     local c
     if themed then
       -- a toggle card (docs/ui-redesign.md §3): switch, the option's name, one muted line about what it does
-      local card = W.card(p)
+      local card = W.card(layer)
       card:SetPoint("TOPLEFT", col * 336, -32 - row * pitch)
       card:SetSize(328, cardH)
-      c = W.toggle(p, o[2], onClick)
+      c = W.toggle(layer, o[2], onClick)
       c:SetPoint("LEFT", card, "LEFT", 10, 0)
       c.card = card
       c.label:ClearAllPoints()
@@ -122,9 +128,9 @@ function tab.build(p)
       c.wbxRow = card
       c.wbxPaint(c)
     else
-      c = W.check(p, o[2], onClick)
+      c = W.check(layer, o[2], onClick)
       c:SetPoint("TOPLEFT", -2 + col * 336, -34 - row * pitch)
-      c.line = W.line(p, "GameFontHighlightSmall", 10, W.MUTED)
+      c.line = W.line(layer, "GameFontHighlightSmall", 10, W.MUTED)
       c.line:SetPoint("TOPLEFT", 24 + col * 336, -34 - row * pitch - 19)
       c.line:SetWidth(306)
     end
@@ -134,7 +140,7 @@ function tab.build(p)
     if sub and sub.modes then
       -- a small dropdown for a sub-option with choices (Loot method inside Invite the squad, owner 14 Dec 2026)
       local mode = AU().MODES[sub.modes]
-      c.sub = W.dropdown(p, { width = 104,
+      c.sub = W.dropdown(layer, { width = 104,
         values = function() local v = {}; for _, m in ipairs(mode.list) do v[#v + 1] = { m[1], m[2], m[3] } end return v end,
         get = function() return mode.get() end,
         set = function(v) ns.Draft.wrap(function() if mode.set(v) then ns.Core.log("info", "automation " .. sub[1] .. " " .. v) end end); UI.Refresh() end })
@@ -145,7 +151,7 @@ function tab.build(p)
     elseif sub then
       -- a small on/off button for the sub-option (Warning sound inside Follow warning)
       local names = sub[7] or { "Sound on", "Sound off" }
-      c.sub = W.button(p, names[1], 72, 18, function()
+      c.sub = W.button(layer, names[1], 72, 18, function()
         -- a setting like the ticks: waits for Save (Draft.lua)
         ns.Draft.wrap(function()
           local v = not AU().on(sub[1]); AU().set(sub[1], v)
@@ -159,7 +165,7 @@ function tab.build(p)
     end
     if o[1] == "autoEquip" then
       -- the gear judge and Spec for gear (docs/auto-equip-flb.md) on a page of their own
-      c.gear = W.button(p, "Gear…", 50, 18, function() UI.Select("gear") end,
+      c.gear = W.button(layer, "Gear…", 50, 18, function() UI.Select("gear") end,
         { "Gear", "The gear judge (Forever Leveling BiS or WoWBoxer's own rules) and this character's Spec for gear." })
       if c.sub then c.gear:SetPoint("RIGHT", c.sub, "LEFT", -4, 0)
       elseif themed then c.gear:SetPoint("RIGHT", c.card, "RIGHT", -44, 0)
@@ -169,7 +175,7 @@ function tab.build(p)
     W.tip(c, o[2], o[3])
     if AU().ACCEPTS[o[1]] then
       -- Advanced: this row's own "Accept from"
-      c.own = W.dropdown(p, { width = themed and 84 or 110,
+      c.own = W.dropdown(layer, { width = themed and 84 or 110,
         values = function() local v = { { "default", "Like the top" } }; for _, f in ipairs(AU().FROM) do if f[1] ~= "everyone" then v[#v + 1] = { f[1], f[2] } end end return v end,
         get = function() local t = settings().acceptOverride; return (type(t) == "table" and t[o[1]]) or "default" end,
         set = function(v) settings().acceptOverride = type(settings().acceptOverride) == "table" and settings().acceptOverride or {}
@@ -181,29 +187,56 @@ function tab.build(p)
     p.ticks[#p.ticks + 1] = c
     end
   end
-  p.reward = W.dropdown(p, { width = 170,
+  p.reward = W.dropdown(layer, { width = 170,
     values = function() return { { "leader", "Reward: the leader's pick", "Followers take the reward the leader took." },
       { "value", "Reward: best vendor value", "Takes the reward that sells for most." }, { "ask", "Reward: ask me", "You pick the reward yourself." } } end,
     get = function() return AU().rewardRule() end, set = function(v) settings().autoReward = v; UI.Refresh() end })
   p.reward:SetPoint("BOTTOMRIGHT", -2, 4)
   W.ddTip(p.reward, "Quest rewards", "When a quest offers a choice: the leader's pick, the best vendor value, or ask.")
-  p.preset = W.button(p, "Default squad values", 150, 24, function() AU().preset(); ns.Core.log("info", "automation preset: default squad values"); UI.Refresh() end,
+  p.preset = W.button(layer, "Default squad values", 150, 24, function() AU().preset(); ns.Core.log("info", "automation preset: default squad values"); UI.Refresh() end,
     "Turns on invites, quests from quest givers (leader and followers), shared quests, quest sharing and turn-in, dialogs, resurrections, summons, role checks, selling junk and repairing.")
   p.preset.wbxBig = true
   W.primary(p.preset)
   p.preset:SetPoint("BOTTOMLEFT", 0, 2)
-  p.defaults = W.button(p, "Default", 70, 24, function() AU().defaults(); ns.Core.log("info", "automation: default"); UI.Refresh() end,
+  p.defaults = W.button(layer, "Default", 70, 24, function() AU().defaults(); ns.Core.log("info", "automation: default"); UI.Refresh() end,
     "WoWBoxer's recommendation: everything on except Accept any quest, Restock reagents and Auto-equip. Quest givers: Leader takes, squad hands in first. Abandon together asks.")
   p.defaults:SetPoint("LEFT", p.preset, "RIGHT", 8, 0)
-  p.allOn = W.button(p, "All on", 70, 24, function() AU().setAll(true); UI.Refresh() end, "Turns every automation on.")
+  p.allOn = W.button(layer, "All on", 70, 24, function() AU().setAll(true); UI.Refresh() end, "Turns every automation on.")
   p.allOn:SetPoint("LEFT", p.defaults, "RIGHT", 6, 0)
-  p.allOff = W.button(p, "All off", 70, 24, function() AU().setAll(false); UI.Refresh() end, "Turns every automation off.")
+  p.allOff = W.button(layer, "All off", 70, 24, function() AU().setAll(false); UI.Refresh() end, "Turns every automation off.")
   p.allOff:SetPoint("LEFT", p.allOn, "RIGHT", 6, 0)
+end
+--- Two layouts of the same settings (owner, 23 Dec 2026): this page is the default; "New layout – beta" swaps to
+--- the tiles (UI/AutomationTiles.lua) and back. Only the choice of layout is stored, per account.
+function AP.tilesOn() return AP.panel ~= nil and AP.panel.tiles ~= nil and settings().automationTiles == true end
+function AP.setTiles(on)
+  settings().automationTiles = on and true or nil
+  ns.Core.log("info", "automation page: " .. (on and "new layout" or "classic layout"))
+  W.closeMenus()
+  UI.Refresh()
+end
+function tab.build(p)
+  buildClassic(p)
   AP.panel = p
   AP.frame = p
+  if ns.AutomationTiles and W.themed() then
+    p.tiles = ns.AutomationTiles.build(p)
+    p.tryNew = W.button(p.classic, "New layout – beta", 100, 20, function() AP.setTiles(true) end,
+      { "Try the new layout – beta", "The same automations as big tiles, with presets at the top. Your choices stay as they are, and you can switch back at any time." })
+    p.tryNew.wbxBig = true
+    -- it fits between the hint and Accept from, which stay where they are: a wide font gets the short label
+    local function fit() p.tryNew:SetWidth(math.ceil(p.tryNew:GetTextWidth() or 100) + 12); return p.tryNew:GetWidth() end
+    local room = UI.PanelSize() - 200 - (p.fromLabel:GetStringWidth() or 0) - 8 - (2 + (p.title:GetStringWidth() or 0) + 12 + (p.sub:GetStringWidth() or 0) + 6)
+    if fit() > room then p.tryNew:SetText("Try beta"); fit() end
+    p.tryNew:SetPoint("RIGHT", p.fromLabel, "LEFT", -8, 0)
+  end
 end
 
 function tab.refresh(p)
+  local tiles = AP.tilesOn()
+  p.classic:SetShown(not tiles)
+  if p.tiles then p.tiles:SetShown(tiles) end
+  if tiles then return ns.AutomationTiles.refresh(p.tiles) end
   local adv = ns.Advanced and ns.Advanced.on()
   p.from.Refresh(); p.reward.Refresh()
   for _, c in ipairs(p.modes) do

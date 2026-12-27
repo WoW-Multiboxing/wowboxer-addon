@@ -23,7 +23,7 @@ D.depth = 0
 
 -- the settings a draft can hold: WoWBoxerDB.settings (minus window spots and bookkeeping), these per-character keys,
 -- each member's own choices and the squad's "Leader's level"
-local SKIP_SETTINGS = { window = true, minimapAngle = true, debug = true, squadGuideOffered = true, addons = true }
+local SKIP_SETTINGS = { window = true, minimapAngle = true, debug = true, squadGuideOffered = true, addons = true, automationTiles = true }
 D.CDB_KEYS = { "primaryBar", "secondaryBar", "askReplace", "reminders", "barFit", "barFitMin", "keepUnits", "keyLines",
   "gearSpec", "planTo", "squadKeys", "offBars", "extras", "skip" }
 D.MEMBER_KEYS = { "role", "seq", "seqTier", "seqTarget", "assist", "lines", "guide", "build", "buildName", "talented", "pins", "tags" }
@@ -127,13 +127,17 @@ function D.defer(key, prev, cur, fn, label)
   return true
 end
 
+-- your own mix, which the tile view remembers for its Custom preset: put back by Cancel, but not a change the player
+-- made, so not counted
+local MIX = "S" .. SEP .. "sautoCustom"
+local function isMemory(p) return p == MIX or p:sub(1, #MIX + 1) == MIX .. SEP end
 --- The paths of the draft that differ from what is saved: {path = original}.
 function D.changes()
   local cur, out, n = D.flatten(), {}, 0
   for p, orig in pairs(D.j) do
     local now = cur[p]
     local differs = norm(p, now) ~= norm(p, orig)
-    if differs and (now ~= nil or alive(p)) then out[p] = orig; if now ~= TBL and orig ~= TBL then n = n + 1 end end
+    if differs and (now ~= nil or alive(p)) then out[p] = orig; if now ~= TBL and orig ~= TBL and not isMemory(p) then n = n + 1 end end
   end
   for _, e in pairs(D.fx) do if e.cur ~= e.prev and n == 0 then n = 1 end end
   return out, n

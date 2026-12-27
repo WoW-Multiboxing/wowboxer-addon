@@ -305,7 +305,10 @@ local function layoutPass(screen, opts)
     check("targeting window"); A.ef:Hide()
     A.openText(kp, kc.name, kc.label); check("macro text window"); A.xf:Hide()
   end
-  ns.AutomationPage.Open(); check("automation"); UI.Select("keys")
+  ns.AutomationPage.Open(); check("automation")
+  ns.AutomationPage.setTiles(true)
+  for _, g in ipairs(ns.Auto.GROUPS) do ns.AutomationTiles.openGroup(g[1]); check("automation, new layout: " .. g[1]) end
+  ns.AutomationPage.setTiles(false); UI.Select("keys")
   A.openReset(); check("reset step 1")
   A.rf.next:Click(); check("reset step 2")
   A.rf:Hide()
@@ -326,7 +329,7 @@ local function layoutPass(screen, opts)
 end
 local total, shown = 0, 0
 for _, screen in ipairs(Layout.MATRIX) do
-  local probs = layoutPass(screen)
+  local probs = H.mine() and layoutPass(screen) or {}
   total = total + #probs
   for _, m in ipairs(probs) do if shown < (tonumber(os.getenv("WBX_LAYOUT_SHOW") or "") or 12) then shown = shown + 1; print("  " .. screen.name .. " " .. m) end end
 end
@@ -337,7 +340,7 @@ for _, o in ipairs({
   { name = "Shadowpriest", class = "PRIEST", level = 30, fontFactor = 0.62, scale = 1.3 },
   { name = "Hunty", class = "HUNTER", level = 50, fontFactor = 0.62 },
 }) do
-  local probs = layoutPass({ w = 835, h = 668 }, o)
+  local probs = H.mine() and layoutPass({ w = 835, h = 668 }, o) or {}
   for i, m in ipairs(probs) do if i <= (tonumber(os.getenv("WBX_LAYOUT_SHOW") or "") or 8) then print("  stress " .. o.class .. " " .. m) end end
   H.eq(#probs, 0, "layout stress " .. o.class .. " (font x" .. o.fontFactor .. ")")
 end
