@@ -195,6 +195,47 @@ do
   reset(); msg(W, "Dorin", "FL|Lakeshire|Stormwind|1795440000"); W.fire("GOSSIP_SHOW")
   H.ok(AU.flyLast:find("no flight option", 1, true) and AU.flyLast:find("Browse goods [132060]", 1, true), "the log names the options and icons")
 end
+-- ------------------------------------------------------------------ the map option is picked but nothing happens (field report
+-- 22 Dec 2026: "they only fly after the map is opened"): no option ID, an error, a silent no, a block, a lost window flag
+do
+  local W, ns = boot("Anna")
+  local AU = ns.Auto
+  AU.set("flyLeader", true)
+  local calls, mode = {}, "ok"
+  local opt = { name = "Show me where I can fly.", gossipOptionID = 12, icon = 132057, orderIndex = 0 }
+  local function map() W.fire("GOSSIP_CLOSED"); W.fire("TAXIMAP_OPENED") end
+  W.env.C_GossipInfo = { GetOptions = function() return { opt } end,
+    SelectOption = function(id) calls[#calls + 1] = "id" .. id; if mode == "error" then error("bad ID") elseif mode == "ok" then map() elseif mode == "block" then W.fire("ADDON_ACTION_BLOCKED", "WoWBoxer", "SelectOption()") end end,
+    SelectOptionByIndex = function(i) calls[#calls + 1] = "place" .. i; if mode ~= "dead" then map() end end }
+  local function timers() local t = W.timers; W.timers = {}; for _, f in ipairs(t) do f() end end
+  local function fly() msg(W, "Dorin", "FL|Lakeshire|Stormwind|1795440000") end
+  local function reset(m) W.fire("TAXIMAP_CLOSED"); W.fire("GOSSIP_CLOSED"); timers(); calls, mode = {}, m; W.took = {}; AU.lastFlight = nil; W.now = W.now + 60 end
+  local function logged(pat) for i = #ns.Core.db.log, 1, -1 do if ns.Core.db.log[i].m:find(pat, 1, true) then return true end end return false end
+  opt.gossipOptionID = nil; reset("ok"); W.fire("GOSSIP_SHOW"); fly()
+  H.eq(calls[1], "place0", "no option ID: picked by its place"); H.eq(W.took[1], 2, "and flies"); opt.gossipOptionID = 12
+  reset("error"); W.fire("GOSSIP_SHOW"); fly()
+  H.eq(table.concat(calls, ","), "id12,place0", "the ID fails: by its place"); H.eq(W.took[1], 2, "and flies"); H.ok(logged("SelectOption failed"), "the error is logged")
+  reset("silent"); fly(); W.fire("GOSSIP_SHOW")
+  H.eq(#W.took, 0, "the game ignores the pick: not flown yet"); timers()
+  H.eq(table.concat(calls, ","), "id12,place0", "one second try by its place"); H.eq(#W.took, 1, "and flies once"); H.ok(logged("the map did not open (gossip)"), "logged")
+  reset("dead"); fly(); W.fire("GOSSIP_SHOW"); timers(); timers(); timers()
+  H.eq(#calls, 2, "never more than two tries"); W.fire("TAXIMAP_OPENED"); H.eq(W.took[1], 2, "opening the map yourself still flies")
+  reset("block"); fly(); W.fire("GOSSIP_SHOW"); timers(); timers()
+  H.eq(#calls, 1, "blocked by the game: never tried again"); H.ok(logged("the game blocked SelectOption()"), "and logged")
+  -- GOSSIP_CLOSED of the old dialog after GOSSIP_SHOW: the window on the screen counts
+  reset("ok"); W.fire("GOSSIP_SHOW"); W.fire("GOSSIP_CLOSED"); W.env.GossipFrame = { IsShown = function() return true end }; fly()
+  H.eq(W.took[1], 2, "the gossip window is on the screen: flies"); W.env.GossipFrame = nil
+  -- a map flag left over without flight points does not use the flight up
+  reset("ok"); local nodes = W.nodes; W.nodes = {}; W.fire("TAXIMAP_OPENED"); fly()
+  H.ok(AU.lastFlight, "no flight points: the flight is kept"); W.nodes = nodes; W.fire("TAXIMAP_CLOSED"); W.fire("GOSSIP_SHOW"); H.eq(W.took[1], 2, "the next talk flies")
+  -- combat ends with the window open
+  reset("ok"); W.combat = true; fly(); W.fire("GOSSIP_SHOW"); H.eq(#calls, 0, "in combat: nothing"); H.ok(logged("flight option not picked: not in combat"), "logged why")
+  W.combat = false; W.fire("PLAYER_REGEN_ENABLED"); H.eq(W.took[1], 2, "combat over, window still open: flies")
+  -- the log of one flight
+  for _, p in ipairs({ "here: gossip", "picked the flight option by ID 12", "calling TakeTaxiNode", "leader has not flown yet" }) do H.ok(logged(p), "log: " .. p) end
+  W.env.UnitOnTaxi = function() return false end
+  reset("ok"); fly(); W.fire("GOSSIP_SHOW"); timers(); H.ok(logged("not in the air 3 seconds later"), "log: the game did not start the flight")
+end
 -- the leader opening a flight master flies nowhere by itself
 do
   local W, ns = boot("Dorin")
