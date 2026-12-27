@@ -1,25 +1,17 @@
 # WoWBoxer addon – backlog
 
-## The owner: TEST BUILD 1.3.3-test.2 – the loot panel (Forever; includes the flight fix of test.1)
-1. Close every WoW window and start again (there are new files). `/wbx loot test` on the leader: drag the panel where you want it.
-2. In the next dungeon (Group Loot): when a follower has loot on a corpse, the leader shows it. Loot it: the line goes.
-3. `/reload` all three afterwards, then read `diag.loot.why` with `tools/read_log.py`.
+## 1.3.3 (released 27 Dec 2026): what the owner still checks in the game (Forever)
+The flight fix is confirmed (27 Dec, log of 1.3.3-test.5: both followers flew right after the talk).
+1. **Loot panel in a dungeon** (Group Loot): when a follower has loot on a corpse, the leader shows it. Loot it: the line goes.
+2. `/reload` all three afterwards, then read `diag.loot.why` with `tools/read_log.py`. Open questions: `docs/loot-panel.md`.
+3. **Automation → New layout – beta:** better than the classic page or not? `docs/automation-ui.md`.
 
-4. Setup → the list next to *Loot panel*: what it shows (branch `feature/loot-panel-filter`; Automatic by default).
-
-How it works and what is still open: `docs/loot-panel.md`.
-
-## The owner: TEST BUILD 1.3.3-test.1 – followers fly from the talk alone, with a full flight log (Forever)
-1. `/reload` on all three. Rip flies, then talk to the flight master on Rup and Rap. Do not click the map option.
-2. Next stop: talk to the flight master on Rup and Rap first, then Rip flies.
-3. `/reload` on all three, also when it failed: the log then says which step stopped.
-
-## 1.3.3: One button back on, and check Priority
+## After 1.3.3: One button back on, and check Priority
 - [ ] One button is hidden in 1.3.2 (`E.ONE_BUTTON`, `docs/one-button.md`). Turn it on with the fix from
   `fix/one-button-rotation`, regenerate the golden snapshot, put the lines back in README, `docs/features.md` and the
   changes file (texts: `docs/changes/1.3.2-beta.md` before v1.3.2, in git).
 - [ ] **Priority macros use the same `/cast` lines (live today):** check on Forever whether a `/cast` of a spell on
-  cooldown stops the macro. If it does, Priority (recommended and own) needs the same fix as One button in 1.3.3.
+  cooldown stops the macro. If it does, Priority (recommended and own) needs the same fix as One button.
 
 ## The owner: TEST BUILD 1.3.2-test.6 – followers fly at once (Forever, includes test.5 to test.1 below)
 1. WoW not restarted since test.4: close every WoW window and start again. Otherwise `/reload` all three.
